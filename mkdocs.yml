@@ -19,9 +19,9 @@ theme:
   # whole chrome.
   logo: assets/logo.svg
   favicon: assets/logo.svg
-  font:
-    text: Atkinson Hyperlegible Next
-    code: Atkinson Hyperlegible Mono
+  # Atkinson Hyperlegible Next and Mono are self-hosted by the fonts.css in
+  # extra_css; false stops the theme loading them from Google Fonts.
+  font: false
   features:
     - content.code.copy # copy button on every code block (the headline: copy-paste)
     - content.code.annotate # numbered (1) annotations inside code blocks
@@ -56,6 +56,7 @@ theme:
         name: Switch to system preference
 
 extra_css:
+  - stylesheets/fonts.css
   - stylesheets/extra.css
 
 nav:
