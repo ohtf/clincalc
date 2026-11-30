@@ -19,6 +19,9 @@ theme:
   # whole chrome.
   logo: assets/logo.svg
   favicon: assets/logo.svg
+  font:
+    text: Atkinson Hyperlegible Next
+    code: Atkinson Hyperlegible Mono
   features:
     - content.code.copy # copy button on every code block (the headline: copy-paste)
     - content.code.annotate # numbered (1) annotations inside code blocks
