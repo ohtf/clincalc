@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: 2026 Marcus Baw and Baw Medical Ltd
+# SPDX-License-Identifier: AGPL-3.0-or-later
+*
+!Cargo.toml
+!Cargo.lock
+!rust-toolchain.toml
+!README.md
+!LICENSE
+!LICENSES/
+!LICENSES/**
+!src/
+!src/**
+!deploy/
+!deploy/healthcheck.rs

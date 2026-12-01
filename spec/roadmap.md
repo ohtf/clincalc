@@ -259,6 +259,12 @@ Recorded 2026-11-14. Not a `clincalc` feature - a possible future *consumer* pro
 
 - [ ] **ENG-016.1 Support exclusive numeric bounds in the shared `NumberField`** - Forms currently check these separately. Keep the incomplete state and inline validation consistent without representing an exclusive bound as an arbitrary inclusive approximation.
 
+### ENG-017 Private REST testbed
+
+- [x] **ENG-017.1 Container and deployment metadata** - Package the existing REST API in a non-root image, add health and revision reporting, a bounded request body, and a deployment-specific OpenAPI URL. No scoring or clinical-use change.
+- [~] **ENG-017.2 OHTF integration** - The shared standalone APISIX configuration is ready for rehearsal. Before enabling `/clincalc/v1/` for synthetic-data evaluation, verify that `/growth/v1/` is unchanged, unauthenticated requests are rejected, and rollbacks retain the current tester list.
+- [ ] **ENG-017.3 Operator dashboard and tester self-service** - Evaluate a private Prometheus/Grafana view and the existing Discourse key-management prototype. Keep payloads out of telemetry and keep gateway configuration declarative.
+
 ## Collaboration & sister projects
 
 ### COLL-001 Converge CHA₂DS₂-VASc with MedikQuantis

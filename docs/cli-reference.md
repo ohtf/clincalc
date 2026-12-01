@@ -167,7 +167,9 @@ A binary compiled without the `mcp` feature reserves the command and prints a ta
 clincalc api --host 127.0.0.1 --port 8080
 ```
 
-The API exposes `GET /calculators`, calculator schema/template/licence routes, `POST /calculators/{name}`, and `GET /openapi.json`. It currently serves canonical English content; locale query/header negotiation remains tracked in the multilingual roadmap.
+The API exposes `GET /healthz`, `GET /calculators`, calculator schema/template/licence routes, `POST /calculators/{name}`, and `GET /openapi.json`. Calculation requests are limited to 256 KiB. Use `?locale=` or `Accept-Language` to request a supported locale.
+
+For a private evaluation deployment, `--testbed-base-url https://api.openhealthtechnology.org/clincalc/v1` advertises the external URL and `X-API-Key` header in OpenAPI. The backend does not enforce the key. Publish the API only through the authenticating gateway, with no direct access to the backend. Use synthetic data only, not real patient data or clinical workflows.
 
 ## Reference auditing
 

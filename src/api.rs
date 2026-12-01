@@ -33,7 +33,7 @@ use std::str::FromStr;
 
 use axum::{
     Json, Router,
-    extract::{Path, Query, State, rejection::JsonRejection},
+    extract::{DefaultBodyLimit, Path, Query, State, rejection::JsonRejection},
     http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -44,9 +44,17 @@ use crate::locale::SupportedLocale;
 
 type ApiResult<T> = Result<Json<T>, (StatusCode, Json<serde_json::Value>)>;
 
-#[derive(Debug, Clone, Copy)]
+const MAX_INPUT_BYTES: usize = 256 * 1024;
+const SOURCE_ROOT: &str = "https://github.com/ohtf/clincalc";
+const BUILD_REVISION: &str = match option_env!("CLINCALC_COMMIT") {
+    Some(revision) => revision,
+    None => "unknown",
+};
+
+#[derive(Debug, Clone)]
 struct ApiState {
     default_locale: SupportedLocale,
+    testbed_base_url: Option<String>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -66,22 +74,92 @@ pub async fn serve_with_locale(
     port: u16,
     default_locale: SupportedLocale,
 ) -> anyhow::Result<()> {
+    serve_configured(host, port, default_locale, None).await
+}
+
+/// Start the API. A testbed URL documents gateway authentication in OpenAPI;
+/// it does not make the backend safe to expose directly.
+pub async fn serve_configured(
+    host: &str,
+    port: u16,
+    default_locale: SupportedLocale,
+    testbed_base_url: Option<String>,
+) -> anyhow::Result<()> {
+    let testbed_base_url = testbed_base_url
+        .map(|url| validate_testbed_url(&url).map(str::to_owned))
+        .transpose()?;
     let addr = format!("{host}:{port}");
     let listener = tokio::net::TcpListener::bind(&addr).await?;
     eprintln!("clincalc REST API listening on http://{addr}");
-    axum::serve(listener, router(default_locale)).await?;
+    axum::serve(listener, router(default_locale, testbed_base_url))
+        .with_graceful_shutdown(shutdown_signal()?)
+        .await?;
     Ok(())
 }
 
-fn router(default_locale: SupportedLocale) -> Router {
+fn validate_testbed_url(url: &str) -> anyhow::Result<&str> {
+    let parsed: axum::http::Uri = url.parse()?;
+    anyhow::ensure!(
+        parsed.scheme_str() == Some("https")
+            && parsed
+                .authority()
+                .is_some_and(|a| !a.as_str().contains('@'))
+            && parsed.query().is_none()
+            && !url.contains('#'),
+        "testbed base URL must be absolute HTTPS without credentials, query or fragment"
+    );
+    Ok(url.trim_end_matches('/'))
+}
+
+fn shutdown_signal() -> std::io::Result<impl Future<Output = ()>> {
+    #[cfg(unix)]
+    let mut terminate = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
+    Ok(async move {
+        #[cfg(unix)]
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => {},
+            _ = terminate.recv() => {},
+        }
+        #[cfg(not(unix))]
+        let _ = tokio::signal::ctrl_c().await;
+    })
+}
+
+fn router(default_locale: SupportedLocale, testbed_base_url: Option<String>) -> Router {
     Router::new()
+        .route("/healthz", get(health))
         .route("/openapi.json", get(get_openapi_spec))
         .route("/calculators", get(list_calculators))
         .route("/calculators/{name}/schema", get(get_schema))
         .route("/calculators/{name}/template", get(get_template))
         .route("/calculators/{name}/license", get(get_license))
-        .route("/calculators/{name}", post(compute))
-        .with_state(ApiState { default_locale })
+        .route(
+            "/calculators/{name}",
+            post(compute).layer(DefaultBodyLimit::max(MAX_INPUT_BYTES)),
+        )
+        .with_state(ApiState {
+            default_locale,
+            testbed_base_url,
+        })
+}
+
+async fn health() -> Response {
+    (
+        [("x-git-revision", BUILD_REVISION)],
+        Json(serde_json::json!({
+            "name": "clincalc", "version": env!("CARGO_PKG_VERSION"), "healthcheck": "ok",
+            "source": source_url(),
+        })),
+    )
+        .into_response()
+}
+
+fn source_url() -> String {
+    if BUILD_REVISION == "unknown" {
+        SOURCE_ROOT.to_owned()
+    } else {
+        format!("{SOURCE_ROOT}/tree/{BUILD_REVISION}")
+    }
 }
 
 /// Resolve the locale for one request: explicit query, then `Accept-Language`,
@@ -381,8 +459,8 @@ async fn compute(
     }
 }
 
-async fn get_openapi_spec() -> Json<serde_json::Value> {
-    Json(openapi_spec())
+async fn get_openapi_spec(State(state): State<ApiState>) -> Json<serde_json::Value> {
+    Json(openapi_spec(state.testbed_base_url.as_deref()))
 }
 
 /// Copies the licence-reverification fields onto a catalogue entry whenever
@@ -398,7 +476,7 @@ fn push_licence_verification(item: &mut serde_json::Value, lic: &CalculatorLicen
     }
 }
 
-fn openapi_spec() -> serde_json::Value {
+fn openapi_spec(testbed_base_url: Option<&str>) -> serde_json::Value {
     let calcs = crate::all();
 
     let mut schemas: serde_json::Map<String, serde_json::Value> = serde_json::Map::new();
@@ -582,6 +660,21 @@ fn openapi_spec() -> serde_json::Value {
         }),
     );
 
+    paths.insert("/healthz".into(), serde_json::json!({
+        "get": {
+            "operationId": "clincalc_health",
+            "summary": "Service health and version",
+            "responses": {"200": {
+                "description": "Service is running",
+                "headers": {"X-Git-Revision": {"schema": {"type": "string"}}},
+                "content": {"application/json": {"schema": {
+                    "type": "object", "required": ["name", "version", "healthcheck"],
+                    "properties": {"name": {"const": "clincalc"}, "version": {"type": "string"}, "healthcheck": {"const": "ok"}, "source": {"type": "string", "format": "uri"}}
+                }}}
+            }}
+        }
+    }));
+
     // Per-calculator POST paths: concrete names so Swagger UI shows the correct
     // request body schema for each calculator. Axum routes them all through the
     // single parameterised /calculators/{name} handler.
@@ -620,6 +713,9 @@ fn openapi_spec() -> serde_json::Value {
                             "description": "Request body is not application/json",
                             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
                         },
+                        "413": {
+                            "description": "Request exceeds the 256 KiB calculation input limit"
+                        },
                         "422": {
                             "description": "Invalid or incomplete input",
                             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
@@ -630,7 +726,7 @@ fn openapi_spec() -> serde_json::Value {
         );
     }
 
-    serde_json::json!({
+    let mut document = serde_json::json!({
         "openapi": "3.1.0",
         "info": {
             "title": "clincalc REST API",
@@ -646,12 +742,62 @@ fn openapi_spec() -> serde_json::Value {
         "components": {
             "schemas": serde_json::Value::Object(schemas)
         }
-    })
+    });
+    if let Some(url) = testbed_base_url {
+        document["servers"] = serde_json::json!([{"url": url, "description": "Private evaluation: synthetic data only, not for clinical use"}]);
+        document["externalDocs"] =
+            serde_json::json!({"description": "Corresponding source code", "url": source_url()});
+        document["components"]["securitySchemes"] = serde_json::json!({
+            "TestbedKey": {"type":"apiKey", "in":"header", "name":"X-API-Key"}
+        });
+        document["security"] = serde_json::json!([{"TestbedKey": []}]);
+    }
+    document
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn router(locale: SupportedLocale) -> Router {
+        super::router(locale, None)
+    }
+
+    #[tokio::test]
+    async fn testbed_has_health_revision_and_namespaced_openapi() {
+        let base = "https://api.openhealthtechnology.org/clincalc/v1";
+        let app = super::router(SupportedLocale::En, Some(base.into()));
+        let response = app
+            .clone()
+            .oneshot(Request::get("/healthz").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()["x-git-revision"], BUILD_REVISION);
+        let (_, doc) = send(app, Method::GET, "/openapi.json", None).await;
+        assert_eq!(doc["servers"][0]["url"], base);
+        assert_eq!(doc["externalDocs"]["url"], source_url());
+        assert_eq!(
+            doc["components"]["securitySchemes"]["TestbedKey"]["name"],
+            "X-API-Key"
+        );
+        assert!(openapi_spec(None).get("security").is_none());
+        assert!(validate_testbed_url("http://example.org/a").is_err());
+        assert!(validate_testbed_url("https://example.org/a?key=value").is_err());
+    }
+
+    #[tokio::test]
+    async fn calculation_rejects_oversized_body() {
+        let body = " ".repeat(MAX_INPUT_BYTES + 1);
+        let (status, _) = send(
+            router(SupportedLocale::En),
+            Method::POST,
+            "/calculators/bmi",
+            Some(&body),
+        )
+        .await;
+        assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
+    }
     use axum::body::Body;
     use axum::http::{Method, Request, StatusCode};
     use tower::ServiceExt;

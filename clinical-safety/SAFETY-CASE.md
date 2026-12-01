@@ -92,6 +92,7 @@ As a point-of-care or point-of-review decision aid across settings (primary, sec
 ### Out of scope for this safety case
 
 - **Deployment-specific arrangements** - how any particular host (GitEHR, the Tauri GUI, an MCP host, a third-party integration) captures inputs, displays results, stores them in a record, transmits them, or authenticates users. These are covered by that host's **DCB0160 deployer** safety case.
+- **Private REST testbed** - the hosted evaluation profile is for synthetic inputs only and is not an authorised clinical deployment. The API process does not enforce tester authentication; it relies on a private container network and the authenticating gateway. Check that unauthenticated requests cannot reach any hosted calculator, that bodies and results are neither logged nor cached, and that the revision under test matches the published source before enabling the route.
 - **Patient identity, record storage, audit, access control, and data transmission** - the engine performs none of these; they arise only at the host boundary (see the "Hazards deliberately assessed as not applicable" section of the Hazard Log).
 - **Off-label clinical use** - using a calculator outside the population or indication defined by its primary source.
 - **The clinical decision itself** - the engine informs, it does not decide.

@@ -34,7 +34,7 @@ cli = ["dep:anyhow", "dep:clap", "dep:clap_complete"]
 mcp = ["cli", "dep:rmcp", "dep:tokio"]
 # HTTP REST API surface: `clincalc api [--port 8080] [--host 127.0.0.1]`.
 # On by default; exclude with `default-features = false` for a lighter binary.
-rest-api = ["cli", "dep:axum", "dep:tokio"]
+rest-api = ["cli", "dep:axum", "dep:tokio", "tokio/signal"]
 # Reference-link auditing: `clincalc audit-references` HEAD-requests every
 # calculator licence's `source_url` and flags stale `last_verified` dates.
 # Off by default; a maintenance command, not part of any calculator surface.

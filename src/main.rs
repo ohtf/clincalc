@@ -29,6 +29,10 @@ struct ApiCommand {
     /// Address to bind to.
     #[arg(long, default_value = "127.0.0.1")]
     host: String,
+
+    /// External HTTPS base URL for a private testbed behind an X-API-Key gateway.
+    #[arg(long)]
+    testbed_base_url: Option<String>,
 }
 
 /// Arguments for `clincalc audit-references`.
@@ -278,10 +282,11 @@ fn run_mcp(_locale: clincalc::SupportedLocale) -> Result<()> {
 
 #[cfg(feature = "rest-api")]
 fn run_api(cmd: ApiCommand, default_locale: clincalc::SupportedLocale) -> Result<()> {
-    tokio::runtime::Runtime::new()?.block_on(clincalc::api::serve_with_locale(
+    tokio::runtime::Runtime::new()?.block_on(clincalc::api::serve_configured(
         &cmd.host,
         cmd.port,
         default_locale,
+        cmd.testbed_base_url,
     ))
 }
 
