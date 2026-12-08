@@ -15,7 +15,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     && cp target/release/clincalc /usr/local/bin/clincalc \
     && rustc +1.100.0 --edition=2024 -O -C strip=symbols deploy/healthcheck.rs -o /usr/local/bin/clincalc-healthcheck
 
-FROM gcr.io/distroless/cc-debian13:nonroot@sha256:29ee70762214fe8190cea04ef1c0a84a8365879e047ce8f911ae5a5ab2355fa2
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:46bae1955087b0be4992274c775bbc94896c664fad4a45c0ab0cbbb6d4cf47ea
 ARG CLINCALC_COMMIT
 LABEL org.opencontainers.image.title="clincalc" \
       org.opencontainers.image.source="https://github.com/ohtf/clincalc" \
