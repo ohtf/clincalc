@@ -37,7 +37,13 @@ MDTools carries roughly 20 more per-drug or per-indication dosing calculators cl
 
 #### NeoMate calculation parity
 
-The [parity audit](neomate-calculation-parity.md) maps the active NeoMate calculations to this backlog and records the completed evaluation calculations (CALC-128, CALC-129, CALC-130, CALC-132 and CALC-133). NeoMate integration is separate. An inherited implementation is a regression reference, not clinical evidence.
+The comparison is pinned to NeoMate's active Flutter workflows at `d2ae23bc63e185de699a357a5c73c9a466675897`; legacy files are not parity targets. The original Dart path mapping and source comparisons remain in Git (`git show 69a92933:spec/neomate-calculation-parity.md`). [Open clinical queries](queries.md) record the decisions and evidence needed to clear the holds.
+
+The [catalogue](../docs/calculators.md) lists five NeoMate calculations registered for evaluation: `daily_fluid_volume` (CALC-128), `glucose_infusion_rate` (CALC-129), `daily_electrolyte_amount` (CALC-130), `mean_airway_pressure` (CALC-132) and `oxygenation_index` (CALC-133). Oxygenation index specifies contemporaneous ventilator-reported mean airway pressure, not the square-wave estimate ([Q2](queries.md#q2---oxygenation-index-may-an-estimated-airway-pressure-be-used)). Apgar was already in ClinCalc.
+
+ClinCalc owns deterministic arithmetic. NeoMate owns prescribing, named medicine protocols, weight provenance and limits, display rounding, warnings, escalation, device workflow and placement confirmation.
+
+Before replacing Dart, verify methods, units, population limits and source rights independently. Use source-derived synthetic examples to compare the exact ClinCalc revision with the pinned Dart behaviour, including boundary cases, invalid inputs and display rounding. Record intentional differences. Keep Dart until offline behaviour, the approved workflow and integrated [hazard controls](../clinical-safety/HAZARD-LOG.md) are verified. Passing tests and catalogue registration are not clinical sign-off.
 
 - [ ] **CALC-134 Neonatal endotracheal tube size aid** - Blocked on selecting the reviewed weight or gestational method, exact cutoffs, source rights and population limits ([Q3](queries.md#q3---endotracheal-tube-size-which-rule-governs-exact-boundaries)).
 - [ ] **CALC-135 Neonatal endotracheal tube depth at the lip aid** - Blocked on selecting a reviewed oral method for the intended population and clearing any table rights ([Q4](queries.md#q4---oral-endotracheal-tube-depth-which-method-and-measurement-origin)).

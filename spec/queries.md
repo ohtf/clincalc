@@ -2,7 +2,7 @@
 
 # Open clinical queries
 
-These queries record unresolved decisions from the [NeoMate parity audit](neomate-calculation-parity.md). Each names the evidence needed to close it. Record the chosen method and scope, source version and exact section or table, independent reviewer and date, and source-derived examples covering the disputed cases. If a method is rejected or restricted, record why and what the calculator must refuse. Do not treat the inherited implementation, a passing test or a local policy as evidence of a universal neonatal rule. These notes are for review, not clinical use.
+These queries record unresolved decisions from the [NeoMate calculation roadmap](calculator-roadmap.md#neomate-calculation-parity). Each names the evidence needed to close it. Record the chosen method and scope, source version and exact section or table, independent reviewer and date, and source-derived examples covering the disputed cases. If a method is rejected or restricted, record why and what the calculator must refuse. Do not treat the inherited implementation, a passing test or a local policy as evidence of a universal neonatal rule. These notes are for review, not clinical use.
 
 ## Q1 - Electrolyte additive volume: what exactly may be converted?
 
