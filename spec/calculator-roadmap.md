@@ -22,7 +22,7 @@ MedikQuantis parity items follow the normal calculator completion rule: an indep
 
 ### In-progress
 
-_Nothing currently in progress._
+- [~] **CALC-128 Prescribed daily fluid volume** - Convert an explicitly prescribed volume per kilogram per day to a daily total and a continuous 24-hour rate. The Rust candidate is under test; registry exposure and NeoMate integration are not yet approved. See the [NeoMate parity audit](neomate-calculation-parity.md#calc-128-first-implementation).
 
 ### Planned
 
@@ -34,6 +34,20 @@ Sourced from a 2026-11-03 cross-reference of [MDTools](https://mdtools.org/)'s p
 #### Drug-dosing calculators (scoping needed)
 
 MDTools carries roughly 20 more per-drug or per-indication dosing calculators clincalc has no equivalent of at all (amoxicillin, Augmentin, Bactrim, cefdinir, clindamycin, and doxycycline paediatric dosing; infant/weight-based paracetamol dosing; insulin, levothyroxine, warfarin, and semaglutide/GLP-1 starting-dose and titration tools; ketamine, propofol, lidocaine max-dose, and generic "anesthesia" dosing; an Adderall-to-Vyvanse stimulant conversion; an IV drip-rate calculator; and an opioid MME converter). Individually numbering all of these is premature: unlike the formula-level items above, most are not a single citable equation from one paper but a lookup against a dosing reference (BNF/BNFc, Lexicomp, a manufacturer label, or a specific society guideline), and several of the drug-specific ones (semaglutide/GLP-1 titration in particular) are step-wise titration schedules rather than something a user computes from their own inputs - a different content shape than every existing clincalc calculator. Before any of these gets a `CALC-*` number, a decision is needed on: (1) which reference source is authoritative per drug/indication and whether its terms permit reproduction, and (2) whether a fixed titration schedule belongs in the `Calculator` trait's computed-result shape at all, or is better treated as reference content outside the registry. CALC-117 above is the one remaining exception tracked normally despite not fitting the one-clean-formula shape: its scope is now a deliberate Bayesian engine investment (see ENG-013 in [`roadmap.md`](roadmap.md#eng-013-bayesian-pharmacokinetic-dosing-engine)), not a dosing-reference lookup like the drug-specific items above. CALC-116 (Calvert carboplatin dosing) and CALC-118 (heparin nomogram) are single-formula items that have already shipped on the original basis.
+
+#### NeoMate calculation parity
+
+The [parity audit](neomate-calculation-parity.md) maps the active NeoMate calculations to this backlog and records the evidence and scope needed for each. NeoMate remains responsible for the neonatal workflow. An inherited implementation is a regression reference, not clinical evidence.
+
+- [ ] **CALC-129 Glucose infusion rate** - Calculate delivery from explicit glucose concentration, rate and weight; verify the equation against a current primary source and keep glucose targets and escalation in NeoMate.
+- [ ] **CALC-130 Prescribed daily electrolyte amount** - Convert a supplied amount per kilogram per day to an absolute daily amount; verify units and the distinction between prescribed and recommended amounts.
+- [ ] **CALC-131 Electrolyte additive volume** - Calculate volume from a stated amount and matching stock concentration units. Validate the arithmetic and unit constraints with neonatal pharmacy before exposing it; no stock defaults or preparation recommendations.
+- [ ] **CALC-132 Mean airway pressure estimate** - Specify and verify the ventilator waveform assumptions. Distinct from the existing `map` (mean arterial pressure).
+- [ ] **CALC-133 Oxygenation index** - Verify the conventional pressure and FiO₂ conventions with an independent source and exercise PaO₂ in both kPa and mmHg; no escalation thresholds.
+- [ ] **CALC-134 Neonatal endotracheal tube size aid** - Verify the weight or gestational method, exact cutoffs, source rights and population limits before implementing.
+- [ ] **CALC-135 Neonatal endotracheal tube depth at the lip aid** - Verify the selected oral insertion-depth method and its neonatal population; it must not claim to confirm position.
+- [ ] **CALC-136 Umbilical venous catheter size and insertion-length aid** - Validate each output separately, including the measurement origin and stump convention. Do not port the inherited coefficients until independently verified.
+- [ ] **CALC-137 Umbilical arterial catheter size and insertion-length aid** - Validate the size rule and target-specific length method separately, including the measurement origin and stump convention. Do not infer that the venous method applies.
 
 ### Future
 

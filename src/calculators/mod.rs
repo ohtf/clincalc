@@ -59,6 +59,7 @@ pub mod corrected_calcium;
 pub mod corrected_sodium;
 pub mod cows;
 pub mod curb65;
+pub mod daily_fluid_volume;
 pub mod das28;
 pub mod dots;
 pub mod duke_iscvid;
