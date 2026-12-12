@@ -22,7 +22,7 @@ MedikQuantis parity items follow the normal calculator completion rule: an indep
 
 ### In-progress
 
-_Nothing currently in progress._
+- [~] **CALC-131 Electrolyte additive volume** - Test-only arithmetic checks matching units, the supplied maximum and invalid numbers. Do not expose it until neonatal pharmacy validates the inputs, units and limits. See the [parity audit](neomate-calculation-parity.md#evaluation-calculations-and-release-holds).
 
 ### Planned
 
@@ -37,17 +37,12 @@ MDTools carries roughly 20 more per-drug or per-indication dosing calculators cl
 
 #### NeoMate calculation parity
 
-The [parity audit](neomate-calculation-parity.md) maps the active NeoMate calculations to this backlog and records the evidence and scope needed for each. CALC-128 is registered as `daily_fluid_volume` for evaluation; NeoMate integration is separate. NeoMate remains responsible for the neonatal workflow. An inherited implementation is a regression reference, not clinical evidence.
+The [parity audit](neomate-calculation-parity.md) maps the active NeoMate calculations to this backlog and records the completed evaluation calculations (CALC-128, CALC-129, CALC-130, CALC-132 and CALC-133). NeoMate integration is separate. An inherited implementation is a regression reference, not clinical evidence.
 
-- [ ] **CALC-129 Glucose infusion rate** - Calculate delivery from explicit glucose concentration, rate and weight; verify the equation against a current primary source and keep glucose targets and escalation in NeoMate.
-- [ ] **CALC-130 Prescribed daily electrolyte amount** - Convert a supplied amount per kilogram per day to an absolute daily amount; verify units and the distinction between prescribed and recommended amounts.
-- [ ] **CALC-131 Electrolyte additive volume** - Calculate volume from a stated amount and matching stock concentration units. Validate the arithmetic and unit constraints with neonatal pharmacy before exposing it; no stock defaults or preparation recommendations.
-- [ ] **CALC-132 Mean airway pressure estimate** - Specify and verify the ventilator waveform assumptions. Distinct from the existing `map` (mean arterial pressure).
-- [ ] **CALC-133 Oxygenation index** - Verify the conventional pressure and FiO₂ conventions with an independent source and exercise PaO₂ in both kPa and mmHg; no escalation thresholds.
-- [ ] **CALC-134 Neonatal endotracheal tube size aid** - Verify the weight or gestational method, exact cutoffs, source rights and population limits before implementing.
-- [ ] **CALC-135 Neonatal endotracheal tube depth at the lip aid** - Verify the selected oral insertion-depth method and its neonatal population; it must not claim to confirm position.
-- [ ] **CALC-136 Umbilical venous catheter size and insertion-length aid** - Validate each output separately, including the measurement origin and stump convention. Do not port the inherited coefficients until independently verified.
-- [ ] **CALC-137 Umbilical arterial catheter size and insertion-length aid** - Validate the size rule and target-specific length method separately, including the measurement origin and stump convention. Do not infer that the venous method applies.
+- [ ] **CALC-134 Neonatal endotracheal tube size aid** - Blocked on selecting the reviewed weight or gestational method, exact cutoffs, source rights and population limits. Do not resolve ambiguous band endpoints by copying Dart.
+- [ ] **CALC-135 Neonatal endotracheal tube depth at the lip aid** - Blocked on selecting a reviewed oral method for the intended population and clearing any table rights. Do not use the weight-only method as a fallback for extremely low birth weight infants.
+- [ ] **CALC-136 Umbilical venous catheter size and insertion-length aid** - Blocked by the conflict between the inherited size rule and current BAPM preterm guidance, and by differing insertion-length methods. Review both outputs separately.
+- [ ] **CALC-137 Umbilical arterial catheter size and insertion-length aid** - High-position length and stump addition are independently corroborated; the inherited size cutoff is not. Blocked on selecting a reviewed arterial size rule, placement target and supported population.
 
 ### Future
 

@@ -195,6 +195,16 @@ pub const TAGS: &[(&str, &[&str])] = &[
     ("ideal_body_weight", &["primary-care"]),
     ("holliday_segar", &["paediatrics", "acute-medicine"]),
     ("daily_fluid_volume", &["paediatrics", "perinatal"]),
+    ("glucose_infusion_rate", &["paediatrics", "perinatal"]),
+    ("daily_electrolyte_amount", &["paediatrics", "perinatal"]),
+    (
+        "mean_airway_pressure",
+        &["respiratory", "intensive-care", "perinatal"],
+    ),
+    (
+        "oxygenation_index",
+        &["respiratory", "intensive-care", "perinatal"],
+    ),
     ("aa_gradient", &["respiratory", "acute-medicine"]),
     ("qtc", &["cardiology"]),
     ("rass", &["intensive-care"]),
