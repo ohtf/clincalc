@@ -194,6 +194,7 @@ pub const TAGS: &[(&str, &[&str])] = &[
     ("feurea", &["acute-medicine", "nephrology"]),
     ("ideal_body_weight", &["primary-care"]),
     ("holliday_segar", &["paediatrics", "acute-medicine"]),
+    ("daily_fluid_volume", &["paediatrics", "perinatal"]),
     ("aa_gradient", &["respiratory", "acute-medicine"]),
     ("qtc", &["cardiology"]),
     ("rass", &["intensive-care"]),

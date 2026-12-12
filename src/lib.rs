@@ -138,6 +138,7 @@ pub fn all() -> Vec<Box<dyn Calculator>> {
         Box::new(calculators::feurea::Feurea),
         Box::new(calculators::ideal_body_weight::IdealBodyWeight),
         Box::new(calculators::holliday_segar::HollidaySegar),
+        Box::new(calculators::daily_fluid_volume::DailyFluidVolume),
         Box::new(calculators::aa_gradient::AaGradient),
         Box::new(calculators::qtc::Qtc),
         Box::new(calculators::rass::Rass),

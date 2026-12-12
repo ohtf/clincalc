@@ -22,7 +22,7 @@ MedikQuantis parity items follow the normal calculator completion rule: an indep
 
 ### In-progress
 
-- [~] **CALC-128 Prescribed daily fluid volume** - Convert an explicitly prescribed volume per kilogram per day to a daily total and a continuous 24-hour rate. The Rust candidate is under test; registry exposure and NeoMate integration are not yet approved. See the [NeoMate parity audit](neomate-calculation-parity.md#calc-128-first-implementation).
+_Nothing currently in progress._
 
 ### Planned
 
@@ -37,7 +37,7 @@ MDTools carries roughly 20 more per-drug or per-indication dosing calculators cl
 
 #### NeoMate calculation parity
 
-The [parity audit](neomate-calculation-parity.md) maps the active NeoMate calculations to this backlog and records the evidence and scope needed for each. NeoMate remains responsible for the neonatal workflow. An inherited implementation is a regression reference, not clinical evidence.
+The [parity audit](neomate-calculation-parity.md) maps the active NeoMate calculations to this backlog and records the evidence and scope needed for each. CALC-128 is registered as `daily_fluid_volume` for evaluation; NeoMate integration is separate. NeoMate remains responsible for the neonatal workflow. An inherited implementation is a regression reference, not clinical evidence.
 
 - [ ] **CALC-129 Glucose infusion rate** - Calculate delivery from explicit glucose concentration, rate and weight; verify the equation against a current primary source and keep glucose targets and escalation in NeoMate.
 - [ ] **CALC-130 Prescribed daily electrolyte amount** - Convert a supplied amount per kilogram per day to an absolute daily amount; verify units and the distinction between prescribed and recommended amounts.

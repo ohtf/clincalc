@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! CALC-128: Convert an existing weight-based prescription to a daily volume
-//! and a uniform hourly rate over 24 hours. Not registered pending review.
+//! and a uniform hourly rate over 24 hours. For evaluation, not clinical use.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -66,7 +66,7 @@ pub fn build_response(input: &DailyFluidVolumeInput) -> Result<CalculationRespon
         calculator: NAME.into(),
         result: json!(outcome.total_ml_per_day),
         interpretation: format!(
-            "{} mL/day from the entered prescription; {} mL/h if delivered uniformly over 24 hours. This does not select or check a prescription or cover interrupted or split delivery.",
+            "{} mL/day from the entered prescription; {} mL/h if delivered uniformly over 24 hours. This does not select or check a prescription or cover interrupted or split delivery. For evaluation only, not for clinical use.",
             outcome.total_ml_per_day, outcome.continuous_ml_per_hour,
         ),
         working: [
@@ -156,13 +156,15 @@ mod tests {
 
     #[test]
     fn matches_pinned_neomate_regression_vector() {
-        let response = DailyFluidVolume
+        let response = crate::get(NAME)
+            .expect("daily fluid volume is registered")
             .calculate(&json!({"weight_kg": 3, "prescribed_ml_per_kg_per_day": 100}))
             .unwrap();
         assert_eq!(response.result, json!(300.0));
         assert_eq!(response.working["result_unit"], json!("mL/day"));
         assert_eq!(response.working["continuous_ml_per_hour"], json!(12.5));
         assert_eq!(response.working["duration_hours"], json!(24.0));
+        assert!(response.interpretation.contains("not for clinical use"));
     }
 
     #[test]

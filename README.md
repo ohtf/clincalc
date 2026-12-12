@@ -167,6 +167,7 @@ This table tracks every functioning calculation. `✓` means the language is ava
 | `corrected_sodium` | ✓ | - | - | ✓ |
 | `cows` | ✓ | - | - | ✓ |
 | `curb65` | ✓ | - | - | ✓ |
+| `daily_fluid_volume` | ✓ | - | - | ✓ |
 | `das28` | ✓ | - | - | ✓ |
 | `dots` | ✓ | - | - | ✓ |
 | `duke_iscvid` | ✓ | - | - | ✓ |
@@ -275,7 +276,7 @@ This table tracks every functioning calculation. `✓` means the language is ava
 
 ### Unavailable tools are named, not hidden
 
-The registry contains 155 active calculators and 14 named-but-unavailable entries, for 169 entries in total. Eleven cannot be shipped because they are proprietary or licence-locked: FRAX, MMSE, ELF, ACQ, the Oxford Hip/Knee Scores, CAT, MUST, CFS, LANSS, and SCORAD. Norton and SCORE2 / SCORE2-OP are separately withheld pending permission or legal review because unrestricted software-redistribution rights have not been established; they are not labelled proprietary. Rather than omit these gaps silently, each is registered with its precise unavailable reason and alternatives:
+The registry contains 156 active calculators and 14 named-but-unavailable entries, for 170 entries in total. Eleven cannot be shipped because they are proprietary or licence-locked: FRAX, MMSE, ELF, ACQ, the Oxford Hip/Knee Scores, CAT, MUST, CFS, LANSS, and SCORAD. Norton and SCORE2 / SCORE2-OP are separately withheld pending permission or legal review because unrestricted software-redistribution rights have not been established; they are not labelled proprietary. Rather than omit these gaps silently, each is registered with its precise unavailable reason and alternatives:
 
 ```console
 $ clincalc calc frax --input '{}'
