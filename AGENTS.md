@@ -77,6 +77,10 @@ cargo test
 
 CI enforces all three. Never commit red.
 
+## Scheduled runs
+
+For the Claude Code web routine, follow [spec/nightly.md](spec/nightly.md) from the current remote default branch. Its permissions apply only to that routine.
+
 ## GitHub Actions
 
 Every action step is pinned to a **full commit SHA** with a `# vX.Y.Z` comment afterwards (the `pin-github-action` convention). Before adding a new action, fetch its repository to confirm the current latest stable tag - do not pin from memory. See `.github/workflows/` for the living examples; copy from sibling repos (`dsc`, `gitehr`, `sct`) rather than improvising.
