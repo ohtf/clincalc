@@ -22,7 +22,7 @@ MedikQuantis parity items follow the normal calculator completion rule: an indep
 
 ### In-progress
 
-- [~] **CALC-131 Electrolyte additive volume** - Test-only arithmetic checks matching units, the supplied maximum and invalid numbers. Do not expose it until neonatal pharmacy validates the inputs, units and limits. See the [parity audit](neomate-calculation-parity.md#evaluation-calculations-and-release-holds).
+- [~] **CALC-131 Electrolyte additive volume** - Test-only arithmetic checks matching units, the supplied maximum and invalid numbers. Do not expose it until neonatal pharmacy validates the inputs, units and limits ([Q1](queries.md#q1---electrolyte-additive-volume-what-exactly-may-be-converted)).
 
 ### Planned
 
@@ -39,10 +39,10 @@ MDTools carries roughly 20 more per-drug or per-indication dosing calculators cl
 
 The [parity audit](neomate-calculation-parity.md) maps the active NeoMate calculations to this backlog and records the completed evaluation calculations (CALC-128, CALC-129, CALC-130, CALC-132 and CALC-133). NeoMate integration is separate. An inherited implementation is a regression reference, not clinical evidence.
 
-- [ ] **CALC-134 Neonatal endotracheal tube size aid** - Blocked on selecting the reviewed weight or gestational method, exact cutoffs, source rights and population limits. Do not resolve ambiguous band endpoints by copying Dart.
-- [ ] **CALC-135 Neonatal endotracheal tube depth at the lip aid** - Blocked on selecting a reviewed oral method for the intended population and clearing any table rights. Do not use the weight-only method as a fallback for extremely low birth weight infants.
-- [ ] **CALC-136 Umbilical venous catheter size and insertion-length aid** - Blocked by the conflict between the inherited size rule and current BAPM preterm guidance, and by differing insertion-length methods. Review both outputs separately.
-- [ ] **CALC-137 Umbilical arterial catheter size and insertion-length aid** - High-position length and stump addition are independently corroborated; the inherited size cutoff is not. Blocked on selecting a reviewed arterial size rule, placement target and supported population.
+- [ ] **CALC-134 Neonatal endotracheal tube size aid** - Blocked on selecting the reviewed weight or gestational method, exact cutoffs, source rights and population limits ([Q3](queries.md#q3---endotracheal-tube-size-which-rule-governs-exact-boundaries)).
+- [ ] **CALC-135 Neonatal endotracheal tube depth at the lip aid** - Blocked on selecting a reviewed oral method for the intended population and clearing any table rights ([Q4](queries.md#q4---oral-endotracheal-tube-depth-which-method-and-measurement-origin)).
+- [ ] **CALC-136 Umbilical venous catheter size and insertion-length aid** - Blocked by the conflict with current BAPM preterm guidance ([Q5](queries.md#q5---umbilical-venous-catheter-size-how-should-preterm-infants-be-handled)) and by differing insertion-length methods ([Q6](queries.md#q6---umbilical-venous-catheter-depth-which-named-formula-and-stump-convention)). Review both outputs separately.
+- [ ] **CALC-137 Umbilical arterial catheter size and insertion-length aid** - Blocked on selecting a reviewed arterial size rule, placement target and supported population ([Q7](queries.md#q7---umbilical-arterial-catheter-which-size-rule-and-target-are-supported)).
 
 ### Future
 
