@@ -30,3 +30,16 @@ The affected calculators keep their names. Older JSON requests remain valid unle
 ## Reproduce the checks
 
 Run `s/test` for the Rust gate across feature sets. Build the evaluation playground with `s/web-build` and run `python3 gui/tests/engine-form-regressions.py gui/dist-web` with Python Playwright and Chromium installed. The browser cases exercise the mixed-unit requests, MAP display at the threshold, a kPa blood gas, and the EPDS position-to-score and self-harm path.
+
+### Bishop mutation trial
+
+The original Bishop tests caught exact off-by-one changes to both structured flags: reporting score 6 as above the NICE induction-method cutoff, and score 8 as not favourable. They missed an off-by-one in the explanation: changing `o.score >= 7` to `o.score > 7` made score 7 read as at or below the NICE cutoff even though the flag still said above. `distinguishes_score_six_seven_and_eight` now checks the explanation as well as the structured result. No scoring or interpretation code changed. The thresholds come from [NICE NG207](https://www.nice.org.uk/guidance/ng207/chapter/recommendations), recommendation 1.3.9 and the guideline's definition of the Bishop score; mutation testing checks the assertions, not the clinical validity of the thresholds.
+
+Using `cargo-mutants` 27.1.0, run this from a disposable checkout to mutate only the Bishop module and run the leaf library tests:
+
+```sh
+cargo mutants --in-place --package clincalc --file src/calculators/bishop.rs \
+  --no-default-features --cargo-arg=--locked --cargo-test-arg=--lib
+```
+
+The generator inverted the comparison in the explanation rather than generating the exact off-by-one, so the exact boundary changes were also tried separately, one at a time. For those checks run `cargo test --locked --no-default-features --lib calculators::bishop::tests` on each change and again after restoring the source.

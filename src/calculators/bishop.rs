@@ -270,6 +270,8 @@ mod tests {
 
     #[test]
     fn distinguishes_score_six_seven_and_eight() {
+        // NICE NG207 1.3.9 uses >6 for induction method; its definition
+        // of the Bishop score describes >=8 as generally favourable.
         let mut input = BishopInput {
             dilation: Dilation::ThreeToFourCm,
             effacement: Effacement::SixtyToSeventyPercent,
@@ -283,15 +285,25 @@ mod tests {
             r.working["above_nice_induction_method_cutoff"],
             json!(false)
         );
+        assert!(r.interpretation.contains("at or below the NICE"));
+
         input.position = Position::MidPosition;
         let r = build_response(&input).unwrap();
         assert_eq!(r.result, json!(7));
         assert_eq!(r.working["above_nice_induction_method_cutoff"], json!(true));
         assert_eq!(r.working["favourable"], json!(false));
+        assert!(
+            r.interpretation
+                .contains("below the general favourable threshold of 8, but above the NICE"),
+            "score 7 must distinguish the two thresholds: {}",
+            r.interpretation
+        );
+
         input.position = Position::Anterior;
         let r = build_response(&input).unwrap();
         assert_eq!(r.result, json!(8));
         assert_eq!(r.working["favourable"], json!(true));
+        assert!(r.interpretation.contains("favourable cervix"));
     }
 
     #[test]
