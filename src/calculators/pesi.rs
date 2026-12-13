@@ -294,6 +294,25 @@ mod tests {
     }
 
     #[test]
+    fn original_pesi_classes_change_at_published_boundaries() {
+        // Aujesky et al. (2005): synthetic age-only totals on both sides of each cut-off.
+        for (points, expected) in [
+            (65, PesiClass::I),
+            (66, PesiClass::II),
+            (85, PesiClass::II),
+            (86, PesiClass::III),
+            (105, PesiClass::III),
+            (106, PesiClass::IV),
+            (125, PesiClass::IV),
+            (126, PesiClass::V),
+        ] {
+            let out = compute(&well(f64::from(points))).unwrap();
+            assert_eq!(out.original_points, points);
+            assert_eq!(out.original_class, expected, "PESI total {points}");
+        }
+    }
+
+    #[test]
     fn male_sex_adds_ten_points_to_original_only() {
         let mut i = well(50.0);
         i.male_sex = true;

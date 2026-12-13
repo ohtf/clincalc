@@ -514,6 +514,28 @@ mod tests {
     fn normal_young_no_chronic_scores_zero() {
         assert_eq!(compute(&normal()).unwrap().total_score, 0);
     }
+
+    #[test]
+    fn acute_renal_failure_doubles_creatinine_points() {
+        // Knaus et al.: 2.0 mg/dL is worth 3 points, doubled with acute renal failure.
+        for (acute_renal_failure, expected) in [(false, 3), (true, 6)] {
+            let out = compute(&Apache2Input {
+                creatinine_mg_dl: 2.0,
+                acute_renal_failure,
+                ..normal()
+            })
+            .unwrap();
+            assert!(
+                out.physiology_points
+                    .contains(&("creatinine_mg_dl", expected))
+            );
+            assert_eq!(
+                out.total_score, expected,
+                "acute_renal_failure={acute_renal_failure}"
+            );
+        }
+    }
+
     #[test]
     fn gcs_and_age_and_chronic_add() {
         let mut i = normal();

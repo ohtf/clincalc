@@ -679,6 +679,26 @@ mod tests {
     }
 
     #[test]
+    fn repeat_scoring_statement_requires_below_seven_at_five_minutes() {
+        // AAP/ACOG (2015): the trigger is the five-minute score, not any low score.
+        for (minute, total, expected) in
+            [(5, 6, true), (5, 7, false), (5, 10, false), (1, 6, false)]
+        {
+            let input = ApgarInput {
+                minute_after_birth: minute,
+                ..input_with_total(total)
+            };
+            let out = compute(&input).unwrap();
+            assert_eq!(out.total, total);
+            assert_eq!(
+                out.interpretation.contains("through 20 minutes"),
+                expected,
+                "score {total} at {minute} minutes"
+            );
+        }
+    }
+
+    #[test]
     fn term_band_is_not_applied_to_other_gestational_contexts() {
         for gestational_context in [
             GestationalContext::EarlierPreterm,

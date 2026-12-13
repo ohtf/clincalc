@@ -342,6 +342,24 @@ mod tests {
     }
 
     #[test]
+    fn decrease_only_reports_a_lower_infusion_rate() {
+        let out = build_response(&HeparinNomogramInput {
+            weight_kg: 80.0,
+            aptt_ratio: Some(2.6),
+            current_infusion_rate_units_kg_hr: Some(18.0),
+        })
+        .unwrap();
+        // Synthetic Raschke decrease-only case: (18 - 2) * 80 = 1280 units/h.
+        assert_eq!(out.working["adjustment"]["kind"], json!("decrease"));
+        assert_eq!(
+            out.working["adjustment"]["infusion_change_units_per_kg_hr"],
+            json!(-2.0)
+        );
+        assert_eq!(out.result, json!(1280.0));
+        assert_eq!(out.working["adjusted_infusion_rate_units_hr"], out.result);
+    }
+
+    #[test]
     fn very_high_ratio_holds_then_decreases() {
         let out = compute(&HeparinNomogramInput {
             weight_kg: 80.0,

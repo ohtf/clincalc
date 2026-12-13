@@ -296,6 +296,22 @@ mod tests {
     }
 
     #[test]
+    fn rejects_each_negative_concentration() {
+        for (field, input) in [
+            ("urine sodium", inp(-1.0, 140.0, 20.0, 2.0)),
+            ("plasma sodium", inp(60.0, -1.0, 20.0, 2.0)),
+            ("urine creatinine", inp(60.0, 140.0, -1.0, 2.0)),
+            ("plasma creatinine", inp(60.0, 140.0, 20.0, -1.0)),
+        ] {
+            let result = build_response(&input);
+            assert!(
+                matches!(result, Err(CalcError::InvalidInput(_))),
+                "{field}: {result:?}"
+            );
+        }
+    }
+
+    #[test]
     fn dynamic_calculate_matches_typed() {
         let value = json!({
             "urine_sodium": 20.0,

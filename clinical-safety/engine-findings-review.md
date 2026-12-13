@@ -43,3 +43,35 @@ cargo mutants --in-place --package clincalc --file src/calculators/bishop.rs \
 ```
 
 The generator inverted the comparison in the explanation rather than generating the exact off-by-one, so the exact boundary changes were also tried separately, one at a time. For those checks run `cargo test --locked --no-default-features --lib calculators::bishop::tests` on each change and again after restoring the source.
+
+### Calculator mutation sweep, 13 December 2026
+
+The Bishop trial justified one wider sweep. `cargo-mutants` 27.1.0 ran offline against a clean, detached checkout at `a51e7016b8722c654457f9cd054cd291a92e2fff`. It targeted `src/calculators/**/*.rs` with the leaf library tests (`--no-default-features`, Cargo `--locked`, test `--lib`). The scope excludes the later NeoMate additions, other engine modules and integration or UI tests. A completed batch required a passing unmodified baseline and one recorded outcome for every planned mutant.
+
+From 01:00 to 07:00 GMT, 14 of 16 batches completed: 8,638 of 9,864 planned mutations. Tests caught 5,771; 2,309 survived; 558 did not compile. There were no individual mutation timeouts in the completed batches. The window stopped batch 15 before it recorded results, and batch 16 had not started. Both were queued for the next window on the same revision. The original logs and diffs are local-only under `.private/reports/calculator-mutation-sweep/`; `overnight report 2026-12-13` identifies the scheduler logs.
+
+To repeat one batch, prefetch dependencies and run from a disposable checkout. Batch numbers in the report start at 1; the tool's shard indices start at 0. Add `--list --json` to inventory a shard without running it.
+
+```sh
+CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=4 cargo mutants --no-config \
+  --package clincalc --file 'src/calculators/**/*.rs' --no-default-features \
+  --shard 0/16 --jobs 2 --jobserver-tasks 4 --copy-target false \
+  --cargo-arg=--locked --cargo-test-arg=--lib
+```
+
+| Surviving change | Observable difference on a synthetic input | Regression test |
+| --- | --- | --- |
+| Heparin nomogram: replace subtraction with addition in the decrease-only branch | The returned rate went up while the structured action still said `decrease`. | [`decrease_only_reports_a_lower_infusion_rate`](../src/calculators/heparin_nomogram.rs) checks the action, signed adjustment and numeric result together. |
+| APACHE II: add two instead of doubling creatinine points for acute renal failure | A three-point component became five points instead of six. The normal case never exercised the multiplier. | [`acute_renal_failure_doubles_creatinine_points`](../src/calculators/apache2.rs) checks the component and total with and without the modifier. |
+| FENa: change the plasma creatinine rejection condition from `or` to `and` | Negative plasma creatinine produced a negative FENa labelled `pre_renal` rather than an input error. The original zero cases could still fail later in the computation. | [`rejects_each_negative_concentration`](../src/calculators/fena.rs) changes one analyte at a time and checks for refusal. |
+| PESI: disable the class II match guard | The same total was labelled class III instead of II. An existing 85-point case asserted only the simplified score. | [`original_pesi_classes_change_at_published_boundaries`](../src/calculators/pesi.rs) checks the total and class on both sides of every cut-off. |
+| Apgar: change the repeat-scoring message condition from `and` to `or` | A five-minute score of 10 still scored 10 but incorrectly displayed the low-score follow-up message. | [`repeat_scoring_statement_requires_below_seven_at_five_minutes`](../src/calculators/apgar.rs) checks that the message appears only when both conditions hold. |
+
+These were test gaps, not defects reproduced in the unchanged engine. Each regression passed before and after an individual replay and failed on the named assertion with the saved mutation applied. To repeat a replay, use a disposable checkout with the regression tests. Run `cargo test --locked --no-default-features --lib calculators::<module>::tests::<test> -- --exact` on unchanged code, apply just the change described above, and rerun. Confirm that the named assertion fails, not just that the command returns non-zero. Remove the change and rerun the passing case. The clinical sources in the calculator modules remain the authority for the expected behaviour; this exercise does not validate the clinical rules or change any deployment status.
+
+#### Lessons for other projects
+
+- Assert the full observable contract. A right number can carry a wrong label; a right action can carry a wrong quantity. Test them together when users or downstream code see both.
+- Exercise each side of a boundary, each input that can independently trigger refusal, and both the presence and absence of conditional output. In particular, an invalid input that is accidentally rejected downstream may leave the intended guard untested.
+- Start with one named guarantee and one plausible mutation. Widen only to find more worthwhile tests. Prioritise demonstrated changes to output, refusal or user-facing meaning. The sweep produced 831 title, description, reference or schema survivors; check meaningful metadata through shared contracts where possible, rather than freezing prose or treating every survivor as a bug. Equivalent changes, compile failures and timeouts are not evidence of a coverage gap.
+- For an overnight sweep, pin the revision, split the inventory into independent batches, retain the diffs, and check the baseline and outcome count before marking a batch complete. A scheduler exit of zero means the runner finished, not that every mutant was caught. Leave margin before the cutoff and rerun only incomplete batches. Keep the sweep out of routine PR CI; keep the resulting fast regression tests in it.
