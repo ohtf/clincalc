@@ -107,5 +107,6 @@ markdown_extensions:
       emoji_generator: !!python/name:zensical.extensions.emoji.to_svg
 
 copyright: >-
+  A Foundation Project of the <a href="https://openhealthtechnology.org">Open Health Technology Foundation</a>.<br>
   Copyright &copy; 2026 Marcus Baw.
   Source <a href="https://github.com/ohtf/clincalc">ohtf/clincalc</a>.
