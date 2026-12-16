@@ -71,8 +71,13 @@ A clone also gives you [`examples/`](https://github.com/ohtf/clincalc/tree/main/
 
 ## Verify it works
 
-```console
-$ clincalc list
+```bash
+clincalc list
+```
+
+Example output:
+
+``` { .text .no-copy }
 feverpain     FeverPAIN Score
 centor        Centor / McIsaac Score (Strep Pharyngitis)
 alvarado      Alvarado Score (Appendicitis)

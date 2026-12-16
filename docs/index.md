@@ -73,8 +73,13 @@ clincalc calc <name> --input '{...}'     # ...or inline
 
 With `clincalc` installed, paste this - a five-criterion sore-throat score:
 
-```console
-$ clincalc calc feverpain --input '{"fever":true,"purulence":true,"attend_rapidly":true,"inflamed_tonsils":false,"absence_of_cough":false}'
+```bash
+clincalc calc feverpain --input '{"fever":true,"purulence":true,"attend_rapidly":true,"inflamed_tonsils":false,"absence_of_cough":false}'
+```
+
+Example output:
+
+``` { .text .no-copy }
 feverpain = 3
 
 A score of 3 is associated with 34–40% isolation of streptococcus. A delayed prescribing strategy is appropriate after discussion with the patient.

@@ -28,8 +28,13 @@ FeverPAIN is a five-criterion score for acute sore throat that guides antibiotic
 
 === "Discover"
 
-    ```console
-    $ clincalc list | head -3
+    ```bash
+    clincalc list | head -3
+    ```
+
+    Example output:
+
+    ``` { .text .no-copy }
     feverpain     FeverPAIN Score
     centor        Centor / McIsaac Score (Strep Pharyngitis)
     alvarado      Alvarado Score (Appendicitis)
@@ -37,8 +42,13 @@ FeverPAIN is a five-criterion score for acute sore throat that guides antibiotic
 
 === "Ask for a template"
 
-    ```console
-    $ clincalc calc feverpain
+    ```bash
+    clincalc calc feverpain
+    ```
+
+    Example output:
+
+    ``` { .text .no-copy }
     {
       "absence_of_cough": "<boolean> No cough or coryza",
       "attend_rapidly": "<boolean> Symptom onset within 3 days (≤ 3 days)",
@@ -60,8 +70,13 @@ FeverPAIN is a five-criterion score for acute sore throat that guides antibiotic
 
     Pipe it in:
 
-    ```console
-    $ clincalc calc feverpain --input examples/feverpain.json
+    ```bash
+    clincalc calc feverpain --input examples/feverpain.json
+    ```
+
+    Example output:
+
+    ``` { .text .no-copy }
     feverpain = 3
 
     A score of 3 is associated with 34–40% isolation of streptococcus. A delayed prescribing strategy is appropriate after discussion with the patient.
@@ -111,9 +126,9 @@ GAD-7 (Generalised Anxiety Disorder, 7-item) is a questionnaire: seven items eac
     clincalc calc gad7 --input examples/gad7.json
     ```
 
-Either way:
+Example output for either command:
 
-```console
+``` { .text .no-copy }
 gad7 = 11
 
 Total score 11/21 indicates moderate anxiety symptoms. At or above the cut-point of 10 for likely generalised anxiety disorder; further assessment is warranted. GAD-7 supports severity grading; it is not a diagnosis.
@@ -141,8 +156,13 @@ AUDIT-C is a three-item alcohol screen. Its input mixes a numeric array with an 
 
 Pipe the file in:
 
-```console
-$ cat examples/auditc.json | clincalc calc auditc --input -
+```bash
+cat examples/auditc.json | clincalc calc auditc --input -
+```
+
+Example output:
+
+``` { .text .no-copy }
 auditc = 7
 
 Total score 7/12 indicates higher risk (male). At or above the validated cut-point of 4 for male patients; the screen is positive for hazardous drinking or a possible alcohol use disorder, and warrants further assessment. Also at or above the higher-specificity unisex cut-point of 5 used by some services. AUDIT-C is a screen for consumption-related risk; it is not a diagnosis.
@@ -174,8 +194,13 @@ This is also a good moment to switch to **`--format json`** - the same `Calculat
 --8<-- "examples/news2.json"
 ```
 
-```console
-$ clincalc calc news2 --input examples/news2.json --format json
+```bash
+clincalc calc news2 --input examples/news2.json --format json
+```
+
+Example output:
+
+``` { .text .no-copy }
 {
   "calculator": "news2",
   "result": 7,
@@ -212,8 +237,13 @@ That schema also drives the MCP tool definition when `clincalc` is embedded in a
 
 Every calculator records the terms its algorithm is distributed under, with a reverifiable URL:
 
-```console
-$ clincalc calc feverpain --license
+```bash
+clincalc calc feverpain --license
+```
+
+Example output:
+
+``` { .text .no-copy }
 {
   "license": "Public-domain method - implemented from the primary literature (NIHR HTA, open access)",
   "source_url": "https://www.ncbi.nlm.nih.gov/books/NBK261544/"
@@ -228,8 +258,13 @@ The same data is in `clincalc list --format json` for the whole catalogue, so an
 
 A handful of widely-used clinical tools (FRAX, MMSE, MUST, CAT, ACQ, ELF, CFS, LANSS, OHS, OKS) are licence-locked or proprietary. `clincalc` lists them, but invoking them returns a structured explanation rather than a score:
 
-```console
-$ clincalc calc frax --input '{}'
+```bash
+clincalc calc frax --input '{}'
+```
+
+Example output:
+
+``` { .text .no-copy }
 frax = unavailable: proprietary
 
 FRAX (10-year fracture risk) is not available here because it is proprietary or licence-locked. Owner: University of Sheffield (Centre for Metabolic Bone Diseases). The FRAX algorithm and its country-specific coefficients are a trade secret and have never been published, so it cannot be reimplemented from primary literature. ...

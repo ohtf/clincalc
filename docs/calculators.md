@@ -207,8 +207,13 @@ Each active calculator's **Try it** link opens it in the [web playground](https:
 
 Eleven widely-used clinical tools are confirmed rights-locked. They are tagged `proprietary` + `unavailable` in the table above. Invoking any of them returns `unavailable: proprietary` with the owner, reason, alternatives, and source, never a score:
 
-```console
-$ clincalc calc frax --input '{}'
+```bash
+clincalc calc frax --input '{}'
+```
+
+Example output:
+
+``` { .text .no-copy }
 frax = unavailable: proprietary
 
 FRAX (10-year fracture risk) is not available here because it is proprietary or licence-locked. Owner: University of Sheffield (Centre for Metabolic Bone Diseases). The FRAX algorithm and its country-specific coefficients are a trade secret and have never been published, so it cannot be reimplemented from primary literature. ...

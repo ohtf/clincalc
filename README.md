@@ -51,8 +51,13 @@ clincalc calc <name> --input data.json   # ...or from a file
 clincalc calc <name> --input '{...}'     # ...or inline
 ```
 
-```console
-$ clincalc calc curb65 --input '{"confusion":false,"urea_mmol_l":8,"respiratory_rate":32,"systolic_bp":85,"diastolic_bp":55,"age":72}'
+```bash
+clincalc calc curb65 --input '{"confusion":false,"urea_mmol_l":8,"respiratory_rate":32,"systolic_bp":85,"diastolic_bp":55,"age":72}'
+```
+
+Example output:
+
+```text
 curb65 = 4
 High severity ... consider hospital admission and assessment for intensive care.
 ```
@@ -282,8 +287,13 @@ This table tracks every functioning calculation. `✓` means the language is ava
 
 The registry contains 160 active calculators and 14 named-but-unavailable entries, for 174 entries in total. Eleven cannot be shipped because they are proprietary or licence-locked: FRAX, MMSE, ELF, ACQ, the Oxford Hip/Knee Scores, CAT, MUST, CFS, LANSS, and SCORAD. Norton and SCORE2 / SCORE2-OP are separately withheld pending permission or legal review because unrestricted software-redistribution rights have not been established; they are not labelled proprietary. Rather than omit these gaps silently, each is registered with its precise unavailable reason and alternatives:
 
-```console
-$ clincalc calc frax --input '{}'
+```bash
+clincalc calc frax --input '{}'
+```
+
+Example output:
+
+```text
 frax = unavailable: proprietary
 FRAX ... is not available because it is proprietary or licence-locked. Owner:
 University of Sheffield ... Open alternatives: qfracture ...
