@@ -3,7 +3,8 @@
 
 FROM rust:1.100.1-slim-trixie@sha256:391b75c3f92c9be38199a8c5b93a4e05394f1b33e288aac99f327706f918a578 AS build
 WORKDIR /src
-COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
+# Use the pinned builder image's toolchain, not the workspace's rustup override.
+COPY Cargo.toml Cargo.lock ./
 COPY src ./src
 COPY README.md ./
 COPY deploy/healthcheck.rs ./deploy/healthcheck.rs
@@ -11,9 +12,9 @@ ARG CLINCALC_COMMIT
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
     printf '%s' "$CLINCALC_COMMIT" | grep -Eq '^[0-9a-f]{40}$' \
-    && cargo +1.100.0 build --locked --release --bin clincalc \
+    && cargo build --locked --release --bin clincalc \
     && cp target/release/clincalc /usr/local/bin/clincalc \
-    && rustc +1.100.0 --edition=2024 -O -C strip=symbols deploy/healthcheck.rs -o /usr/local/bin/clincalc-healthcheck
+    && rustc --edition=2024 -O -C strip=symbols deploy/healthcheck.rs -o /usr/local/bin/clincalc-healthcheck
 
 FROM gcr.io/distroless/cc-debian13:nonroot@sha256:46bae1955087b0be4992274c775bbc94896c664fad4a45c0ab0cbbb6d4cf47ea
 ARG CLINCALC_COMMIT
