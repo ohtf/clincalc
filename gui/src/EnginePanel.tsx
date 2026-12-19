@@ -60,7 +60,46 @@ function shellQuote(text: string): string {
   return `'${text.replaceAll("'", `'\\''`)}'`;
 }
 
-function snippets(name: string, compactInput: string) {
+// Quote individual strings, including keys. Replacing words in serialised
+// JSON would also change strings containing "true", "false" or "null".
+function pythonLiteral(value: unknown, indent = ""): string {
+  if (value === null) return "None";
+  if (typeof value === "boolean") return value ? "True" : "False";
+  if (typeof value === "number" && !Number.isFinite(value)) {
+    throw new RangeError("Number outside the supported range");
+  }
+  if (typeof value !== "object") return JSON.stringify(value);
+  const next = indent + "    ";
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => pythonLiteral(item, next)).join(", ")}]`;
+  }
+  const entries = Object.entries(value);
+  if (!entries.length) return "{}";
+  const lines = entries.map(([key, item]) =>
+    `${next}${JSON.stringify(key)}: ${pythonLiteral(item, next)},`
+  );
+  return `{\n${lines.join("\n")}\n${indent}}`;
+}
+
+function snippets(name: string, requestText: string) {
+  let compactInput: string;
+  let python: string | null = null;
+  try {
+    const input = JSON.parse(requestText);
+    compactInput = JSON.stringify(input);
+    if (input !== null && typeof input === "object" && !Array.isArray(input)) {
+      python = [
+        "import clincalc",
+        "",
+        `inputs = ${pythonLiteral(input)}`,
+        "",
+        `result = clincalc.calculate(${JSON.stringify(name)}, inputs)`,
+        'print(result["result"])',
+      ].join("\n");
+    }
+  } catch {
+    compactInput = requestText.replace(/\s+/g, " ").trim();
+  }
   return {
     cli: `clincalc calc ${name} --input ${shellQuote(compactInput)}`,
     rest: [
@@ -69,17 +108,14 @@ function snippets(name: string, compactInput: string) {
       "  -H 'Content-Type: application/json' \\",
       `  -d ${shellQuote(compactInput)}`,
     ].join("\n"),
-    python: [
-      "import json, clincalc",
-      `clincalc.calculate(${JSON.stringify(name)}, json.loads(${JSON.stringify(compactInput)}))`,
-    ].join("\n"),
+    python,
   };
 }
 
 function Snippet({ code }: { code: string }) {
   return (
     <Group align="flex-start" wrap="nowrap" gap="xs">
-      <Code block style={{ flex: 1, whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
+      <Code block style={{ flex: 1, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
         {code}
       </Code>
       <CopyButton value={code} timeout={1500}>
@@ -148,13 +184,7 @@ export function EnginePanel({ calc, crafted, example, fromForm }: {
     };
   }, [calc.name, locale, fromForm, example]);
 
-  let compactInput = "{}";
-  try {
-    compactInput = JSON.stringify(JSON.parse(requestText));
-  } catch {
-    compactInput = requestText.replace(/\s+/g, " ").trim();
-  }
-  const code = snippets(calc.name, compactInput);
+  const code = snippets(calc.name, requestText);
 
   const run = async () => {
     let input: unknown;
@@ -298,7 +328,9 @@ export function EnginePanel({ calc, crafted, example, fromForm }: {
                 <Snippet code={code.rest} />
               </Tabs.Panel>
               <Tabs.Panel value="python" pt="sm">
-                <Snippet code={code.python} />
+                {code.python ? <Snippet code={code.python} /> : (
+                  <Text size="sm">Enter a valid JSON object with finite numbers to see the Python example.</Text>
+                )}
               </Tabs.Panel>
             </Tabs>
 

@@ -6,6 +6,7 @@
 Run with Python Playwright and Chromium installed:
     python3 gui/tests/engine-form-regressions.py gui/dist-web
 """
+import ast
 from functools import partial
 import json
 import re
@@ -225,6 +226,37 @@ def settings_links(page, base):
     assert not any("creatinine_unit" in url or "pao2_unit" in url for url in requests)
 
 
+def python_example(page, form_input):
+    page.get_by_role("tab", name="Python").click()
+    panel = page.get_by_role("tabpanel", name="Python")
+    request = page.get_by_label("Request JSON")
+
+    def check(expected):
+        code = panel.locator("pre").text_content()
+        assert code.startswith("import clincalc\n\ninputs = {\n")
+        assert 'result = clincalc.calculate("fena", inputs)' in code
+        assert code.endswith('print(result["result"])')
+        # Check Python syntax and the data without executing editor contents.
+        assignment = ast.parse(code).body[1]
+        assert isinstance(assignment.value, ast.Dict)
+        assert ast.literal_eval(assignment.value) == expected
+
+    check(form_input)
+    # Exercise the renderer independently of the FENa input schema.
+    edited = {
+        "true": [True, False, None, 0.5, {}, []],
+        "nested": {"quoted\"key": 'true false null "µmol/L"\nC:\\example'},
+    }
+    request.fill(json.dumps(edited))
+    check(edited)
+    for invalid in ['{"unfinished":', "[]", "null", '{"overflow":1e999}']:
+        request.fill(invalid)
+        expect(panel).to_contain_text("Enter a valid JSON object")
+        expect(panel.locator("pre")).to_have_count(0)
+    request.fill(json.dumps(form_input))
+    check(form_input)
+
+
 def run(page, base):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -253,6 +285,7 @@ def run(page, base):
     data = json.loads(request.input_value())
     assert data["urine_creatinine_unit"] == "mmol_l"
     assert data["plasma_creatinine_unit"] == "umol_l"
+    python_example(page, data)
 
     goto("feurea")
     fill({"Urine urea": "100", "Plasma urea": "28", "Urine creatinine": "10", "Plasma creatinine": "250"})
@@ -320,5 +353,5 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=sys.a
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path="/usr/bin/chromium")
         run(browser.new_page(viewport={"width": 1600, "height": 1000}), f"http://127.0.0.1:{server.server_port}")
-        print("PASS: mixed units, MAP threshold, gestational dating, EPDS, settings links, synthetic cases and issue drafts")
+        print("PASS: Python examples, mixed units, MAP threshold, gestational dating, EPDS, settings links, synthetic cases and issue drafts")
     server.shutdown()
