@@ -75,3 +75,16 @@ These were test gaps, not defects reproduced in the unchanged engine. Each regre
 - Exercise each side of a boundary, each input that can independently trigger refusal, and both the presence and absence of conditional output. In particular, an invalid input that is accidentally rejected downstream may leave the intended guard untested.
 - Start with one named guarantee and one plausible mutation. Widen only to find more worthwhile tests. Prioritise demonstrated changes to output, refusal or user-facing meaning. The sweep produced 831 title, description, reference or schema survivors; check meaningful metadata through shared contracts where possible, rather than freezing prose or treating every survivor as a bug. Equivalent changes, compile failures and timeouts are not evidence of a coverage gap.
 - For an overnight sweep, pin the revision, split the inventory into independent batches, retain the diffs, and check the baseline and outcome count before marking a batch complete. A scheduler exit of zero means the runner finished, not that every mutant was caught. Leave margin before the cutoff and rerun only incomplete batches. Keep the sweep out of routine PR CI; keep the resulting fast regression tests in it.
+
+### Neonatal calculations
+
+On 19 December 2026, eight of twelve hand-selected faults across CALC-128 to CALC-133 failed the leaf tests at `f53227c`. Four escaped. Each now fails the indicated test. Run `cargo test --locked --offline --no-default-features --lib` in a disposable checkout before each individual change, with the change and after restoration.
+
+| Previously undetected change | Regression |
+| --- | --- |
+| Reject every mg input, including matching mg and mg/mL | `cancels_matching_units_without_rounding` expects 0.3125 mL for 1.25 mg and 4 mg/mL in the test-only candidate. |
+| Raise the maximum phase duration from 30 to 31 seconds | `phase_limit_applies_to_each_time_independently` checks 30 seconds and 30.01 seconds for each phase. |
+| Lower the PaO₂ minimum from 3 to 2 mmHg | `rejects_pressure_outside_the_input_range_before_conversion` checks both ends in mmHg and kPa. |
+| Return `outcome.pao2_mmhg` in place of `outcome.index` | `returns_the_index_and_records_arterial_pressure_separately` checks the public result (OI 10) separately from the working (60 mmHg). |
+
+The other eight changes multiplied daily volume by 24, multiplied GIR by weight instead of dividing, divided weight by the prescribed electrolyte rate, multiplied the additive amount by stock concentration, bypassed the unit mismatch check, substituted expiratory for inspiratory time in the numerator, omitted the factor of 100 in OI and divided kPa by the conversion factor. All twelve failed on replay and both unmodified runs passed. These checks exercise the existing input bounds. They do not establish clinical limits or validate the independent choice of method.

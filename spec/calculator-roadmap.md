@@ -43,12 +43,14 @@ The [catalogue](../docs/calculators.md) lists five NeoMate calculations register
 
 ClinCalc owns deterministic arithmetic. NeoMate owns prescribing, named medicine protocols, weight provenance and limits, display rounding, warnings, escalation, device workflow and placement confirmation.
 
+For each calculation, test the formula and the returned value and units through the public interface where available. Replay targeted mutations of arithmetic, conversion factors, boundaries and result fields against the leaf tests. Record the observable failures and close consequential gaps with fast regression tests. Keep the [mutation runs](../clinical-safety/engine-findings-review.md#neonatal-calculations) separate from routine PR CI.
+
 Before replacing Dart, verify methods, units, population limits and source rights independently. Use source-derived synthetic examples to compare the exact ClinCalc revision with the pinned Dart behaviour, including boundary cases, invalid inputs and display rounding. Record intentional differences. Keep Dart until offline behaviour, the approved workflow and integrated [hazard controls](../clinical-safety/HAZARD-LOG.md) are verified. Passing tests and catalogue registration are not clinical sign-off.
 
-- [ ] **CALC-134 Neonatal endotracheal tube size aid** - Blocked on selecting the reviewed weight or gestational method, exact cutoffs, source rights and population limits ([Q3](queries.md#q3---endotracheal-tube-size-which-rule-governs-exact-boundaries)).
+- [ ] **CALC-134 Neonatal endotracheal tube size aid** - Leave tube selection in NeoMate unless a reusable method with reviewed cutoffs, source rights and population limits is identified ([Q3](queries.md#q3---endotracheal-tube-size-which-rule-governs-exact-boundaries)).
 - [ ] **CALC-135 Neonatal endotracheal tube depth at the lip aid** - Blocked on selecting a reviewed oral method for the intended population and clearing any table rights ([Q4](queries.md#q4---oral-endotracheal-tube-depth-which-method-and-measurement-origin)).
-- [ ] **CALC-136 Umbilical venous catheter size and insertion-length aid** - Blocked by the conflict with current BAPM preterm guidance ([Q5](queries.md#q5---umbilical-venous-catheter-size-how-should-preterm-infants-be-handled)) and by differing insertion-length methods ([Q6](queries.md#q6---umbilical-venous-catheter-depth-which-named-formula-and-stump-convention)). Review both outputs separately.
-- [ ] **CALC-137 Umbilical arterial catheter size and insertion-length aid** - Blocked on selecting a reviewed arterial size rule, placement target and supported population ([Q7](queries.md#q7---umbilical-arterial-catheter-which-size-rule-and-target-are-supported)).
+- [ ] **CALC-136 Umbilical venous catheter size and insertion-length aid** - Review the length method and stump reference independently ([Q6](queries.md#q6---umbilical-venous-catheter-depth-which-named-formula-and-stump-convention)). Leave size selection in NeoMate pending resolution of the preterm conflict ([Q5](queries.md#q5---umbilical-venous-catheter-size-how-should-preterm-infants-be-handled)).
+- [ ] **CALC-137 Umbilical arterial catheter size and insertion-length aid** - Review a high-target length estimate separately from the unverified arterial size rule ([Q7](queries.md#q7---umbilical-arterial-catheter-which-size-rule-and-target-are-supported)).
 
 ### Future
 

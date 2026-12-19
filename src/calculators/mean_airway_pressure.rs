@@ -148,6 +148,21 @@ mod tests {
     }
 
     #[test]
+    fn phase_limit_applies_to_each_time_independently() {
+        // Existing input contract, not a recommended ventilation setting.
+        for (inspiration, expiration, accepted) in
+            [(30.0, 30.0, true), (30.01, 1.0, false), (1.0, 30.01, false)]
+        {
+            let input = MeanAirwayPressureInput {
+                inspiratory_time_s: inspiration,
+                expiratory_time_s: expiration,
+                ..RECTANGLE
+            };
+            assert_eq!(compute(&input).is_ok(), accepted, "{input:?}");
+        }
+    }
+
+    #[test]
     fn rejects_unconfirmed_waveform_and_invalid_settings() {
         for input in [
             MeanAirwayPressureInput {

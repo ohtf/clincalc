@@ -18,7 +18,6 @@ struct AdditiveVolumeInput {
     required_unit: AmountUnit,
     stock_amount_per_ml: f64,
     stock_unit: AmountUnit,
-    maximum_volume_ml: f64,
 }
 
 fn compute(input: AdditiveVolumeInput) -> Result<f64, CalcError> {
@@ -29,14 +28,8 @@ fn compute(input: AdditiveVolumeInput) -> Result<f64, CalcError> {
     }
     positive("required_amount", input.required_amount)?;
     positive("stock_amount_per_ml", input.stock_amount_per_ml)?;
-    positive("maximum_volume_ml", input.maximum_volume_ml)?;
     let volume_ml = input.required_amount / input.stock_amount_per_ml;
     positive("computed volume", volume_ml)?;
-    if volume_ml > input.maximum_volume_ml {
-        return Err(CalcError::InvalidInput(
-            "computed volume exceeds the supplied maximum".into(),
-        ));
-    }
     Ok(volume_ml)
 }
 
@@ -49,19 +42,22 @@ mod tests {
         required_unit: AmountUnit::Millimole,
         stock_amount_per_ml: 2.5,
         stock_unit: AmountUnit::Millimole,
-        maximum_volume_ml: 0.5,
     };
 
     #[test]
-    fn cancels_matching_units_and_accepts_exact_cap() {
+    fn cancels_matching_units_without_rounding() {
         // Synthetic dimensional check: (1.25 mmol)/(2.5 mmol/mL) = 0.5 mL.
         assert_eq!(compute(INPUT).unwrap(), 0.5);
-        assert!(
+        // 1.25 mg / (4 mg/mL) = 0.3125 mL. No preparation limit or rounding.
+        assert_eq!(
             compute(AdditiveVolumeInput {
-                maximum_volume_ml: 0.499_999,
+                required_unit: AmountUnit::Milligram,
+                stock_unit: AmountUnit::Milligram,
+                stock_amount_per_ml: 4.0,
                 ..INPUT
             })
-            .is_err()
+            .unwrap(),
+            0.3125
         );
     }
 
@@ -73,11 +69,20 @@ mod tests {
                 ..INPUT
             },
             AdditiveVolumeInput {
+                required_unit: AmountUnit::Milligram,
+                ..INPUT
+            },
+            AdditiveVolumeInput {
                 stock_amount_per_ml: 0.0,
                 ..INPUT
             },
             AdditiveVolumeInput {
-                maximum_volume_ml: f64::INFINITY,
+                required_amount: f64::INFINITY,
+                ..INPUT
+            },
+            AdditiveVolumeInput {
+                required_amount: -1.0,
+                stock_amount_per_ml: -2.0,
                 ..INPUT
             },
             AdditiveVolumeInput {

@@ -185,6 +185,38 @@ mod tests {
     }
 
     #[test]
+    fn returns_the_index_and_records_arterial_pressure_separately() {
+        let response = OxygenationIndex
+            .calculate(&json!({
+                "mean_airway_pressure_cm_h2o": 12,
+                "fio2_fraction": 0.50,
+                "pao2": {"value": 60, "unit": "mmhg"}
+            }))
+            .unwrap();
+        assert_eq!(response.result, json!(10.0));
+        assert_eq!(response.working["result_unit"], "OI");
+        assert_eq!(response.working["pao2_mmhg"], json!(60.0));
+    }
+
+    #[test]
+    fn rejects_pressure_outside_the_input_range_before_conversion() {
+        // Check both sides independently of the engine's bound constants.
+        for (unit, value) in [
+            ("mmhg", 2.99),
+            ("mmhg", 800.01),
+            ("kpa", 0.399),
+            ("kpa", 106.66),
+        ] {
+            let input = json!({
+                "mean_airway_pressure_cm_h2o": 12,
+                "fio2_fraction": 0.50,
+                "pao2": {"value": value, "unit": unit}
+            });
+            assert!(OxygenationIndex.calculate(&input).is_err(), "{input}");
+        }
+    }
+
+    #[test]
     fn rejects_zero_arterial_oxygen_and_invalid_fractions() {
         for fio2 in [0.20, 1.01, 50.0, f64::NAN] {
             assert!(
