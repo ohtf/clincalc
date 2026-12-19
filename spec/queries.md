@@ -28,11 +28,22 @@ These queries record unresolved decisions from the [NeoMate calculation roadmap]
 
 ## Q2 - Oxygenation index: may an estimated airway pressure be used?
 
-**Clinical query (CALC-132, CALC-133):** Should NeoMate require the contemporaneous ventilator-reported mean airway pressure for OI, or is a settings-derived rectangular estimate acceptable in a defined context? If the estimate is permitted, which modes and waveforms qualify, how should its provenance be displayed, and when must the workflow withhold OI?
+**Provisional position (CALC-132, CALC-133):** Use the ventilator-reported mean airway pressure derived from measured airway pressure, paired with the FiO₂ and arterial PaO₂ from the same assessment. If the measurement is missing, its source is unclear, or it no longer reflects the conditions at the time of the blood gas, withhold the oxygenation index (OI). Keep the square-wave estimate separate; do not use it as a fallback. A ventilator may compute an average from measured pressures. That is different from estimating the average from set pressures and phase times.
 
 **Conflict:** NeoMate currently chains the settings estimate into OI. ClinCalc keeps the arithmetic separate and specifies ventilator-reported pressure for OI. The numeric input cannot verify where the pressure came from or when it was measured; NeoMate must enforce those workflow checks. [Boros 1979](https://pubmed.ncbi.nlm.nih.gov/758387/) distinguishes squared and triangular waveforms. [Rawat et al.](https://doi.org/10.1159/000369774) define the conventional neonatal calculation, not a rule permitting substitution of an estimate.
 
-**Verify:** Ask the neonatal ventilation lead to check the OI study methods, the unit's current protocol and the relevant ventilator's technical manual for how mean pressure is measured or reported. If an estimate is proposed, compare it with reported pressure on a bench ventilator or de-identified, governance-approved validation dataset using representative waveforms and prespecified tolerances. Record separate results for unsupported modes and missing measurements. Options: keep reported pressure mandatory, or permit a clearly labelled estimate in a separately validated workflow. Do not add escalation rules to ClinCalc.
+**Cases for review:** Do you agree with the proposed answers? If you disagree, record what the app should do instead.
+
+| Case | Example | May NeoMate show OI? |
+| --- | --- | --- |
+| Q2a | The ventilator reports a mean calculated from measured airway pressure. The operator records it and the FiO₂ when the arterial sample is taken. | **Yes**, for a mode and reading confirmed by the ventilation lead. |
+| Q2b | The ventilator-reported mean airway pressure is unavailable. The operator has the set pressures and phase times, and NeoMate can display a square-wave estimate. | **No.** Keep the estimate visible only as a separate calculation. |
+| Q2c | The operator has a measured pressure and FiO₂ from before a settings change. The arterial sample was taken after the change. | **No.** The readings do not describe the conditions at sampling. |
+| Q2d | A value is copied from a chart field labelled “MAP”, with no indication of how it was obtained or whether it refers to airway or arterial pressure. | **No.** Confirm that it is a measured mean airway pressure from the relevant assessment. |
+
+A synthetic example shows why the source matters: with the same FiO₂ of 0.50 and arterial PaO₂ of 60 mmHg, a measured mean airway pressure of 12 cmH₂O gives OI 10. Substituting a settings estimate of 9 cmH₂O gives OI 7.5. This example illustrates the arithmetic; it does not suggest a treatment threshold.
+
+**Verify:** Ask the neonatal ventilation lead to check the OI study methods, the current unit protocol and the technical manuals for the ventilators in use. Confirm which displayed field and ventilation modes supply a measurement-derived mean, how to pair the readings with the arterial sample, and what NeoMate should display when it withholds OI. Record the agreed rule and acceptance and refusal examples before changing the workflow. The proposed rule remains open pending clinical review.
 
 ## Q3 - Endotracheal tube size: which rule governs exact boundaries?
 
