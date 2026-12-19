@@ -6,11 +6,25 @@ These queries record unresolved decisions from the [NeoMate calculation roadmap]
 
 ## Q1 - Electrolyte additive volume: what exactly may be converted?
 
-**Clinical query (CALC-131):** For a specified stock product, what amount is the operator expected to enter (per container, per preparation, or another explicitly defined quantity)? Which stock identity and concentration units are acceptable, and who supplies the maximum volume? Can the same conversion be exposed without a separate check for stock identity, compatibility and the prescribed preparation?
+**Clinical query (CALC-131):** When may the app show the calculated volume of electrolyte stock for one bag or syringe? What must already be checked, and what should make the app withhold the result?
 
 **Gap:** NeoMate's compounding form takes a calculated daily mmol amount straight into a stock-volume calculation. Equal units are necessary, but do not establish that the entire daily amount belongs in one container or that the product, salt or strength is correct. The test-only ClinCalc candidate has no stock default and checks a caller-supplied ceiling; it cannot establish that the ceiling is appropriate.
 
-**Verify:** Ask a neonatal pharmacist and the local aseptic services or parenteral-nutrition lead to review the controlled preparation worksheet against the selected product's current SmPC and the locally authorised injectable medicines or PN monograph. Use [NICE NG154, section 1.5](https://www.nice.org.uk/guidance/ng154/chapter/Recommendations#constituents-of-neonatal-parenteral-nutrition) only for prescribing context. Obtain signed worked examples and refusal cases for split containers, mixed units, same-unit wrong stock and exact volume-limit boundaries. Options: expose only a strictly labelled arithmetic conversion after this review, or keep it inside NeoMate's governed preparation workflow if those checks are inseparable. No catalogue exposure before pharmacy review.
+**Cases for review:** Answer **Yes** or **No** to each. If the answer depends on a local rule or an extra check, name it. A Yes means the app may show an arithmetic result in that case; it does not authorise preparation or administration. Figures are invented for review and are not dose, stock or volume defaults.
+
+| Case | Example | Yes/no question |
+| --- | --- | --- |
+| Q1a | The approved worksheet states the amount for Bag A, identifies the stock product and gives a maximum additive volume for that bag. The operator checks the product and strength against the vial label and confirms compatibility. The calculated volume is below the limit. | May the app show the calculated stock volume for Bag A? |
+| Q1b | A prescription says **2 mmol over 24 hours**. Two bags are planned, but the worksheet does not say how much goes into either bag. | May the app show a volume for Bag A before its share is confirmed? |
+| Q1c | The worksheet gives the amount for one bag in **mmol**. The vial label gives the concentration only in **mg/mL**. No product-specific conversion has been confirmed. | May the app show a volume from those entries? |
+| Q1d | The worksheet specifies **potassium chloride**, but the selected vial is **potassium phosphate**. Both labels express potassium in **mmol/mL**. | May the app show a volume because the units match? |
+| Q1e | The amount and vial match the worksheet, but compatibility with the other contents of this bag has not been checked. | May the app show the volume before the compatibility check is complete? |
+| Q1f | The worksheet gives no maximum. The operator types **0.50 mL** as the maximum from memory. | May the app use that limit to decide whether to show a result? |
+| Q1g | The approved worksheet gives a maximum additive volume of **0.50 mL** for this bag. All other checks are complete and the calculated volume is exactly **0.50 mL**. | May the app show the result at the limit? |
+| Q1h | The same worksheet limit applies, but the calculated volume is **0.51 mL**. | May the app show the calculated volume with a warning that it exceeds the limit? |
+| Q1i | The operator has a verified worksheet and stock label, but opens a standalone calculator outside NeoMate. The calculator can ask for confirmation of the checks but cannot see the worksheet or stock. | May a standalone calculator show the volume after the operator confirms those checks? |
+
+**Verify:** Ask a neonatal pharmacist and the local aseptic services or parenteral-nutrition lead to answer the cases against the controlled worksheet, the selected product's current Summary of Product Characteristics (SmPC), and the locally authorised injectable medicines or parenteral-nutrition monograph. Use [NICE NG154, section 1.5](https://www.nice.org.uk/guidance/ng154/chapter/Recommendations#constituents-of-neonatal-parenteral-nutrition) for prescribing context. Record who determines the per-container amount and maximum volume, where stock and compatibility checks happen, and which cases must withhold a result. If a result must be withheld, record what the app should say instead. Obtain signed worked examples and refusal cases before considering catalogue exposure.
 
 ## Q2 - Oxygenation index: may an estimated airway pressure be used?
 
