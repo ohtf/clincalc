@@ -15,6 +15,7 @@ import {
   fmt,
   summaryText,
   useCalculation,
+  useSetting,
   type CalculatorModule,
   type Choice,
 } from "../kit";
@@ -40,11 +41,13 @@ const AGE = { min: 18, max: 120 };
 
 const positive = (v: number | null): v is number => inRange(v, 0) && v > 0;
 
+const settings = { creatinine_unit: UNITS };
+
 function EgfrCalculator() {
   const [age, setAge] = useState<number | null>(null);
   const [sex, setSex] = useState<Sex | null>(null);
   const [creatinine, setCreatinine] = useState<number | null>(null);
-  const [unit, setUnit] = useState<Unit | null>(null);
+  const [unit, setUnit] = useSetting(settings, "creatinine_unit");
 
   const complete =
     inRange(age, AGE.min, AGE.max) &&
@@ -133,4 +136,4 @@ function EgfrCalculator() {
   );
 }
 
-export const calculator: CalculatorModule = { name: "egfr", Component: EgfrCalculator };
+export const calculator: CalculatorModule = { name: "egfr", Component: EgfrCalculator, settings };

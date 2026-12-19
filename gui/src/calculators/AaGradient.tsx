@@ -19,7 +19,7 @@ import {
   summaryText,
   useCalculation,
   type CalculatorModule,
-  type BloodGasUnit,
+  useSetting,
 } from "../kit";
 
 /** Alveolar-arterial oxygen gradient (alveolar gas equation; age adjustment per Mellemgaard 1966). */
@@ -29,11 +29,13 @@ const PACO2 = { min: 10, max: 100 };
 const PAO2 = { min: 20, max: 650 };
 const AGE = { min: 0, max: 120 };
 
+const settings = { pressure_unit: BLOOD_GAS_UNITS };
+
 function AaGradientCalculator() {
   const [fio2, setFio2] = useState<number | null>(null);
   const [paco2, setPaco2] = useState<number | null>(null);
   const [pao2, setPao2] = useState<number | null>(null);
-  const [unit, setUnit] = useState<BloodGasUnit | null>(null);
+  const [unit, setUnit] = useSetting(settings, "pressure_unit");
   const [age, setAge] = useState<number | null>(null);
 
   const complete =
@@ -149,4 +151,5 @@ function AaGradientCalculator() {
 export const calculator: CalculatorModule = {
   name: "aa_gradient",
   Component: AaGradientCalculator,
+  settings,
 };

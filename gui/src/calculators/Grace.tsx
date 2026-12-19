@@ -17,6 +17,7 @@ import {
   fmt,
   summaryText,
   useCalculation,
+  useSetting,
   type CalculatorModule,
   type Choice,
 } from "../kit";
@@ -80,12 +81,14 @@ const labelOf = <T extends string>(options: Choice<T>[], value: T | null) =>
 const isInt = (v: number | null, r: { min: number; max: number }): v is number =>
   inRange(v, r.min, r.max) && Number.isInteger(v);
 
+const settings = { creatinine_unit: UNITS };
+
 function GraceCalculator() {
   const [age, setAge] = useState<number | null>(null);
   const [heartRate, setHeartRate] = useState<number | null>(null);
   const [sbp, setSbp] = useState<number | null>(null);
   const [creatinine, setCreatinine] = useState<number | null>(null);
-  const [unit, setUnit] = useState<CreatinineUnit | null>(null);
+  const [unit, setUnit] = useSetting(settings, "creatinine_unit");
   const [killip, setKillip] = useState<Killip | null>(null);
   const [criteria, setCriteria] = useState<Criteria>(noneTicked);
 
@@ -255,4 +258,4 @@ function GraceCalculator() {
   );
 }
 
-export const calculator: CalculatorModule = { name: "grace", Component: GraceCalculator };
+export const calculator: CalculatorModule = { name: "grace", Component: GraceCalculator, settings };

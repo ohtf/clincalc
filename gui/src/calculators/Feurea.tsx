@@ -17,7 +17,7 @@ import {
   useCalculation,
   type CalculatorModule,
   type Choice,
-  type CreatinineUnit,
+  useSetting,
 } from "../kit";
 
 /** Fractional excretion of urea (Carvounis, Kidney Int 2002). */
@@ -32,15 +32,22 @@ const UREA_UNITS: Choice<UreaUnit>[] = [
 const unitLabel = <T extends string>(options: Choice<T>[], value: T | null) =>
   options.find((u) => u.value === value)?.label ?? "";
 
+const settings = {
+  urine_urea_unit: UREA_UNITS,
+  plasma_urea_unit: UREA_UNITS,
+  urine_creatinine_unit: CREATININE_UNITS,
+  plasma_creatinine_unit: CREATININE_UNITS,
+};
+
 function FeureaCalculator() {
   const [urineUrea, setUrineUrea] = useState<number | null>(null);
   const [plasmaUrea, setPlasmaUrea] = useState<number | null>(null);
   const [urineCr, setUrineCr] = useState<number | null>(null);
   const [plasmaCr, setPlasmaCr] = useState<number | null>(null);
-  const [urineCrUnit, setUrineCrUnit] = useState<CreatinineUnit | null>(null);
-  const [plasmaCrUnit, setPlasmaCrUnit] = useState<CreatinineUnit | null>(null);
-  const [urineUreaUnit, setUrineUreaUnit] = useState<UreaUnit | null>(null);
-  const [plasmaUreaUnit, setPlasmaUreaUnit] = useState<UreaUnit | null>(null);
+  const [urineCrUnit, setUrineCrUnit] = useSetting(settings, "urine_creatinine_unit");
+  const [plasmaCrUnit, setPlasmaCrUnit] = useSetting(settings, "plasma_creatinine_unit");
+  const [urineUreaUnit, setUrineUreaUnit] = useSetting(settings, "urine_urea_unit");
+  const [plasmaUreaUnit, setPlasmaUreaUnit] = useSetting(settings, "plasma_urea_unit");
 
   const complete =
     positive(urineUrea) && positive(plasmaUrea) && positive(urineCr) && positive(plasmaCr) &&
@@ -136,4 +143,4 @@ function FeureaCalculator() {
   );
 }
 
-export const calculator: CalculatorModule = { name: "feurea", Component: FeureaCalculator };
+export const calculator: CalculatorModule = { name: "feurea", Component: FeureaCalculator, settings };

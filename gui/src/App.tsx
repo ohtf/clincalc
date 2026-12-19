@@ -3,10 +3,11 @@
 
 import {
   useEffect,
+  useLayoutEffect,
+  useRef,
   useState,
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
-  type ComponentType,
 } from "react";
 import {
   ActionIcon,
@@ -48,6 +49,8 @@ import {
 import { EnginePanel } from "./EnginePanel";
 import { caseHash, reviewCases } from "./reviewCases";
 import { asText, type CalculatorModule } from "./kit";
+import { parseSettings, SettingsProvider } from "./kit/settings";
+import { FormResultContext, type FormResult } from "./kit/useCalculation";
 import { localeLabel, setLocale, textDirectionFor, useLocale } from "./locale";
 
 /**
@@ -55,10 +58,10 @@ import { localeLabel, setLocale, textDirectionFor, useLocale } from "./locale";
  * exports a `calculator` naming the engine calculator it renders. Anything
  * not here shows the "Form coming soon" placeholder plus the JSON panel.
  */
-const IMPLEMENTED: Record<string, ComponentType> = Object.fromEntries(
+const IMPLEMENTED: Record<string, CalculatorModule> = Object.fromEntries(
   Object.values(
     import.meta.glob<{ calculator?: CalculatorModule }>("./calculators/*.tsx", { eager: true }),
-  ).flatMap((module) => (module.calculator ? [[module.calculator.name, module.calculator.Component]] : [])),
+  ).flatMap((module) => (module.calculator ? [[module.calculator.name, module.calculator]] : [])),
 );
 
 /**
@@ -169,7 +172,13 @@ function selectionFromHash() {
   const hash = window.location.hash;
   if (runtime === "web" && hash.includes("?")) {
     const example = reviewCases.find((item) => caseHash(item) === hash);
-    return { name: example?.calculator ?? "", example, invalid: !example };
+    if (example) return { name: example.calculator, example };
+    const split = hash.indexOf("?");
+    const name = hash.slice(1, split);
+    const query = hash.slice(split + 1);
+    const initial = parseSettings(query, IMPLEMENTED[name]?.settings);
+    if (!initial) return { name: "", invalid: true };
+    return { name, initial };
   }
   try {
     return { name: decodeURIComponent(hash.slice(1)) || DEFAULT_CALCULATOR };
@@ -178,16 +187,41 @@ function selectionFromHash() {
   }
 }
 
+// Scope both the form and its JSON mirror to one visit, including when a
+// bookmark changes just the settings on the current calculator.
+function CalculatorLayout({ calc, initial }: { calc: CalcSummary; initial?: Record<string, string> }) {
+  const [result, setResult] = useState<FormResult | null>(null);
+  const form = IMPLEMENTED[calc.name];
+  const Body = form?.Component;
+  const web = runtime === "web";
+  return (
+    <div className="calc-layout">
+      <div className="calc-layout-form">
+        <FormResultContext.Provider value={setResult}>
+          {Body && form.settings ? (
+            <SettingsProvider name={calc.name} settings={form.settings} initial={initial} web={web}>
+              <Body />
+            </SettingsProvider>
+          ) : Body ? <Body /> : <ComingSoon calc={calc} />}
+        </FormResultContext.Provider>
+        {web && reviewCases.filter((item) => item.calculator === calc.name).map((item) => (
+          <Anchor key={item.id} href={caseHash(item)} display="block" mt="md">
+            Try synthetic case: {item.id}
+          </Anchor>
+        ))}
+      </div>
+      <div className="calc-layout-engine">
+        <EnginePanel calc={calc} crafted={!!Body} fromForm={result} />
+      </div>
+    </div>
+  );
+}
+
 function ComingSoon({ calc }: { calc: CalcSummary }) {
   return (
     <Stack gap="md" maw={620}>
       <Title order={2}>{calc.title}</Title>
       <Text c="dimmed">{calc.description}</Text>
-      {runtime === "web" && reviewCases.filter((item) => item.calculator === calc.name).map((item) => (
-        <Anchor key={item.id} href={caseHash(item)}>
-          Try synthetic case: {item.id}
-        </Anchor>
-      ))}
       <Box
         p="lg"
         style={{
@@ -231,7 +265,7 @@ function PlaygroundNotice() {
         Evaluation only. No clinical use.
         <Text span size="xs" fw={400} visibleFrom="sm" inherit>
           {" "}
-          Do not enter patient data. Your entries stay in this browser.
+          Do not enter patient data. Calculations run in this browser.
         </Text>
       </Text>
     </Group>
@@ -386,10 +420,18 @@ export default function App() {
   const [calcs, setCalcs] = useState<CalcSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selection, setSelection] = useState(selectionFromHash);
-  const { name: selected, example, invalid } = selection;
+  const [visit, setVisit] = useState(0);
+  const main = useRef<HTMLElement>(null);
+  const { name: selected, example, invalid, initial } = selection;
   const [query, setQuery] = useState("");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useSidebarWidth();
+
+  // AppShell scrolls its own pane. Start each visit at the heading so a
+  // bookmark's settings are visible even after leaving a long form.
+  useLayoutEffect(() => {
+    main.current?.scrollTo(0, 0);
+  }, [visit]);
 
   useEffect(() => {
     listCalculators()
@@ -405,16 +447,21 @@ export default function App() {
   // `#name` in the URL selects a calculator, so a page can be bookmarked or
   // linked to (the docs catalogue can deep-link to `try/#acmi`).
   useEffect(() => {
-    const onHashChange = () => setSelection(selectionFromHash());
+    const onHashChange = () => {
+      setSelection(selectionFromHash());
+      // Editing linked settings uses replaceState, which does not fire
+      // hashchange. Even a return to the original hash is a fresh visit.
+      setVisit((n) => n + 1);
+    };
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
 
   useEffect(() => {
-    if (calcs && !invalid && !example && !calcs.some((c) => c.name === selected)) {
+    if (calcs && !invalid && !example && !initial && !calcs.some((c) => c.name === selected)) {
       setSelection({ name: DEFAULT_CALCULATOR });
     }
-  }, [calcs, selected, example, invalid]);
+  }, [calcs, selected, example, initial, invalid]);
 
   const filtered = (calcs ?? []).filter((c) => {
     if (!query.trim()) return true;
@@ -435,11 +482,9 @@ export default function App() {
     .sort((a, b) => a.title.localeCompare(b.title));
 
   const current = calcs?.find((c) => c.name === selected) ?? null;
-  const unknownCase = invalid || (calcs && example && !current);
-  const Body = current && IMPLEMENTED[current.name];
+  const invalidLink = invalid || (calcs && (example || initial) && !current);
   const selectCalculator = (name: string) => {
     window.location.hash = encodeURIComponent(name);
-    setSelection({ name });
     setMobileNavOpen(false);
   };
 
@@ -566,7 +611,7 @@ export default function App() {
         </Stack>
       </AppShell.Navbar>
 
-      <AppShell.Main className="app-main">
+      <AppShell.Main className="app-main" ref={main}>
         {error && (
           <Center h="60vh">
             <Stack gap="xs" maw={560}>
@@ -588,10 +633,10 @@ export default function App() {
             </Stack>
           </Center>
         )}
-        {!error && unknownCase && (
-          <Text role="alert">Unknown test case. Check the link or select a calculator.</Text>
+        {!error && invalidLink && (
+          <Text role="alert">Unknown test case or invalid settings. Check the link or select a calculator.</Text>
         )}
-        {!error && !unknownCase && !current && (
+        {!error && !invalidLink && !current && (
           <Center h="60vh">
             <Loader />
           </Center>
@@ -603,14 +648,7 @@ export default function App() {
           </Box>
         )}
         {!error && current && !current.unavailable && !example && (
-          <div className="calc-layout">
-            <div className="calc-layout-form">
-              {Body ? <Body key={current.name} /> : <ComingSoon calc={current} />}
-            </div>
-            <div className="calc-layout-engine">
-              <EnginePanel calc={current} crafted={!!Body} />
-            </div>
-          </div>
+          <CalculatorLayout key={visit} calc={current} initial={initial} />
         )}
       </AppShell.Main>
     </AppShell>

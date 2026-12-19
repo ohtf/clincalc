@@ -16,6 +16,7 @@ import {
   asText,
   summaryText,
   useCalculation,
+  useSetting,
   type CalculatorModule,
   type Choice,
 } from "../kit";
@@ -37,8 +38,10 @@ const METHODS = [
   { key: "ldl_sampson_nih", label: "Sampson-NIH" },
 ] as const;
 
+const settings = { unit: UNITS };
+
 function LdlCholesterolCalculator() {
-  const [unit, setUnit] = useState<Unit | null>(null);
+  const [unit, setUnit] = useSetting(settings, "unit");
   const [tc, setTc] = useState<number | null>(null);
   const [hdl, setHdl] = useState<number | null>(null);
   const [tg, setTg] = useState<number | null>(null);
@@ -153,4 +156,4 @@ function LdlCholesterolCalculator() {
   );
 }
 
-export const calculator: CalculatorModule = { name: "ldl_cholesterol", Component: LdlCholesterolCalculator };
+export const calculator: CalculatorModule = { name: "ldl_cholesterol", Component: LdlCholesterolCalculator, settings };

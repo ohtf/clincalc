@@ -14,6 +14,7 @@ import {
   inRange,
   summaryText,
   useCalculation,
+  useSetting,
   type CalculatorModule,
   type Choice,
   ChoiceField,
@@ -45,17 +46,19 @@ const AGE = { min: 12, max: 120 };
 const positive = (v: number | null): v is number => v !== null && Number.isFinite(v) && v > 0;
 const unitText = (u: string | null) => (u === "umol/L" ? "µmol/L" : (u ?? ""));
 
+const settings = { bilirubin_unit: MASS_UNITS, creatinine_unit: MASS_UNITS, albumin_unit: ALBUMIN_UNITS };
+
 function Meld3Calculator() {
   const [age, setAge] = useState<number | null>(null);
   const [female, setFemale] = useState<YesNo | null>(null);
   const [bilirubin, setBilirubin] = useState<number | null>(null);
-  const [bilirubinUnit, setBilirubinUnit] = useState<MassUnit | null>(null);
+  const [bilirubinUnit, setBilirubinUnit] = useSetting(settings, "bilirubin_unit");
   const [inr, setInr] = useState<number | null>(null);
   const [creatinine, setCreatinine] = useState<number | null>(null);
-  const [creatinineUnit, setCreatinineUnit] = useState<MassUnit | null>(null);
+  const [creatinineUnit, setCreatinineUnit] = useSetting(settings, "creatinine_unit");
   const [sodium, setSodium] = useState<number | null>(null);
   const [albumin, setAlbumin] = useState<number | null>(null);
-  const [albuminUnit, setAlbuminUnit] = useState<AlbuminUnit | null>(null);
+  const [albuminUnit, setAlbuminUnit] = useSetting(settings, "albumin_unit");
   const [dialysis, setDialysis] = useState<YesNo | null>(null);
 
   const complete =
@@ -255,4 +258,4 @@ function Meld3Calculator() {
   );
 }
 
-export const calculator: CalculatorModule = { name: "meld_3", Component: Meld3Calculator };
+export const calculator: CalculatorModule = { name: "meld_3", Component: Meld3Calculator, settings };

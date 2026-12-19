@@ -83,6 +83,10 @@ The [web playground](https://ohtf.github.io/clincalc/try/) is the same `clincalc
 
 It is an evaluation tool for exploring `clincalc`, not for clinical decisions about real patients, and says so on every page.
 
+You can bookmark reusable settings such as [FENa with separate urine and plasma creatinine units](https://ohtf.github.io/clincalc/try/#fena?urine_creatinine_unit=mmol_l&plasma_creatinine_unit=umol_l). Select the units or method you want, choose **Add settings to URL** and bookmark the page. **Copy settings link** copies a link directly. When you reopen it, check the choices shown above the form and change them in the usual controls. Measurements stay blank. **Reset the form** clears the settings from the address.
+
+The settings are visible in the link and may be saved in browser history or synced bookmarks. The browser omits the part after `#` from requests to the website. Never enter patient information.
+
 ## The result shape
 
 Every computed result, regardless of calculator, is a `CalculationResponse`:

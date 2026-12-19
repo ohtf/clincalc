@@ -15,6 +15,7 @@ import {
   fmt,
   summaryText,
   useCalculation,
+  useSetting,
   type CalculatorModule,
   type Choice,
   ChoiceField,
@@ -39,8 +40,10 @@ const TIBC: Record<Unit, { min: number; max: number }> = {
   "ug/dL": { min: 50, max: 700 },
 };
 
+const settings = { unit: UNITS };
+
 function TransferrinSaturationCalculator() {
-  const [unit, setUnit] = useState<Unit | null>(null);
+  const [unit, setUnit] = useSetting(settings, "unit");
   const [iron, setIron] = useState<number | null>(null);
   const [tibc, setTibc] = useState<number | null>(null);
 
@@ -124,4 +127,5 @@ function TransferrinSaturationCalculator() {
 export const calculator: CalculatorModule = {
   name: "transferrin_saturation",
   Component: TransferrinSaturationCalculator,
+  settings,
 };

@@ -15,6 +15,7 @@ import {
   fmt,
   summaryText,
   useCalculation,
+  useSetting,
   type CalculatorModule,
   type Choice,
 } from "../kit";
@@ -42,10 +43,12 @@ const A_STAGE: Record<string, string> = {
 
 const positive = (v: number | null): v is number => inRange(v, 0) && v > 0;
 
+const settings = { acr_unit: UNITS };
+
 function UacrCalculator() {
   const [mode, setMode] = useState<Mode>("ratio");
   const [acr, setAcr] = useState<number | null>(null);
-  const [unit, setUnit] = useState<Unit | null>(null);
+  const [unit, setUnit] = useSetting(settings, "acr_unit");
   const [albumin, setAlbumin] = useState<number | null>(null);
   const [creatinine, setCreatinine] = useState<number | null>(null);
 
@@ -82,7 +85,13 @@ function UacrCalculator() {
       }
       form={
         <>
-          <ChoiceField label="What do you have?" value={mode} onChange={setMode} options={MODES} />
+          <ChoiceField label="What do you have?" value={mode} options={MODES} onChange={(next) => {
+            setMode(next);
+            if (next === "raw") {
+              setUnit(null);
+              setAcr(null);
+            }
+          }} />
           {mode === "ratio" ? (
             <SimpleGrid cols={2} spacing="md">
               <NumberField
@@ -146,4 +155,4 @@ function UacrCalculator() {
   );
 }
 
-export const calculator: CalculatorModule = { name: "uacr", Component: UacrCalculator };
+export const calculator: CalculatorModule = { name: "uacr", Component: UacrCalculator, settings };

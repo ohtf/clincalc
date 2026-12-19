@@ -25,6 +25,7 @@ import { IconAlertCircle, IconCheck, IconCopy, IconRefresh } from "@tabler/icons
 
 import type { CalculationResponse } from "../api/calc";
 import type { Calculation } from "./useCalculation";
+import { useBookmarkControls } from "./settings";
 
 export interface CalculatorPageProps {
   icon: ComponentType<{ size?: number | string }>;
@@ -71,6 +72,7 @@ export function CalculatorPage({
   maw = 960,
 }: CalculatorPageProps) {
   const { response, error, pending, input } = calc;
+  const bookmark = useBookmarkControls();
   const [clipboardText, setClipboardText] = useState("");
 
   useEffect(() => {
@@ -125,6 +127,7 @@ export function CalculatorPage({
         </Tooltip>
       </Group>
 
+      {bookmark?.linked && bookmark.controls}
       <Group className="calc-columns" align="stretch" gap="lg" wrap="nowrap">
         <Card withBorder padding="lg" radius="lg" style={{ flex: 1 }}>
           <Stack gap="md">
@@ -135,6 +138,7 @@ export function CalculatorPage({
               </>
             )}
             {form}
+            {!bookmark?.linked && bookmark?.controls}
           </Stack>
         </Card>
 

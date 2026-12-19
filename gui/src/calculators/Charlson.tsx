@@ -15,6 +15,7 @@ import {
   fmt,
   summaryText,
   useCalculation,
+  useSetting,
   type CalculatorModule,
   type Choice,
   ChoiceField,
@@ -108,10 +109,12 @@ const AGE = { min: 18, max: 120 };
 const noneTicked = (): Conditions =>
   Object.fromEntries(ITEMS.map((c) => [c.key, false])) as Conditions;
 
+const settings = { include_age_adjustment: YES_NO };
+
 function CharlsonCalculator() {
   const [conditions, setConditions] = useState<Conditions>(noneTicked);
   const [age, setAge] = useState<number | null>(null);
-  const [adjust, setAdjust] = useState<YesNo | null>(null);
+  const [adjust, setAdjust] = useSetting(settings, "include_age_adjustment");
 
   const complete = inRange(age, AGE.min, AGE.max) && Number.isInteger(age) && adjust !== null;
   const calc = useCalculation(
@@ -198,4 +201,4 @@ function CharlsonCalculator() {
   );
 }
 
-export const calculator: CalculatorModule = { name: "charlson", Component: CharlsonCalculator };
+export const calculator: CalculatorModule = { name: "charlson", Component: CharlsonCalculator, settings };

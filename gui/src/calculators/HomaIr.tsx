@@ -16,6 +16,7 @@ import {
   fmt,
   summaryText,
   useCalculation,
+  useSetting,
   type CalculatorModule,
   type Choice,
   ChoiceField,
@@ -38,8 +39,10 @@ const INSULIN = { min: 0.5, max: 300 };
 
 const fixed2 = (v: unknown) => asNumber(v)?.toFixed(2) ?? asText(v);
 
+const settings = { glucose_unit: GLUCOSE_UNITS };
+
 function HomaIrCalculator() {
-  const [glucoseUnit, setGlucoseUnit] = useState<GlucoseUnit | null>(null);
+  const [glucoseUnit, setGlucoseUnit] = useSetting(settings, "glucose_unit");
   const [glucose, setGlucose] = useState<number | null>(null);
   const [insulin, setInsulin] = useState<number | null>(null);
 
@@ -116,4 +119,4 @@ function HomaIrCalculator() {
   );
 }
 
-export const calculator: CalculatorModule = { name: "homa_ir", Component: HomaIrCalculator };
+export const calculator: CalculatorModule = { name: "homa_ir", Component: HomaIrCalculator, settings };

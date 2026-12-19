@@ -16,20 +16,22 @@ import {
   summaryText,
   useCalculation,
   type CalculatorModule,
-  type CreatinineUnit,
+  useSetting,
 } from "../kit";
 
 /** Fractional excretion of sodium (Espinel, JAMA 1976). */
 
 const positive = (v: number | null): v is number => inRange(v, 0) && v > 0;
 
+const settings = { urine_creatinine_unit: CREATININE_UNITS, plasma_creatinine_unit: CREATININE_UNITS };
+
 function FenaCalculator() {
   const [urineNa, setUrineNa] = useState<number | null>(null);
   const [plasmaNa, setPlasmaNa] = useState<number | null>(null);
   const [urineCr, setUrineCr] = useState<number | null>(null);
   const [plasmaCr, setPlasmaCr] = useState<number | null>(null);
-  const [urineCrUnit, setUrineCrUnit] = useState<CreatinineUnit | null>(null);
-  const [plasmaCrUnit, setPlasmaCrUnit] = useState<CreatinineUnit | null>(null);
+  const [urineCrUnit, setUrineCrUnit] = useSetting(settings, "urine_creatinine_unit");
+  const [plasmaCrUnit, setPlasmaCrUnit] = useSetting(settings, "plasma_creatinine_unit");
 
   const complete =
     positive(urineNa) && positive(plasmaNa) && positive(urineCr) && positive(plasmaCr) &&
@@ -121,4 +123,4 @@ function FenaCalculator() {
   );
 }
 
-export const calculator: CalculatorModule = { name: "fena", Component: FenaCalculator };
+export const calculator: CalculatorModule = { name: "fena", Component: FenaCalculator, settings };

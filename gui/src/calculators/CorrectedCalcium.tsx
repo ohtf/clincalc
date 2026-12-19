@@ -16,6 +16,7 @@ import {
   fmt,
   summaryText,
   useCalculation,
+  useSetting,
   type CalculatorModule,
   type Choice,
   ChoiceField,
@@ -43,10 +44,12 @@ const CALCIUM_MAX: Record<CalciumUnit, number> = { "mmol/L": 6, "mg/dL": 24 };
 
 const fixed2 = (v: unknown) => asNumber(v)?.toFixed(2) ?? asText(v);
 
+const settings = { calcium_unit: CALCIUM_UNITS, albumin_unit: ALBUMIN_UNITS };
+
 function CorrectedCalciumCalculator() {
-  const [calciumUnit, setCalciumUnit] = useState<CalciumUnit | null>(null);
+  const [calciumUnit, setCalciumUnit] = useSetting(settings, "calcium_unit");
   const [calcium, setCalcium] = useState<number | null>(null);
-  const [albuminUnit, setAlbuminUnit] = useState<AlbuminUnit | null>(null);
+  const [albuminUnit, setAlbuminUnit] = useSetting(settings, "albumin_unit");
   const [albumin, setAlbumin] = useState<number | null>(null);
 
   const complete =
@@ -139,4 +142,5 @@ function CorrectedCalciumCalculator() {
 export const calculator: CalculatorModule = {
   name: "corrected_calcium",
   Component: CorrectedCalciumCalculator,
+  settings,
 };

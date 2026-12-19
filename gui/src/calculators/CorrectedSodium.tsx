@@ -16,6 +16,7 @@ import {
   fmt,
   summaryText,
   useCalculation,
+  useSetting,
   type CalculatorModule,
   type Choice,
 } from "../kit";
@@ -53,11 +54,13 @@ const METHODS: Choice<Method>[] = [
 const METHOD_NAME: Record<string, string> = { katz: "Katz", hillier: "Hillier" };
 const methodName = (v: unknown) => METHOD_NAME[asText(v)] ?? asText(v);
 
+const settings = { glucose_unit: GLUCOSE_UNITS, method: METHODS };
+
 function CorrectedSodiumCalculator() {
   const [sodium, setSodium] = useState<number | null>(null);
-  const [glucoseUnit, setGlucoseUnit] = useState<GlucoseUnit | null>(null);
+  const [glucoseUnit, setGlucoseUnit] = useSetting(settings, "glucose_unit");
   const [glucose, setGlucose] = useState<number | null>(null);
-  const [method, setMethod] = useState<Method | null>(null);
+  const [method, setMethod] = useSetting(settings, "method");
 
   const complete =
     method !== null &&
@@ -157,4 +160,5 @@ function CorrectedSodiumCalculator() {
 export const calculator: CalculatorModule = {
   name: "corrected_sodium",
   Component: CorrectedSodiumCalculator,
+  settings,
 };

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useState, type ReactNode } from "react";
-import { Divider, Group, NumberInput, Radio, SimpleGrid, Stack, Text } from "@mantine/core";
+import { Divider, NumberInput, SimpleGrid, Stack, Text } from "@mantine/core";
 import { IconActivityHeartbeat } from "@tabler/icons-react";
 
 import {
@@ -15,6 +15,7 @@ import {
   fmt,
   summaryText,
   useCalculation,
+  useSetting,
   type CalculatorModule,
   type Choice,
 } from "../kit";
@@ -72,6 +73,12 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+const UNITS: Choice<Unit>[] = [
+  { value: "umol/L", label: "µmol/L" },
+  { value: "mg/dL", label: "mg/dL" },
+];
+const settings = { bilirubin_unit: UNITS, creatinine_unit: UNITS };
+
 function UnitChoice({
   label,
   value,
@@ -82,12 +89,7 @@ function UnitChoice({
   onChange: (u: Unit) => void;
 }) {
   return (
-    <Radio.Group label={label} value={value} onChange={(v) => onChange(v as Unit)}>
-      <Group gap="lg" mt={8}>
-        <Radio value="umol/L" label="µmol/L" />
-        <Radio value="mg/dL" label="mg/dL" />
-      </Group>
-    </Radio.Group>
+    <ChoiceField layout="inline" label={label} value={value} onChange={onChange} options={UNITS} />
   );
 }
 
@@ -134,11 +136,11 @@ function SofaCalculator() {
   const [support, setSupport] = useState<Support | null>(null);
   const [platelets, setPlatelets] = useState<number | null>(null);
   const [bilirubin, setBilirubin] = useState<number | null>(null);
-  const [bilirubinUnit, setBilirubinUnit] = useState<Unit | null>(null);
+  const [bilirubinUnit, setBilirubinUnit] = useSetting(settings, "bilirubin_unit");
   const [cardiovascular, setCardiovascular] = useState<Cardiovascular | null>(null);
   const [gcs, setGcs] = useState<number | null>(null);
   const [creatinine, setCreatinine] = useState<number | null>(null);
-  const [creatinineUnit, setCreatinineUnit] = useState<Unit | null>(null);
+  const [creatinineUnit, setCreatinineUnit] = useSetting(settings, "creatinine_unit");
 
   const complete =
     pf !== null &&
@@ -305,4 +307,4 @@ function SofaCalculator() {
   );
 }
 
-export const calculator: CalculatorModule = { name: "sofa", Component: SofaCalculator };
+export const calculator: CalculatorModule = { name: "sofa", Component: SofaCalculator, settings };

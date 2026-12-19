@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { ComponentType } from "react";
+import type { Settings } from "./settings";
 
 export { CalculatorPage } from "./CalculatorPage";
 export { ChoiceField, inRange, NumberField, YesNoField, type Choice } from "./fields";
 export { asNumber, asText, compact, fmt, summaryText } from "./format";
 export { Facts, ScoreTile } from "./result";
 export { useCalculation, type Calculation } from "./useCalculation";
+export { useSetting } from "./settings";
 export { BLOOD_GAS_UNITS, CREATININE_UNITS, pressureInUnit, type BloodGasUnit, type CreatinineUnit } from "./units";
 
 /**
@@ -19,4 +21,5 @@ export interface CalculatorModule {
   /** The engine's calculator name, e.g. "feverpain". */
   name: string;
   Component: ComponentType;
+  settings?: Settings;
 }

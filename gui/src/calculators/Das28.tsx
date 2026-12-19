@@ -16,6 +16,7 @@ import {
   fmt,
   summaryText,
   useCalculation,
+  useSetting,
   type CalculatorModule,
   type Choice,
 } from "../kit";
@@ -47,10 +48,12 @@ const ACTIVITY_COLOUR: Record<string, string> = {
   high: "red",
 };
 
+const settings = { marker: MARKERS };
+
 function Das28Calculator() {
   const [tender, setTender] = useState<number | null>(null);
   const [swollen, setSwollen] = useState<number | null>(null);
-  const [marker, setMarker] = useState<Marker | null>(null);
+  const [marker, setMarker] = useSetting(settings, "marker");
   const [markerValue, setMarkerValue] = useState<number | null>(null);
   const [globalHealth, setGlobalHealth] = useState<number | null>(null);
 
@@ -193,4 +196,4 @@ function Das28Calculator() {
   );
 }
 
-export const calculator: CalculatorModule = { name: "das28", Component: Das28Calculator };
+export const calculator: CalculatorModule = { name: "das28", Component: Das28Calculator, settings };

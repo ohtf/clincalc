@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Marcus Baw and Baw Medical Ltd
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import {
   Accordion,
   ActionIcon,
@@ -31,16 +31,15 @@ import {
 import {
   calculate,
   engineVersion,
-  getLastCalculation,
   inputTemplate,
   runtime,
-  subscribeLastCalculation,
   type CalcSummary,
   type CalculationResponse,
 } from "./api/calc";
 import { useLocale } from "./locale";
 import { caseHash, type ReviewCase } from "./reviewCases";
 import { asText } from "./kit/format";
+import type { FormResult } from "./kit/useCalculation";
 
 const DOCS = "https://ohtf.github.io/clincalc";
 
@@ -96,11 +95,6 @@ function Snippet({ code }: { code: string }) {
   );
 }
 
-function useFormCalculation(name: string) {
-  const last = useSyncExternalStore(subscribeLastCalculation, getLastCalculation);
-  return last?.name === name ? last : null;
-}
-
 /**
  * The engine contract for every calculator: the exact JSON the engine
  * received and returned, editable and re-runnable, plus the same call from
@@ -109,14 +103,13 @@ function useFormCalculation(name: string) {
  * edit and run it in between. Without one, it starts from the input template
  * `clincalc calc <name>` prints.
  */
-export function EnginePanel({ calc, crafted, example }: {
+export function EnginePanel({ calc, crafted, example, fromForm }: {
   calc: CalcSummary;
   crafted: boolean;
   example?: ReviewCase;
+  fromForm?: FormResult | null;
 }) {
   const locale = useLocale();
-  const last = useFormCalculation(calc.name);
-  const fromForm = crafted ? last : null;
   const [version, setVersion] = useState("");
   const [requestText, setRequestText] = useState("");
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -132,7 +125,7 @@ export function EnginePanel({ calc, crafted, example }: {
       let active = true;
       setRequestText(pretty(example.input));
       setRunning(true);
-      calculate(calc.name, example.input, { record: false })
+      calculate(calc.name, example.input)
         .then((response) => active && setOutcome({ response, error: null }))
         .catch((error: unknown) => active && setOutcome({ response: null, error: String(error) }))
         .finally(() => active && setRunning(false));
@@ -177,9 +170,7 @@ export function EnginePanel({ calc, crafted, example }: {
     }
     setRunning(true);
     try {
-      const response = await calculate(calc.name, input as Record<string, unknown>, {
-        record: false,
-      });
+      const response = await calculate(calc.name, input as Record<string, unknown>);
       setOutcome({ response, error: null });
     } catch (e) {
       setOutcome({ response: null, error: String(e) });

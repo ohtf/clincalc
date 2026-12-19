@@ -15,6 +15,7 @@ import {
   fmt,
   summaryText,
   useCalculation,
+  useSetting,
   type CalculatorModule,
   type Choice,
 } from "../kit";
@@ -64,11 +65,13 @@ const unitText = (u: string | null) => (u === "umol/L" ? "µmol/L" : (u ?? ""));
 const labelOf = <T extends string>(options: Choice<T>[], value: T | null) =>
   options.find((o) => o.value === value)?.label ?? "";
 
+const settings = { bilirubin_unit: BILIRUBIN_UNITS, albumin_unit: ALBUMIN_UNITS };
+
 function ChildPughCalculator() {
   const [bilirubin, setBilirubin] = useState<number | null>(null);
-  const [bilirubinUnit, setBilirubinUnit] = useState<BilirubinUnit | null>(null);
+  const [bilirubinUnit, setBilirubinUnit] = useSetting(settings, "bilirubin_unit");
   const [albumin, setAlbumin] = useState<number | null>(null);
-  const [albuminUnit, setAlbuminUnit] = useState<AlbuminUnit | null>(null);
+  const [albuminUnit, setAlbuminUnit] = useSetting(settings, "albumin_unit");
   const [inr, setInr] = useState<number | null>(null);
   const [ascites, setAscites] = useState<Ascites | null>(null);
   const [encephalopathy, setEncephalopathy] = useState<Encephalopathy | null>(null);
@@ -215,4 +218,4 @@ function ChildPughCalculator() {
   );
 }
 
-export const calculator: CalculatorModule = { name: "child_pugh", Component: ChildPughCalculator };
+export const calculator: CalculatorModule = { name: "child_pugh", Component: ChildPughCalculator, settings };

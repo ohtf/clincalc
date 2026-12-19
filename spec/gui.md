@@ -45,23 +45,31 @@ The same React frontend also ships as the **web playground** at <https://ohtf.gi
 
 Web-only differences, all keyed off the runtime rather than separate code paths:
 
-- **Playground notice.** A non-dismissable strip at the top of every page: an evaluation playground, not for clinical decisions about real patients, and nothing entered leaves the browser. This is the per-surface demarcation that `regulatory/position-published-source-not-a-device.md` section 6 calls for; it is not a disclaimer bolted onto a clinical product.
+- **Playground notice.** A non-dismissable strip at the top of every page identifies the playground as an evaluation tool, excludes clinical use and explains that calculations run locally. See `regulatory/position-published-source-not-a-device.md` section 6.
 - **Engine panel open by default** (collapsed on the desktop).
 - **Mobile layouts matter.** Form and result cards stack when the main pane is under 720px (`.calc-columns` in `App.css`).
 
 `#name` in the URL selects a calculator on both runtimes, so pages are linkable (`try/#acmi`).
 
+### Web bookmarks
+
+`#name?key=value&key2=value2` restores reusable settings only. Each form opts in by declaring a subset of its visible choices. The same option lists drive the controls and link validation. Unit selectors and selected calculation methods qualify. Measurements, clinical assertions, prescriptions, dates, demographics and free text do not. `#name?case=id` is reserved for bundled synthetic examples and cannot be combined with settings.
+
+The playground rejects an invalid fragment as a whole. A fresh visit starts with a new form and JSON panel, including navigation between bookmarks for the same calculator. Linked choices are summarised above the form and remain editable. The form must clear any preference whose control becomes hidden. The usual validation and Rust scoring paths apply.
+
+An ordinary visit keeps choices out of the address until the user explicitly adds settings. Once linked, changes replace the current history entry. Reset removes the settings. Copying a settings link uses the playground path and declared preferences only. Browser history and bookmark sync can retain the fragment. GitHub drafts exclude all user settings and entries.
+
 ## The engine panel ("JSON input")
 
 With every available calculator, hand-crafted or not, sits the engine contract: the exact JSON request the engine received, its JSON response, and the same call as a `clincalc calc` command, a `curl` against `clincalc api`, and a Python snippet. This is deliberate positioning: clincalc is not another web calculator but an engine that EPRs and pipelines can embed, and the panel shows that layer directly.
 
-- For a hand-crafted calculator, the panel follows the form (via the last-calculation record in `api/calc.ts`, so components need no wiring) until the request is edited; "Follow the form" re-attaches it.
+- For a hand-crafted calculator, `useCalculation` publishes completed requests and outcomes to the panel for that visit. A new form result replaces any manual JSON edits. When the form becomes incomplete, the panel returns to the input template.
 - For a calculator without a form, the "Form coming soon" placeholder points to the panel, which starts from the input template `clincalc calc <name>` prints. That is the CLI contract in the browser, not a generated form, so it does not contradict the hand-crafting rule below.
 - The panel's own runs are not recorded as form state.
 
 ## Implemented baseline
 
-Every available calculator has a hand-crafted form, each one file in `gui/src/calculators/` built on the kit in `gui/src/kit/` (see `gui/README.md`, "Adding a calculator UI"). A calculator added to the engine without a form shows "Form coming soon" plus the engine panel; entries withheld for rights or safety reasons show the engine's unavailability explanation and no panel.
+Each hand-crafted form lives in one file in `gui/src/calculators/` built on the kit in `gui/src/kit/` (see `gui/README.md`, "Adding a calculator UI"). A calculator added to the engine without a form shows "Form coming soon" plus the engine panel; entries withheld for rights or safety reasons show the engine's unavailability explanation and no panel.
 
 The kit encodes the safety rules every form follows: numbers start empty and an empty or out-of-range value keeps the form incomplete (the engine is never called with partial input, and a result never outlives its input); choices with no safe default start unselected; and band names and colours come only from the engine's own `working` values, never from thresholds written into the form.
 

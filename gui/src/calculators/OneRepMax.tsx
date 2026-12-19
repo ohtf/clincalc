@@ -14,6 +14,7 @@ import {
   asNumber,
   summaryText,
   useCalculation,
+  useSetting,
   type CalculatorModule,
   type Choice,
 } from "../kit";
@@ -36,10 +37,12 @@ const REPS = { min: 1, max: 30 };
 const labelOf = <T extends string>(options: Choice<T>[], value: T | null) =>
   options.find((o) => o.value === value)?.label ?? "";
 
+const settings = { formula: FORMULAS };
+
 function OneRepMaxCalculator() {
   const [weight, setWeight] = useState<number | null>(null);
   const [reps, setReps] = useState<number | null>(null);
-  const [formula, setFormula] = useState<Formula | null>(null);
+  const [formula, setFormula] = useSetting(settings, "formula");
 
   const complete =
     formula !== null &&
@@ -106,4 +109,4 @@ function OneRepMaxCalculator() {
   );
 }
 
-export const calculator: CalculatorModule = { name: "one_rep_max", Component: OneRepMaxCalculator };
+export const calculator: CalculatorModule = { name: "one_rep_max", Component: OneRepMaxCalculator, settings };

@@ -114,35 +114,6 @@ async function logged<T>(label: string, call: () => Promise<T>): Promise<T> {
   }
 }
 
-/**
- * The most recent calculation a calculator form ran, so the engine panel can
- * show exactly what the form sent and received without any per-calculator
- * wiring.
- */
-export interface CalculationRecord {
-  name: string;
-  input: Record<string, unknown>;
-  response: CalculationResponse | null;
-  error: string | null;
-}
-
-let lastCalculation: CalculationRecord | null = null;
-const listeners = new Set<() => void>();
-
-export function subscribeLastCalculation(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-export function getLastCalculation(): CalculationRecord | null {
-  return lastCalculation;
-}
-
-function record(next: CalculationRecord) {
-  lastCalculation = next;
-  listeners.forEach((listener) => listener());
-}
-
 export function engineVersion(): Promise<string> {
   return logged("engine_version", () => engine.version());
 }
@@ -164,25 +135,9 @@ export function inputTemplate(name: string): Promise<Record<string, unknown>> {
   );
 }
 
-/**
- * Compute a result. Calls from calculator forms are recorded for the engine
- * panel; the panel's own runs pass `{ record: false }` so they never
- * masquerade as the form's state.
- */
-export async function calculate(
+export function calculate(
   name: string,
   input: Record<string, unknown>,
-  options: { record?: boolean } = {},
 ): Promise<CalculationResponse> {
-  const shouldRecord = options.record ?? true;
-  try {
-    const response = await logged(`calculate(${name})`, () =>
-      engine.calculate(name, input, getLocale()),
-    );
-    if (shouldRecord) record({ name, input, response, error: null });
-    return response;
-  } catch (err) {
-    if (shouldRecord) record({ name, input, response: null, error: String(err) });
-    throw err;
-  }
+  return logged(`calculate(${name})`, () => engine.calculate(name, input, getLocale()));
 }

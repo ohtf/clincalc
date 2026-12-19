@@ -18,6 +18,7 @@ import {
   fmt,
   summaryText,
   useCalculation,
+  useSetting,
   type CalculatorModule,
   type Choice,
 } from "../kit";
@@ -70,8 +71,10 @@ const ADJUSTMENT = { min: -2000, max: 2000 };
 const labelOf = <T extends string>(options: Choice<T>[], value: T | null) =>
   options.find((o) => o.value === value)?.label ?? "";
 
+const settings = { equation: EQUATIONS };
+
 function EnergyRequirementCalculator() {
-  const [equation, setEquation] = useState<Equation | null>(null);
+  const [equation, setEquation] = useSetting(settings, "equation");
   const [sex, setSex] = useState<Sex | null>(null);
   const [age, setAge] = useState<number | null>(null);
   const [weight, setWeight] = useState<number | null>(null);
@@ -290,4 +293,5 @@ function EnergyRequirementCalculator() {
 export const calculator: CalculatorModule = {
   name: "energy_requirement",
   Component: EnergyRequirementCalculator,
+  settings,
 };

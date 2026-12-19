@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Marcus Baw and Baw Medical Ltd
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 
 import { calculate, type CalculationResponse } from "../api/calc";
 
@@ -13,6 +13,15 @@ export interface Calculation {
   pending: boolean;
 }
 
+export interface FormResult {
+  input: Record<string, unknown>;
+  response: CalculationResponse | null;
+  error: string | null;
+}
+
+/** Only the active form can publish to its adjacent JSON panel. */
+export const FormResultContext = createContext<((result: FormResult | null) => void) | null>(null);
+
 /**
  * Recompute on every change. `input` is null until the form is complete; the
  * engine is never called with a partial or out-of-range input, and a result
@@ -23,30 +32,32 @@ export function useCalculation(
   input: Record<string, unknown> | null,
 ): Calculation {
   const key = input === null ? null : JSON.stringify(input);
-  const [state, setState] = useState<Omit<Calculation, "input">>({
-    response: null,
-    error: null,
-    pending: false,
-  });
+  const publish = useContext(FormResultContext);
+  const [completed, setCompleted] = useState<{ key: string; result: FormResult } | null>(null);
 
   useEffect(() => {
     if (key === null) {
-      setState({ response: null, error: null, pending: false });
+      setCompleted(null);
+      publish?.(null);
       return;
     }
     let cancelled = false;
-    setState((prev) => ({ ...prev, pending: true }));
-    calculate(name, JSON.parse(key) as Record<string, unknown>)
-      .then((response) => {
-        if (!cancelled) setState({ response, error: null, pending: false });
-      })
-      .catch((e: unknown) => {
-        if (!cancelled) setState({ response: null, error: String(e), pending: false });
-      });
+    const request = JSON.parse(key) as Record<string, unknown>;
+    function finish(result: FormResult) {
+      if (cancelled || key === null) return;
+      setCompleted({ key, result });
+      publish?.(result);
+    }
+    calculate(name, request).then(
+      (response) => finish({ input: request, response, error: null }),
+      (error: unknown) => finish({ input: request, response: null, error: String(error) }),
+    );
     return () => {
       cancelled = true;
     };
-  }, [name, key]);
+  }, [name, key, publish]);
 
-  return { input, ...state };
+  return completed?.key === key
+    ? { ...completed.result, pending: false }
+    : { input, response: null, error: null, pending: key !== null };
 }

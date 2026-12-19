@@ -4,6 +4,20 @@ Tauri 2 + React 19 + Mantine 8 + Vite 7, matching the GitEHR house-style fronten
 
 Status: **MVP**. Most calculators have a hand-crafted form, built on the shared kit in `src/kit/`. A calculator added to the engine without a form still runs here, through the JSON input panel and a "Form coming soon" placeholder. Entries withheld for rights or clinical-safety reasons instead show the engine's exact unavailability explanation and never imply that scoring logic ships or is planned.
 
+## Bookmarking playground settings
+
+Select a unit or calculation method in the form. Choose **Add settings to URL** and bookmark the page, or **Copy settings link** to copy the link directly. Both work before you enter any measurements. Opening a link shows the saved choices above the form and selects them in the usual editable controls. Check them against the new scenario. Changing a linked choice updates the address in place. **Reset the form** removes the settings from the address and restores the form defaults. Save a new bookmark if you want to keep a change.
+
+Examples:
+
+- `#fena?urine_creatinine_unit=mmol_l&plasma_creatinine_unit=umol_l`
+- `#corrected_sodium?glucose_unit=mmol%2FL&method=hillier`
+- `#oxygenation_index?pao2_unit=kPa`
+
+Settings go after `#` so the browser omits them from HTTP requests. Browser history, synced bookmarks and anyone with the link can still see them. Never include patient information. The playground only accepts declared choices. It rejects the whole settings link if any key is repeated, any choice is unknown or the link mixes settings with a synthetic case. GitHub issue drafts omit settings.
+
+For a new preference, declare a `settings` object in the calculator module using the same choice arrays as its visible fields, include it in the `calculator` export and use `useSetting(settings, "key")` in place of `useState`. Clear the setting on reset and whenever its control disappears. Keep published keys and values stable. See `Fena.tsx` and `Uacr.tsx`. Add a bookmark to `settings_links` in `tests/engine-form-regressions.py`. Leave clinical assertions, individual measurements, prescriptions and free text out of `settings`.
+
 ## Web playground review cases
 
 Append a case fragment to the playground URL, for example `#oxygenation_index?case=mmhg-1`. The browser looks up the exact calculator and case in [`src/reviewCases.ts`](src/reviewCases.ts), prefills the JSON editor and runs the bundled Rust engine. The reviewer sees the scenario and result above the editor. An ordinary `#oxygenation_index` link opens the calculator without running a case. Keep published case IDs stable and use a new ID if the inputs change. Use synthetic data only.

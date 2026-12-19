@@ -12,7 +12,7 @@ import re
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import sys
 import threading
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -86,6 +86,143 @@ def review_cases(page, base):
     page.get_by_role("link", name="Try synthetic case: mmhg-1").click()
     expect(status).to_contain_text("Result: 10 OI")
     assert not any("github.com/ohtf/clincalc/issues" in url or "case=" in url for url in requests)
+
+
+def settings_links(page, base):
+    form = page.locator(".calc-layout-form")
+    request = page.get_by_label("Request JSON")
+    report = page.get_by_role("link", name="Report a problem")
+    copy = form.get_by_role("button", name="Copy settings link")
+    add = form.get_by_role("button", name="Add settings to URL")
+    reset = form.get_by_role("button", name="Reset the form")
+    checked = form.locator("input[type=radio]:checked")
+    result = form.locator("[data-result-state]")
+    requests = []
+    page.on("request", lambda r: requests.append(r.url))
+
+    # Public bookmark examples, independent of the form declarations. Exercise
+    # every supported key in a real control, including units containing / or %.
+    for fragment in [
+        "aa_gradient?pressure_unit=kPa",
+        "ag_ratio?unit=g/dL",
+        "bun_creatinine_ratio?urea_unit=mmol/L&creatinine_unit=mg/dL",
+        "charlson?include_age_adjustment=no",
+        "child_pugh?bilirubin_unit=umol/L&albumin_unit=g/dL",
+        "cockcroft_gault?creatinine_unit=mg/dL",
+        "corrected_calcium?calcium_unit=mmol/L&albumin_unit=g/L",
+        "corrected_sodium?glucose_unit=mmol/L&method=hillier",
+        "das28?marker=crp",
+        "egfr?creatinine_unit=umol/L",
+        "energy_requirement?equation=schofield",
+        "fena?urine_creatinine_unit=mmol_l&plasma_creatinine_unit=umol_l",
+        "feurea?urine_urea_unit=mmol_l&plasma_urea_unit=urea_mg_dl"
+        "&urine_creatinine_unit=mg_dl&plasma_creatinine_unit=umol_l",
+        "grace?creatinine_unit=mg/dL",
+        "hba1c_eag?hba1c_unit=%25",
+        "homa_ir?glucose_unit=mg/dL",
+        "ldl_cholesterol?unit=mmol/L",
+        "lights_criteria?protein_unit=g/dL",
+        "meld?bilirubin_unit=mg/dL&creatinine_unit=umol/L",
+        "meld_3?bilirubin_unit=umol/L&creatinine_unit=mg/dL&albumin_unit=g/L",
+        "one_rep_max?formula=brzycki",
+        "oxygenation_index?pao2_unit=mmHg",
+        "sofa?bilirubin_unit=mg/dL&creatinine_unit=umol/L",
+        "transferrin_saturation?unit=ug/dL",
+        "uacr?acr_unit=mg/g",
+        "ukeld?creatinine_unit=mg/dL&bilirubin_unit=mg/dL",
+        "winters_formula?pressure_unit=kPa",
+    ]:
+        name, query = fragment.split("?")
+        page.goto(f"{base}/#{fragment}")
+        expect(copy).to_be_visible()
+        expect(result).to_have_attribute("data-result-state", "incomplete")
+        expected = [values[0] for values in parse_qs(query).values()]
+        for value in set(expected):
+            matches = form.locator(f'input[value="{value}"]:checked')
+            expect(matches).to_have_count(expected.count(value))
+            for match in matches.all():
+                expect(match).to_be_visible()
+        assert unquote(urlsplit(page.url).fragment) == unquote(fragment)
+        reset.click()
+        expect(page).to_have_url(f"{base}/#{name}")
+        expect(copy).to_have_count(0)
+
+    # A normal form stays private until the user asks for a settings link.
+    page.goto(f"{base}/?ignored=private-marker#fena")
+    for label, value in [("Urine sodium", "40"), ("Plasma sodium", "135"),
+                         ("Urine creatinine", "5"), ("Plasma creatinine", "300")]:
+        form.get_by_role("textbox", name=label, exact=True).fill(value)
+    urine = form.get_by_role("radiogroup", name="Urine creatinine unit")
+    plasma = form.get_by_role("radiogroup", name="Plasma creatinine unit")
+    urine.get_by_text("mmol/L", exact=True).click()
+    plasma.get_by_text("µmol/L", exact=True).click()
+    expect(result.locator("h1")).to_have_text("1.78")
+    link = f"{base}/#fena?urine_creatinine_unit=mmol_l&plasma_creatinine_unit=umol_l"
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=base)
+    copy.click()
+    expect(form.get_by_role("button", name="Link copied")).to_be_visible()
+    assert page.evaluate("navigator.clipboard.readText()") == link
+    assert urlsplit(page.url).fragment == "fena"
+    length = page.evaluate("history.length")
+    add.click()
+    expect(page).to_have_url(link)
+    expect(result.locator("h1")).to_have_text("1.78")
+    body = parse_qs(urlsplit(report.get_attribute("href")).query)["body"][0]
+    assert "#fena\n" in body
+    assert all(item not in body for item in ["private-marker", "creatinine_unit", "1.78", "135"])
+    urine.get_by_text("mg/dL", exact=True).click()
+    expect(page).to_have_url(link.replace("mmol_l", "mg_dl"))
+    assert page.evaluate("history.length") == length
+
+    # Opening a link starts a new form even if the same bookmark was edited.
+    page.goto(link)
+    expect(urine.locator("input:checked")).to_have_value("mmol_l")
+    expect(plasma.locator("input:checked")).to_have_value("umol_l")
+    expect(result).to_have_attribute("data-result-state", "incomplete")
+    expect(request).to_have_value(re.compile(".*<number", re.S))
+    expect(form.get_by_role("textbox", name="Plasma sodium")).to_have_value("")
+    page.locator("main").evaluate("m => m.scrollTop = m.scrollHeight")
+    page.goto(f"{base}/#fena?plasma_creatinine_unit=mg_dl")
+    expect(checked).to_have_count(1)
+    expect(plasma.locator("input:checked")).to_have_value("mg_dl")
+    expect(form.get_by_role("status")).to_be_in_viewport()
+    page.go_back()
+    expect(checked).to_have_count(2)
+    page.go_forward()
+    expect(checked).to_have_count(1)
+
+    page.goto(f"{base}/#uacr?acr_unit=mg/g")
+    form.get_by_text("Urine albumin and creatinine", exact=True).click()
+    expect(page).to_have_url(f"{base}/#uacr")
+    expect(copy).to_have_count(0)
+
+    page.goto(f"{base}/#oxygenation_index?pao2_unit=kPa")
+    for label, value in [("Mean airway pressure", "12"), ("FiO₂ fraction", "0.5"), ("Arterial PaO₂", "8")]:
+        form.get_by_role("textbox", name=label, exact=True).fill(value)
+    expect(result.locator("h1")).to_have_text(re.compile("^9.999179"))
+    assert json.loads(request.input_value())["pao2"] == {"value": 8, "unit": "kpa"}
+    form.get_by_role("radio", name="mmHg").check()
+    expect(form.get_by_role("textbox", name="Arterial PaO₂")).to_have_value("")
+    expect(request).to_have_value(re.compile(".*<number", re.S))
+    form.get_by_role("textbox", name="Arterial PaO₂").fill("60")
+    expect(result.locator("h1")).to_have_text("10")
+    reset.click()
+    expect(request).to_have_value(re.compile(".*<number", re.S))
+    expect(checked).to_have_count(0)
+    expect(page).to_have_url(f"{base}/#oxygenation_index")
+
+    for fragment in [
+        "bmi?weight_kg=60", "egfr?age=70&creatinine_unit=mg/dL", "egfr?sex=male",
+        "fena?urine_creatinine_unit=mg_dl&urine_creatinine_unit=mmol_l",
+        "egfr?creatinine_unit=bad", "egfr?__proto__=x", "egfr??creatinine_unit=mg/dL",
+        "hba1c_eag?hba1c_unit=%", "corrected_sodium?method=katz&",
+        "oxygenation_index?case=mmhg-1&pao2_unit=kPa", "mean_airway_pressure?square_wave=true",
+    ]:
+        page.goto(f"{base}/#{fragment}")
+        expect(page.get_by_role("alert")).to_contain_text("invalid settings")
+        expect(form).to_have_count(0)
+        expect(report).to_have_count(0)
+    assert not any("creatinine_unit" in url or "pao2_unit" in url for url in requests)
 
 
 def run(page, base):
@@ -173,6 +310,7 @@ def run(page, base):
     expect(state.locator("h1")).to_have_text("3")
     assert json.loads(request.input_value())["responses"] == [0] * 9 + [3]
     expect(state.get_by_text("Item 10", exact=False).first).to_be_visible()
+    settings_links(page, base)
     review_cases(page, base)
     assert not errors, errors
 
@@ -182,5 +320,5 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=sys.a
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path="/usr/bin/chromium")
         run(browser.new_page(viewport={"width": 1600, "height": 1000}), f"http://127.0.0.1:{server.server_port}")
-        print("PASS: mixed units, MAP threshold, gestational dating, EPDS, synthetic review cases and issue drafts")
+        print("PASS: mixed units, MAP threshold, gestational dating, EPDS, settings links, synthetic cases and issue drafts")
     server.shutdown()

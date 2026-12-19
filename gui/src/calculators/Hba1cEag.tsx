@@ -14,6 +14,7 @@ import {
   fmt,
   summaryText,
   useCalculation,
+  useSetting,
   type CalculatorModule,
   type Choice,
   ChoiceField,
@@ -33,8 +34,10 @@ const HBA1C: Record<Unit, { min: number; max: number }> = {
   "%": { min: 3.5, max: 20 },
 };
 
+const settings = { hba1c_unit: UNITS };
+
 function Hba1cEagCalculator() {
-  const [unit, setUnit] = useState<Unit | null>(null);
+  const [unit, setUnit] = useSetting(settings, "hba1c_unit");
   const [hba1c, setHba1c] = useState<number | null>(null);
 
   const complete = unit !== null && inRange(hba1c, HBA1C[unit].min, HBA1C[unit].max);
@@ -98,4 +101,4 @@ function Hba1cEagCalculator() {
   );
 }
 
-export const calculator: CalculatorModule = { name: "hba1c_eag", Component: Hba1cEagCalculator };
+export const calculator: CalculatorModule = { name: "hba1c_eag", Component: Hba1cEagCalculator, settings };

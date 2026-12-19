@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // Public synthetic fixtures only. Issue links depend on these IDs: give changed
-// inputs a new ID. Never take input values or report text from a URL.
+// inputs a new ID. Never merge URL settings into a case or an issue draft.
 export interface ReviewCase {
   calculator: string;
   id: string;

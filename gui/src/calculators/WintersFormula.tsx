@@ -19,7 +19,7 @@ import {
   summaryText,
   useCalculation,
   type CalculatorModule,
-  type BloodGasUnit,
+  useSetting,
 } from "../kit";
 
 /** Winters' formula for expected PaCO2 in metabolic acidosis (Albert, Dell & Winters 1967). */
@@ -35,10 +35,12 @@ const VERDICT: Record<string, string> = {
 
 const verdictOf = (v: unknown) => VERDICT[asText(v)] ?? asText(v);
 
+const settings = { pressure_unit: BLOOD_GAS_UNITS };
+
 function WintersFormulaCalculator() {
   const [bicarbonate, setBicarbonate] = useState<number | null>(null);
   const [paco2, setPaco2] = useState<number | null>(null);
-  const [unit, setUnit] = useState<BloodGasUnit | null>(null);
+  const [unit, setUnit] = useSetting(settings, "pressure_unit");
   const maxPaco2 = pressureInUnit(PACO2.max, unit);
 
   const complete =
@@ -124,4 +126,5 @@ function WintersFormulaCalculator() {
 export const calculator: CalculatorModule = {
   name: "winters_formula",
   Component: WintersFormulaCalculator,
+  settings,
 };

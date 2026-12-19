@@ -13,6 +13,7 @@ import {
   fmt,
   summaryText,
   useCalculation,
+  useSetting,
   type CalculatorModule,
   type Choice,
   ChoiceField,
@@ -32,12 +33,16 @@ const UNITS: Choice<Unit>[] = [
 const positive = (v: number | null): v is number => v !== null && Number.isFinite(v) && v > 0;
 const unitText = (u: Unit) => (u === "umol/L" ? "µmol/L" : u);
 
+const settings = { creatinine_unit: UNITS, bilirubin_unit: UNITS };
+
 function UkeldCalculator() {
   const [inr, setInr] = useState<number | null>(null);
   const [creatinine, setCreatinine] = useState<number | null>(null);
-  const [creatinineUnit, setCreatinineUnit] = useState<Unit>("umol/L");
+  const [creatinineChoice, setCreatinineUnit] = useSetting(settings, "creatinine_unit");
+  const creatinineUnit = creatinineChoice ?? "umol/L";
   const [bilirubin, setBilirubin] = useState<number | null>(null);
-  const [bilirubinUnit, setBilirubinUnit] = useState<Unit>("umol/L");
+  const [bilirubinChoice, setBilirubinUnit] = useSetting(settings, "bilirubin_unit");
+  const bilirubinUnit = bilirubinChoice ?? "umol/L";
   const [sodium, setSodium] = useState<number | null>(null);
 
   const complete = positive(inr) && positive(creatinine) && positive(bilirubin) && positive(sodium);
@@ -64,9 +69,9 @@ function UkeldCalculator() {
       onReset={() => {
         setInr(null);
         setCreatinine(null);
-        setCreatinineUnit("umol/L");
+        setCreatinineUnit(null);
         setBilirubin(null);
-        setBilirubinUnit("umol/L");
+        setBilirubinUnit(null);
         setSodium(null);
       }}
       calc={calc}
@@ -155,4 +160,4 @@ function UkeldCalculator() {
   );
 }
 
-export const calculator: CalculatorModule = { name: "ukeld", Component: UkeldCalculator };
+export const calculator: CalculatorModule = { name: "ukeld", Component: UkeldCalculator, settings };

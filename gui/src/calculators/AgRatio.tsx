@@ -16,6 +16,7 @@ import {
   fmt,
   summaryText,
   useCalculation,
+  useSetting,
   type CalculatorModule,
   type Choice,
   ChoiceField,
@@ -41,8 +42,10 @@ const ALBUMIN: Record<Unit, { min: number; max: number }> = {
 
 const fixed2 = (v: unknown) => asNumber(v)?.toFixed(2) ?? asText(v);
 
+const settings = { unit: UNITS };
+
 function AgRatioCalculator() {
-  const [unit, setUnit] = useState<Unit | null>(null);
+  const [unit, setUnit] = useSetting(settings, "unit");
   const [protein, setProtein] = useState<number | null>(null);
   const [albumin, setAlbumin] = useState<number | null>(null);
 
@@ -133,4 +136,4 @@ function AgRatioCalculator() {
   );
 }
 
-export const calculator: CalculatorModule = { name: "ag_ratio", Component: AgRatioCalculator };
+export const calculator: CalculatorModule = { name: "ag_ratio", Component: AgRatioCalculator, settings };

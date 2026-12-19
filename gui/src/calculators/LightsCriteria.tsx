@@ -15,6 +15,7 @@ import {
   fmt,
   summaryText,
   useCalculation,
+  useSetting,
   type CalculatorModule,
   type Choice,
 } from "../kit";
@@ -39,8 +40,10 @@ const CRITERIA = [
 
 const positive = (v: number | null): v is number => inRange(v, 0) && v > 0;
 
+const settings = { protein_unit: PROTEIN_UNITS };
+
 function LightsCriteriaCalculator() {
-  const [proteinUnit, setProteinUnit] = useState<ProteinUnit | null>(null);
+  const [proteinUnit, setProteinUnit] = useSetting(settings, "protein_unit");
   const [pleuralProtein, setPleuralProtein] = useState<number | null>(null);
   const [serumProtein, setSerumProtein] = useState<number | null>(null);
   const [pleuralLdh, setPleuralLdh] = useState<number | null>(null);
@@ -188,4 +191,5 @@ function LightsCriteriaCalculator() {
 export const calculator: CalculatorModule = {
   name: "lights_criteria",
   Component: LightsCriteriaCalculator,
+  settings,
 };

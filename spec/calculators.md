@@ -217,7 +217,7 @@ The browser surface is the engine compiled to WebAssembly, not a reimplementatio
 
 It is deployed as a static site at `/clincalc/try/` inside the same GitHub Pages deploy as the Zensical docs. The two are independent builds that only link to each other, so neither depends on the other's tooling. `s/web-build` builds it; `s/web-dev` serves it locally.
 
-The playground is demarcated as an evaluation tool (`regulatory/position-published-source-not-a-device.md` section 6): a non-dismissable notice on every page says it is not for clinical decisions about real patients, and that nothing leaves the browser. Design details are in [`gui.md`](gui.md).
+The playground is demarcated as an evaluation tool (`regulatory/position-published-source-not-a-device.md` section 6). A non-dismissable notice on every page excludes clinical use. Scoring stays in the browser. Users can bookmark selected preferences such as measurement units. See [web bookmarks](gui.md#web-bookmarks).
 
 ---
 

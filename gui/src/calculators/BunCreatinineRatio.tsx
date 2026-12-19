@@ -15,6 +15,7 @@ import {
   fmt,
   summaryText,
   useCalculation,
+  useSetting,
   type CalculatorModule,
   type Choice,
   ChoiceField,
@@ -45,10 +46,12 @@ const CREATININE: Record<CreatinineUnit, { min: number; max: number }> = {
 
 const CREATININE_LABEL: Record<CreatinineUnit, string> = { "umol/L": "µmol/L", "mg/dL": "mg/dL" };
 
+const settings = { urea_unit: UREA_UNITS, creatinine_unit: CREATININE_UNITS };
+
 function BunCreatinineRatioCalculator() {
-  const [ureaUnit, setUreaUnit] = useState<UreaUnit | null>(null);
+  const [ureaUnit, setUreaUnit] = useSetting(settings, "urea_unit");
   const [urea, setUrea] = useState<number | null>(null);
-  const [creatinineUnit, setCreatinineUnit] = useState<CreatinineUnit | null>(null);
+  const [creatinineUnit, setCreatinineUnit] = useSetting(settings, "creatinine_unit");
   const [creatinine, setCreatinine] = useState<number | null>(null);
 
   const complete =
@@ -143,4 +146,5 @@ function BunCreatinineRatioCalculator() {
 export const calculator: CalculatorModule = {
   name: "bun_creatinine_ratio",
   Component: BunCreatinineRatioCalculator,
+  settings,
 };
