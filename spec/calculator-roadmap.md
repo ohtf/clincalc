@@ -22,7 +22,7 @@ MedikQuantis parity items follow the normal calculator completion rule: an indep
 
 ### In-progress
 
-- [~] **CALC-131 Electrolyte additive volume** - Test-only arithmetic checks matching units, the supplied maximum and invalid numbers. Do not expose it until neonatal pharmacy validates the inputs, units and limits ([Q1](queries.md#q1---electrolyte-additive-volume-what-exactly-may-be-converted)).
+- [~] **CALC-131 Electrolyte additive volume** - Test-only candidate. The shared calculation converts an already determined amount and matching stock concentration to mL. Neonatal pharmacy must verify the input contract before exposure; NeoMate owns stock checks, compatibility, preparation limits and result display ([Q1](queries.md#q1---electrolyte-additive-volume-what-exactly-may-be-converted)).
 
 ### Planned
 
