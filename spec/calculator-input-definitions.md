@@ -66,6 +66,23 @@ The definition travels inside `input_schema()`, as a non-standard `definition` k
 
 Taken together, the definitions form an **open, versioned, peer-reviewed registry of clinical-score input definitions** - something the field lacks. Every definition cites a trusted source and carries a governance status; the SNOMED ECL expressions are reviewed and, where a governed refset does not yet exist, are candidates to become one. This is standards-track work: the reviewed ECL expressions can feed SNOMED International / NHS England refset processes, and the registry is publishable in its own right. It is licensed like the rest of this project's clinical content (CC-BY-SA-4.0).
 
+### Batch codelist authoring
+
+Use [`sct codelist add --comments-tsv`](https://github.com/pacharanero/sct/blob/105153c945cbe756f25a39849f17452f3f633577/docs/commands/codelist.md#a-different-comment-for-each-concept---comments-tsv) when each new SNOMED CT concept needs its own source label or provenance note (ENG-015.1). Check `sct codelist add --help` for the flag before starting. It was added in [SCT #219](https://github.com/pacharanero/sct/pull/219), after v0.31.0; use a build from that merged revision or a release that includes it. `sct` is an authoring tool and is not needed to build or run ClinCalc.
+
+Prepare a UTF-8 TSV with no header: one verified SCTID, a tab, and one non-empty, single-line comment per row. Use the same local SNOMED CT database for lookup, import and validation. Record the edition and release date in the codelist.
+
+```bash
+sct info "$db"
+sct codelist add "$codelist" --db "$db" --comments-tsv "$notes_tsv"
+sct codelist validate "$codelist" --db "$db"
+git diff -- "$codelist"
+```
+
+Review the new terms and comments before committing. A batch that adds concepts increments the codelist version once. Replaying it leaves the file unchanged, and existing active entries keep their comments. A conflict within the batch, a malformed row or an unresolved new SCTID rejects the whole import.
+
+On 19 December 2026, a rehearsal with the merged SCT revision and SNOMED CT UK 43.2.0 (2026-11-18) imported all 89 SCTID/comment pairs from the [ACMI medication list](codelists/acmi-medications.codelist) into a disposable codelist. Validation reported zero warnings and errors. The version incremented once; replay and a rejected conflicting batch left the output byte-for-byte unchanged. This verifies the authoring workflow. The committed list, clinical mappings and scoring weights were unchanged.
+
 ## The payoff: defensible LLM auto-population
 
 Definitions are what make automatic input extraction *defensible* rather than merely plausible. With the `snomedEcl` and `excludes` present, an agent populating a score from a patient record can:
