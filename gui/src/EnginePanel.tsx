@@ -384,7 +384,7 @@ function ReportProblem({ calc, version, original }: {
   const result = response ? resultText(response) : "No result returned";
   url.searchParams.set("title", original ? `${calc.title}: ${original.example.id}` : `${calc.title}: `);
   url.searchParams.set("body", [
-    "Synthetic case only. Do not include patient information.",
+    "<!-- NEVER INCLUDE PATIENT INFORMATION -->",
     "",
     original ? `Case: ${DOCS}/try/${caseHash(original.example)}` : `Calculator: ${DOCS}/try/#${calc.name}`,
     `Engine: ${version || "unknown"} (WASM), build: ${import.meta.env.VITE_BUILD_SHA || "local"}`,

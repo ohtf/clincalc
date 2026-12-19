@@ -35,7 +35,9 @@ def review_cases(page, base):
         fields = parse_qs(url.query)
         assert set(fields) == {"title", "body"}
         assert "private-marker" not in str(fields)
-        return fields["body"][0]
+        body = fields["body"][0]
+        assert body.startswith("<!-- NEVER INCLUDE PATIENT INFORMATION -->\n\n")
+        return body
 
     for fragment, result in [
         ("oxygenation_index?case=mmhg-1", "10 OI"),
