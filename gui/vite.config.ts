@@ -14,6 +14,9 @@ const wasmModule = web
 
 export default defineConfig({
   plugins: [react()],
+  define: {
+    "import.meta.env.VITE_BUILD_SHA": JSON.stringify(process.env.GITHUB_SHA || "local"),
+  },
 
   // Relative asset URLs serve both targets: Tauri loads the bundle from app
   // resources rather than an origin root, and the web build is deployed under

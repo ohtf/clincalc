@@ -10,6 +10,7 @@ import {
 } from "react";
 import {
   ActionIcon,
+  Anchor,
   AppShell,
   Badge,
   Box,
@@ -45,6 +46,7 @@ import {
   type CalcSummary,
 } from "./api/calc";
 import { EnginePanel } from "./EnginePanel";
+import { caseHash, reviewCases } from "./reviewCases";
 import { asText, type CalculatorModule } from "./kit";
 import { localeLabel, setLocale, textDirectionFor, useLocale } from "./locale";
 
@@ -163,8 +165,17 @@ function SidebarResizer({
   );
 }
 
-function calculatorFromHash(): string {
-  return decodeURIComponent(window.location.hash.slice(1)) || DEFAULT_CALCULATOR;
+function selectionFromHash() {
+  const hash = window.location.hash;
+  if (runtime === "web" && hash.includes("?")) {
+    const example = reviewCases.find((item) => caseHash(item) === hash);
+    return { name: example?.calculator ?? "", example, invalid: !example };
+  }
+  try {
+    return { name: decodeURIComponent(hash.slice(1)) || DEFAULT_CALCULATOR };
+  } catch {
+    return { name: "", invalid: true };
+  }
 }
 
 function ComingSoon({ calc }: { calc: CalcSummary }) {
@@ -172,6 +183,11 @@ function ComingSoon({ calc }: { calc: CalcSummary }) {
     <Stack gap="md" maw={620}>
       <Title order={2}>{calc.title}</Title>
       <Text c="dimmed">{calc.description}</Text>
+      {runtime === "web" && reviewCases.filter((item) => item.calculator === calc.name).map((item) => (
+        <Anchor key={item.id} href={caseHash(item)}>
+          Try synthetic case: {item.id}
+        </Anchor>
+      ))}
       <Box
         p="lg"
         style={{
@@ -212,10 +228,10 @@ function PlaygroundNotice() {
     >
       <IconAlertTriangle size={16} style={{ flexShrink: 0 }} />
       <Text size="xs" fw={600} truncate>
-        Evaluation playground - not for clinical decisions about real patients.
+        Evaluation only. No clinical use.
         <Text span size="xs" fw={400} visibleFrom="sm" inherit>
           {" "}
-          Everything runs in your browser; nothing you enter leaves this page.
+          Do not enter patient data. Your entries stay in this browser.
         </Text>
       </Text>
     </Group>
@@ -369,7 +385,8 @@ export default function App() {
   const locale = useLocale();
   const [calcs, setCalcs] = useState<CalcSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string>(calculatorFromHash);
+  const [selection, setSelection] = useState(selectionFromHash);
+  const { name: selected, example, invalid } = selection;
   const [query, setQuery] = useState("");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useSidebarWidth();
@@ -388,16 +405,16 @@ export default function App() {
   // `#name` in the URL selects a calculator, so a page can be bookmarked or
   // linked to (the docs catalogue can deep-link to `try/#acmi`).
   useEffect(() => {
-    const onHashChange = () => setSelected(calculatorFromHash());
+    const onHashChange = () => setSelection(selectionFromHash());
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
 
   useEffect(() => {
-    if (calcs && !calcs.some((c) => c.name === selected)) {
-      setSelected(DEFAULT_CALCULATOR);
+    if (calcs && !invalid && !example && !calcs.some((c) => c.name === selected)) {
+      setSelection({ name: DEFAULT_CALCULATOR });
     }
-  }, [calcs, selected]);
+  }, [calcs, selected, example, invalid]);
 
   const filtered = (calcs ?? []).filter((c) => {
     if (!query.trim()) return true;
@@ -418,10 +435,11 @@ export default function App() {
     .sort((a, b) => a.title.localeCompare(b.title));
 
   const current = calcs?.find((c) => c.name === selected) ?? null;
+  const unknownCase = invalid || (calcs && example && !current);
   const Body = current && IMPLEMENTED[current.name];
   const selectCalculator = (name: string) => {
     window.location.hash = encodeURIComponent(name);
-    setSelected(name);
+    setSelection({ name });
     setMobileNavOpen(false);
   };
 
@@ -570,13 +588,21 @@ export default function App() {
             </Stack>
           </Center>
         )}
-        {!error && !current && (
+        {!error && unknownCase && (
+          <Text role="alert">Unknown test case. Check the link or select a calculator.</Text>
+        )}
+        {!error && !unknownCase && !current && (
           <Center h="60vh">
             <Loader />
           </Center>
         )}
         {!error && current?.unavailable && <Unavailable calc={current} />}
-        {!error && current && !current.unavailable && (
+        {!error && current && !current.unavailable && example && (
+          <Box maw={920}>
+            <EnginePanel key={`${caseHash(example)}:${locale}`} calc={current} crafted={false} example={example} />
+          </Box>
+        )}
+        {!error && current && !current.unavailable && !example && (
           <div className="calc-layout">
             <div className="calc-layout-form">
               {Body ? <Body key={current.name} /> : <ComingSoon calc={current} />}

@@ -17,11 +17,13 @@ import {
   Tabs,
   Text,
   Textarea,
+  Title,
   Tooltip,
 } from "@mantine/core";
 import {
   IconCheck,
   IconCopy,
+  IconBrandGithub,
   IconPlayerPlay,
   IconTerminal2,
 } from "@tabler/icons-react";
@@ -37,6 +39,8 @@ import {
   type CalculationResponse,
 } from "./api/calc";
 import { useLocale } from "./locale";
+import { caseHash, type ReviewCase } from "./reviewCases";
+import { asText } from "./kit/format";
 
 const DOCS = "https://ohtf.github.io/clincalc";
 
@@ -47,6 +51,10 @@ interface Outcome {
 
 function pretty(value: unknown): string {
   return JSON.stringify(value, null, 2);
+}
+
+function resultText(response: CalculationResponse): string {
+  return `${asText(response.result)} ${asText(response.working.result_unit)}`.trim();
 }
 
 function shellQuote(text: string): string {
@@ -101,20 +109,36 @@ function useFormCalculation(name: string) {
  * edit and run it in between. Without one, it starts from the input template
  * `clincalc calc <name>` prints.
  */
-export function EnginePanel({ calc, crafted }: { calc: CalcSummary; crafted: boolean }) {
+export function EnginePanel({ calc, crafted, example }: {
+  calc: CalcSummary;
+  crafted: boolean;
+  example?: ReviewCase;
+}) {
   const locale = useLocale();
-  const fromForm = useFormCalculation(calc.name);
+  const last = useFormCalculation(calc.name);
+  const fromForm = crafted ? last : null;
   const [version, setVersion] = useState("");
   const [requestText, setRequestText] = useState("");
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [running, setRunning] = useState(false);
+  const [edited, setEdited] = useState(false);
 
   useEffect(() => {
     engineVersion().then(setVersion).catch(() => setVersion(""));
   }, []);
 
   useEffect(() => {
-    if (crafted && fromForm) {
+    if (example) {
+      let active = true;
+      setRequestText(pretty(example.input));
+      setRunning(true);
+      calculate(calc.name, example.input, { record: false })
+        .then((response) => active && setOutcome({ response, error: null }))
+        .catch((error: unknown) => active && setOutcome({ response: null, error: String(error) }))
+        .finally(() => active && setRunning(false));
+      return () => { active = false; };
+    }
+    if (fromForm) {
       setRequestText(pretty(fromForm.input));
       setOutcome({ response: fromForm.response, error: fromForm.error });
       return;
@@ -129,7 +153,7 @@ export function EnginePanel({ calc, crafted }: { calc: CalcSummary; crafted: boo
     return () => {
       active = false;
     };
-  }, [calc.name, crafted, locale, fromForm]);
+  }, [calc.name, locale, fromForm, example]);
 
   let compactInput = "{}";
   try {
@@ -166,10 +190,10 @@ export function EnginePanel({ calc, crafted }: { calc: CalcSummary; crafted: boo
 
   const engineLine =
     runtime === "web"
-      ? `clincalc ${version} compiled to WebAssembly, running in this page`
+      ? `clincalc ${version} · WebAssembly`
       : `clincalc ${version}, running natively`;
 
-  return (
+  const panel = (
     <Accordion
       className="engine-panel"
       variant="separated"
@@ -189,15 +213,17 @@ export function EnginePanel({ calc, crafted }: { calc: CalcSummary; crafted: boo
         </Accordion.Control>
         <Accordion.Panel>
           <Stack gap="md">
-            <Text size="sm" c="dimmed">
-              clincalc is not just a web page: every calculator is one Rust engine that also
-              ships as a command-line tool, a local REST API, an MCP server, a Python package,
-              and an embeddable library. This is the exact JSON the engine received and returned
-              - the same contract an EPR uses to embed it.
-              {crafted
-                ? " The request follows the form; edit it and run it to try other inputs."
-                : " Replace each placeholder with a value, then run it."}
-            </Text>
+            {example ? (
+              <Text size="sm">Edit the synthetic inputs and select Run to explore another result locally.</Text>
+            ) : (
+              <Text size="sm" c="dimmed">
+                The Rust engine uses the same JSON in the browser, desktop app, CLI, REST API,
+                MCP server and Python package.
+                {crafted
+                  ? " The request follows the form. Edit it and run it to try other inputs."
+                  : " Replace each placeholder with a value, then run it."}
+              </Text>
+            )}
 
             <div className="engine-io">
               <Stack gap={6}>
@@ -223,9 +249,14 @@ export function EnginePanel({ calc, crafted }: { calc: CalcSummary; crafted: boo
                   maxRows={18}
                   spellCheck={false}
                   value={requestText}
-                  onChange={(e) => setRequestText(e.currentTarget.value)}
+                  readOnly={running}
+                  onChange={(e) => {
+                    setRequestText(e.currentTarget.value);
+                    setOutcome(null);
+                    setEdited(true);
+                  }}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                    if (!running && e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
                       e.preventDefault();
                       void run();
                     }
@@ -301,5 +332,85 @@ export function EnginePanel({ calc, crafted }: { calc: CalcSummary; crafted: boo
         </Accordion.Panel>
       </Accordion.Item>
     </Accordion>
+  );
+
+  if (!example) return (
+    <Stack>
+      {panel}
+      {runtime === "web" && <ReportProblem calc={calc} version={version} />}
+    </Stack>
+  );
+  const result = outcome?.response;
+  return (
+    <Stack gap="lg">
+      <Stack gap="xs" maw={660}>
+        <Title order={2}>{calc.title}</Title>
+        {edited ? (
+          <Text>
+            Edited locally.{" "}
+            <Anchor component="button" onClick={() => window.location.reload()}>
+              Restore the synthetic case
+            </Anchor>
+          </Text>
+        ) : (
+          <Text><strong>Synthetic case:</strong> {example.scenario}</Text>
+        )}
+        <Stack gap={4} role="status" style={{ overflowWrap: "anywhere" }}>
+          {running ? "Calculating…" : result ? (
+            <>
+              <Text fw={700} size="xl">Result: {resultText(result)}</Text>
+              <Text size="sm">{result.interpretation}</Text>
+            </>
+          ) : outcome?.error ?? "Select Run to calculate."}
+        </Stack>
+        {!running && outcome && (
+          <ReportProblem calc={calc} version={version}
+            original={edited ? undefined : { example, response: result }} />
+        )}
+      </Stack>
+      {panel}
+    </Stack>
+  );
+}
+
+/** The only reportable values are from the bundled case's original WASM run. */
+function ReportProblem({ calc, version, original }: {
+  calc: CalcSummary;
+  version: string;
+  original?: { example: ReviewCase; response?: CalculationResponse | null };
+}) {
+  const url = new URL("https://github.com/ohtf/clincalc/issues/new");
+  const response = original?.response;
+  const result = response ? resultText(response) : "No result returned";
+  url.searchParams.set("title", original ? `${calc.title}: ${original.example.id}` : `${calc.title}: `);
+  url.searchParams.set("body", [
+    "Synthetic case only. Do not include patient information.",
+    "",
+    original ? `Case: ${DOCS}/try/${caseHash(original.example)}` : `Calculator: ${DOCS}/try/#${calc.name}`,
+    `Engine: ${version || "unknown"} (WASM), build: ${import.meta.env.VITE_BUILD_SHA || "local"}`,
+    original ? `Result: ${result}` : "Describe how to reproduce this with invented inputs and what you saw:",
+    "",
+    "### What looks wrong?",
+    "",
+    "### What should you have seen? Include the expected answer and units.",
+    "",
+    "### Source or working (if known)",
+    "",
+    "### Optional screenshot (crop to the synthetic result only)",
+    "",
+  ].join("\n"));
+  return (
+    <Stack gap={6} align="flex-start">
+      <Button component="a" variant="default" leftSection={<IconBrandGithub size={16} />}
+        href={url.href} target="_blank" rel="noreferrer">
+        Report a problem
+      </Button>
+      <Text size="sm">
+        {original
+          ? "Opens a GitHub draft with the synthetic case link, build and result."
+          : "Opens a GitHub draft with just the calculator link and build. Your inputs and results stay here."}
+        {" "}Issues are public. Never include patient information.
+      </Text>
+    </Stack>
   );
 }

@@ -2,7 +2,15 @@
 
 Tauri 2 + React 19 + Mantine 8 + Vite 7, matching the GitEHR house-style frontend stack while using a quieter Lato typeface and the same teal primary.
 
-Status: **MVP**. Every available calculator in the registry has a hand-crafted form, built on the shared kit in `src/kit/`. A calculator added to the engine without a form still runs here, through the JSON input panel and a "Form coming soon" placeholder. Entries withheld for rights or clinical-safety reasons instead show the engine's exact unavailability explanation and never imply that scoring logic ships or is planned.
+Status: **MVP**. Most calculators have a hand-crafted form, built on the shared kit in `src/kit/`. A calculator added to the engine without a form still runs here, through the JSON input panel and a "Form coming soon" placeholder. Entries withheld for rights or clinical-safety reasons instead show the engine's exact unavailability explanation and never imply that scoring logic ships or is planned.
+
+## Web playground review cases
+
+Append a case fragment to the playground URL, for example `#oxygenation_index?case=mmhg-1`. The browser looks up the exact calculator and case in [`src/reviewCases.ts`](src/reviewCases.ts), prefills the JSON editor and runs the bundled Rust engine. The reviewer sees the scenario and result above the editor. An ordinary `#oxygenation_index` link opens the calculator without running a case. Keep published case IDs stable and use a new ID if the inputs change. Use synthetic data only.
+
+**Report a problem** opens an editable GitHub issue draft. For an unchanged case it includes the canonical case link and result. After any edit, or from an ordinary calculator, only the calculator link and build information are supplied. Never copy arbitrary URL parameters, entered data, errors or clipboard text into the draft. GitHub issues are public. A reviewer can paste a cropped screenshot of the synthetic result in GitHub after checking it.
+
+Run `s/web-build` and `python3 gui/tests/engine-form-regressions.py gui/dist-web` from the repository root to check the cases and issue links without posting anything.
 
 ## Architecture
 
