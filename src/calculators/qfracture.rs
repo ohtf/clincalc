@@ -600,6 +600,13 @@ const WEIGHT_KG: std::ops::RangeInclusive<f64> = 20.0..=500.0;
 
 /// Pure scoring: the QFracture-2012 model. BMI is derived from height and weight.
 pub fn compute(input: &QfractureInput) -> Result<QfractureOutcome, CalcError> {
+    // BMJ 2012;344:e3427, tables 3 and 4: both types are compared with
+    // no diabetes. There is no combined category in the published model.
+    if input.type1_diabetes && input.type2_diabetes {
+        return Err(CalcError::InvalidInput(
+            "Choose one diabetes status: type 1, type 2 or neither".into(),
+        ));
+    }
     if input.age < 30 || input.age > 100 {
         return Err(CalcError::InvalidInput(
             "QFracture-2012 is validated for ages 30-100".into(),
@@ -952,6 +959,10 @@ impl Calculator for Qfracture {
             "title": "QfractureInput",
             "type": "object",
             "additionalProperties": false,
+            "not": { "properties": {
+                "type1_diabetes": { "const": true },
+                "type2_diabetes": { "const": true }
+            }},
             "required": [
                 "age", "sex", "ethnicity", "smoking", "alcohol", "height_cm", "weight_kg",
                 "antidepressant", "any_cancer", "asthma_or_copd", "care_home", "corticosteroids",
@@ -974,6 +985,16 @@ impl Calculator for Qfracture {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rejects_combined_diabetes_indicators() {
+        let mut input = base(55, Sex::Male);
+        input.type1_diabetes = true;
+        input.type2_diabetes = true;
+        assert!(matches!(compute(&input), Err(CalcError::InvalidInput(_))));
+        let result = Qfracture.calculate(&serde_json::to_value(input).unwrap());
+        assert!(result.unwrap_err().to_string().contains("diabetes status"));
+    }
 
     /// A neutral baseline: white, non-smoker, no alcohol, every factor false.
     /// Tests override fields as needed.

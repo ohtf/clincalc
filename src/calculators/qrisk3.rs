@@ -431,6 +431,13 @@ fn cvd_male_raw(i: &Qrisk3Input, bmi: f64) -> f64 {
 
 /// Pure scoring: the QRISK3-2017 model. BMI is derived from height and weight.
 pub fn compute(input: &Qrisk3Input) -> Result<Qrisk3Outcome, CalcError> {
+    // BMJ 2017;357:j2099, candidate predictors: "Diabetes (type 1, type 2,
+    // or no diabetes)". The two indicator variables encode one category.
+    if input.type1_diabetes && input.type2_diabetes {
+        return Err(CalcError::InvalidInput(
+            "Choose one diabetes status: type 1, type 2 or neither".into(),
+        ));
+    }
     if input.age < 25 || input.age > 84 {
         return Err(CalcError::InvalidInput(
             "QRISK3 is validated for ages 25-84".into(),
@@ -545,6 +552,10 @@ impl Calculator for Qrisk3 {
             "title": "Qrisk3Input",
             "type": "object",
             "additionalProperties": false,
+            "not": { "properties": {
+                "type1_diabetes": { "const": true },
+                "type2_diabetes": { "const": true }
+            }},
             "required": [
                 "age", "sex", "ethnicity", "smoking", "height_cm", "weight_kg",
                 "cholesterol_hdl_ratio", "systolic_bp", "systolic_bp_sd", "townsend",
@@ -934,6 +945,22 @@ mod tests {
         let dynamic = Qrisk3.calculate(&value).unwrap();
         assert_eq!(dynamic, build_response(&typed).unwrap());
         assert_eq!(dynamic.result, json!(17.2));
+    }
+
+    #[test]
+    fn diabetes_indicators_encode_one_category() {
+        let mut input = base(55, Sex::Female);
+        for (type1, type2) in [(false, false), (true, false), (false, true), (true, true)] {
+            input.type1_diabetes = type1;
+            input.type2_diabetes = type2;
+            let result = Qrisk3.calculate(&serde_json::to_value(input).unwrap());
+            if type1 && type2 {
+                assert!(matches!(compute(&input), Err(CalcError::InvalidInput(_))));
+                assert!(result.unwrap_err().to_string().contains("diabetes status"));
+            } else {
+                assert!(result.is_ok());
+            }
+        }
     }
 
     #[test]
