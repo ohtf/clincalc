@@ -211,6 +211,8 @@ def settings_links(page, base):
     form.get_by_role("textbox", name="Arterial PaO₂").fill("60")
     expect(result.locator(".score-value")).to_have_text("10")
     reset.click()
+    expect(page.get_by_role("dialog")).to_contain_text("removes settings from the URL")
+    page.get_by_role("button", name="Reset and discard edits").click()
     expect(request).to_have_value(re.compile(".*<number", re.S))
     expect(checked).to_have_count(0)
     expect(page).to_have_url(f"{base}/#oxygenation_index")
@@ -260,12 +262,54 @@ def python_example(page, form_input):
     check(form_input)
 
 
+def feverpain_review(page, base):
+    page.goto(f"{base}/#feverpain")
+    form = page.locator(".calc-layout-form")
+    score = form.locator(".score-value")
+    none = form.get_by_role("checkbox", name="None apply")
+    fever = form.get_by_role("checkbox", name="Fever in the last 24 hours")
+    reset = form.get_by_role("button", name="Reset the form")
+    dialog = page.get_by_role("dialog")
+
+    def unreviewed():
+        expect(form.locator("[data-result-state]")).to_have_attribute("data-result-state", "incomplete")
+        expect(score).to_have_count(0)
+        expect(form.locator(".clipboard-preview")).to_have_count(0)
+        expect(form.get_by_text("No antibiotic prescribing")).to_have_count(0)
+        expect(page.get_by_text("Template", exact=True)).to_be_visible()
+        expect(none).not_to_be_checked()
+
+    unreviewed()
+    reset.click()
+    expect(dialog).to_have_count(0)
+    none.press("Space")
+    expect(score).to_have_text("0")
+    expect(form.get_by_role("button", name="Copy form summary")).to_be_enabled()
+    expect(form.get_by_label("Paste-ready summary")).to_have_value(re.compile("No criteria met"))
+    assert list(json.loads(page.get_by_label("Request JSON").input_value()).values()) == [False] * 5
+    fever.check()
+    expect(none).not_to_be_checked()
+    expect(none).to_be_disabled()
+    expect(score).to_have_text("1")
+    reset.click()
+    expect(dialog.get_by_role("button", name="Cancel")).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(dialog).to_have_count(0)
+    expect(score).to_have_text("1")
+    fever.uncheck()
+    unreviewed()
+    none.check()
+    reset.click()
+    dialog.get_by_role("button", name="Reset and discard edits").click()
+    unreviewed()
+
+
 def navigation(page, base):
     page.goto(f"{base}/")
     search = page.get_by_role("textbox", name="Filter calculators")
     catalogue = page.get_by_role("navigation")
     links = catalogue.get_by_role("link")
-    expect(page.locator("main input[type=checkbox]")).to_have_count(5)
+    expect(page.locator("main input[type=checkbox]")).to_have_count(6)
     for criterion in page.locator("main input[type=checkbox]").all()[:4]:
         criterion.check()
     expect(page.locator(".score-value")).to_have_text("4")
@@ -431,8 +475,19 @@ def numeric_entry(page, base):
     expect(state).to_have_attribute("data-result-state", "ready")
     bands.fill("1e2")
     form.get_by_role("button", name="Reset the form").click()
+    page.get_by_role("button", name="Reset and discard edits").click()
     expect(bands).to_have_value("")
     expect(form.locator("[aria-invalid=true]")).to_have_count(0)
+    # With no other inputs, this invalid optional value never reaches the
+    # engine. It must still survive a cancelled reset.
+    bands.fill("<5")
+    reset = form.get_by_role("button", name="Reset the form")
+    reset.click()
+    page.get_by_role("dialog").get_by_role("button", name="Cancel").click()
+    expect(bands).to_have_value("<5")
+    bands.fill("")
+    reset.click()
+    expect(page.get_by_role("dialog")).to_have_count(0)
 
 
 def diabetes_status(page, base):
@@ -493,6 +548,7 @@ def run(page, base):
     page.on("pageerror", lambda error: errors.append(str(error)))
     external = []
     page.on("request", lambda req: external.append(req.url) if not req.url.startswith(base + "/") else None)
+    feverpain_review(page, base)
     navigation(page, base)
     independent_json_and_summary(page, base)
     numeric_entry(page, base)
@@ -572,6 +628,9 @@ def run(page, base):
     expect(state).to_have_attribute("data-result-state", "incomplete")
 
     goto("gestational_age")
+    form.get_by_role("button", name="Today", exact=True).click()
+    form.get_by_role("button", name="Reset the form").click()
+    page.get_by_role("button", name="Reset and discard edits").click()
     months = form.get_by_role("radiogroup", name="Month", exact=True)
     months.nth(0).get_by_text("Jan", exact=True).click()
     months.nth(1).get_by_text("Jan", exact=True).click()
@@ -613,5 +672,5 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=sys.a
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path="/usr/bin/chromium")
         run(browser.new_page(viewport={"width": 1600, "height": 1000}), f"http://127.0.0.1:{server.server_port}")
-        print("PASS: keyboard navigation, drafts, independent JSON, diabetes status, Python, units, MAP, dates, EPDS, bookmarks, synthetic cases and issue drafts")
+        print("PASS: FeverPAIN review, reset protection, keyboard navigation, drafts, independent JSON, diabetes status, Python, units, MAP, dates, EPDS, bookmarks, synthetic cases and issue drafts")
     server.shutdown()

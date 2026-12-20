@@ -35,6 +35,8 @@
 - Sidebar: filter by name, tag, description or clinical context. An exact calculator identifier takes precedence. Enter opens the first match for a non-empty search. Selecting the current form keeps its inputs and linked preferences. Keyboard users can skip the list or tab through the links. The mobile menu contains focus until selection or dismissal.
 - Each calculator's main pane uses a two-card layout: form on the left, live result on the right.
 - The **paste-ready summary** includes the form result, its reference and engine version. Copy uses the visible preview including edits. After recalculation the previous draft stays available for comparison. Copying is disabled until the user discards that draft. Reset and switching calculators ask before discarding edits. Drafts live only for the current visit.
+- **Reset** also asks before clearing fields that differ from their initial values, including partial or invalid entries. Cancel has initial focus. The comparison covers the form controls only. Opening a settings link establishes the initial choices for that visit, so an untouched linked form resets immediately.
+- **FeverPAIN** requires at least one ticked criterion or explicit confirmation that none apply. Clearing the last criterion or resetting the form returns it to an incomplete state without a score, prescribing interpretation or copyable summary. The confirmation stays in the GUI. A confirmed zero sends the existing five boolean inputs set to false.
 - Recompute on every input change. No "Calculate" button. The cost of a round-trip to Rust for any calculator we'd ship is sub-millisecond.
 
 ## One frontend, two runtimes

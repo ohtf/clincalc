@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useState } from "react";
+import { Checkbox, Divider } from "@mantine/core";
 import { IconThermometer } from "@tabler/icons-react";
 
 import {
@@ -55,8 +56,9 @@ const noneTicked = (): Criteria =>
 const LEVEL_COLOUR: Record<string, string> = { "no-rx": "teal", delayed: "yellow", immediate: "red" };
 
 export function FeverPainCalculator() {
-  const [criteria, setCriteria] = useState<Criteria>(noneTicked);
-
+  // Only an explicit "None apply" may send five false values to the engine.
+  const [criteria, setCriteria] = useState<Criteria | null>(null);
+  const anyTicked = criteria !== null && Object.values(criteria).some(Boolean);
   const calc = useCalculation("feverpain", criteria);
 
   return (
@@ -65,19 +67,35 @@ export function FeverPainCalculator() {
       title="FeverPAIN"
       badge="Acute sore throat"
       description="Five-item score guiding antibiotic prescribing in acute sore throat (Little et al, Lancet Infect Dis 2014). Validated in adults and children aged 3+."
-      onReset={() => setCriteria(noneTicked())}
+      onReset={() => setCriteria(null)}
       formTitle="Tick each criterion that applies. Unticked criteria count as absent."
+      incomplete="Review all five criteria. Tick those that apply or select “None apply”."
       calc={calc}
       maw={920}
-      form={CRITERIA.map((c) => (
-        <YesNoField
-          key={c.key}
-          label={c.label}
-          hint={c.hint}
-          checked={criteria[c.key]}
-          onChange={(checked) => setCriteria((prev) => ({ ...prev, [c.key]: checked }))}
-        />
-      ))}
+      form={
+        <>
+          {CRITERIA.map((c) => (
+            <YesNoField
+              key={c.key}
+              label={c.label}
+              hint={c.hint}
+              checked={criteria?.[c.key] ?? false}
+              onChange={(checked) => {
+                const next = { ...(criteria ?? noneTicked()), [c.key]: checked };
+                setCriteria(Object.values(next).some(Boolean) ? next : null);
+              }}
+            />
+          ))}
+          <Divider />
+          <Checkbox
+            size="md"
+            label="None apply"
+            disabled={anyTicked}
+            checked={criteria !== null && !anyTicked}
+            onChange={(event) => setCriteria(event.currentTarget.checked ? noneTicked() : null)}
+          />
+        </>
+      }
       result={(r) => (
         <ScoreTile
           value={asText(r.result)}
@@ -94,7 +112,7 @@ export function FeverPainCalculator() {
         />
       )}
       summary={(r) => {
-        const ticked = CRITERIA.filter((c) => criteria[c.key]).map((c) => c.label);
+        const ticked = CRITERIA.filter((c) => criteria?.[c.key]).map((c) => c.label);
         return summaryText({
           heading: `FeverPAIN ${asText(r.result)} / 5`,
           interpretation: r.interpretation,

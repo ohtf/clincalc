@@ -30,6 +30,18 @@ import { useBookmarkControls } from "./settings";
 
 export const EditedSummary = createContext<((edited: boolean) => void) | null>(null);
 
+// Incomplete forms have no engine request. Compare the controls themselves
+// on Reset, including invalid text and values set by actions such as Today.
+function fieldValues(container: HTMLElement) {
+  const fields = container.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+    "input, select, textarea",
+  );
+  return JSON.stringify(Array.from(fields, (field) =>
+    field instanceof HTMLInputElement && (field.type === "radio" || field.type === "checkbox")
+      ? field.checked : field.value,
+  ));
+}
+
 export interface CalculatorPageProps {
   icon: ComponentType<{ size?: number | string }>;
   title: string;
@@ -81,6 +93,8 @@ export function CalculatorPage({
   const invalid = useContext(NumericErrors)?.invalid;
   const setEdited = useContext(EditedSummary);
   const [resetCount, setResetCount] = useState(0);
+  const fields = useRef<HTMLDivElement>(null);
+  const initialValues = useRef("");
   const resultCard = useRef<HTMLDivElement>(null);
   const [version, setVersion] = useState("");
   const [draft, setDraft] = useState<{ source: CalculationResponse; text: string } | null>(null);
@@ -97,6 +111,10 @@ export function CalculatorPage({
   const separateNotice = typeof notice === "string" && !!notice && response?.interpretation.endsWith(notice);
 
   useLayoutEffect(() => {
+    if (fields.current) initialValues.current = fieldValues(fields.current);
+  }, [resetCount]);
+
+  useLayoutEffect(() => {
     setEdited?.(edited);
     return () => setEdited?.(false);
   }, [edited, setEdited]);
@@ -110,6 +128,14 @@ export function CalculatorPage({
     setDraft(null);
     setResetCount((n) => n + 1);
     onReset();
+  }
+
+  function requestReset() {
+    if (draft || (fields.current && fieldValues(fields.current) !== initialValues.current)) {
+      setConfirmReset(true);
+    } else {
+      reset();
+    }
   }
 
   const copy = async () => {
@@ -136,9 +162,12 @@ export function CalculatorPage({
     <Stack gap="lg" maw={maw}>
       <Modal opened={confirmReset} onClose={() => setConfirmReset(false)} title="Reset the form?">
         <Stack>
-          <Text>This clears the form, any linked settings and your edited summary.</Text>
+          <Text>
+            Resetting clears your entries{bookmark?.linked && " and removes settings from the URL"}.
+            {draft && " It also discards your edited summary."} You can’t undo this.
+          </Text>
           <Group justify="flex-end">
-            <Button variant="default" onClick={() => setConfirmReset(false)}>Cancel</Button>
+            <Button data-autofocus variant="default" onClick={() => setConfirmReset(false)}>Cancel</Button>
             <Button onClick={reset}>Reset and discard edits</Button>
           </Group>
         </Stack>
@@ -161,7 +190,7 @@ export function CalculatorPage({
           </Text>
         </Box>
         <Tooltip label="Reset the form">
-          <ActionIcon variant="subtle" color="gray" onClick={() => draft ? setConfirmReset(true) : reset()} size="lg" aria-label="Reset the form">
+          <ActionIcon variant="subtle" color="gray" onClick={requestReset} size="lg" aria-label="Reset the form">
             <IconRefresh size={18} />
           </ActionIcon>
         </Tooltip>
@@ -174,7 +203,7 @@ export function CalculatorPage({
       }}>Jump to result</Button>
       <Group className="calc-columns" align="stretch" gap="lg" wrap="nowrap">
         <Card withBorder padding="lg" radius="lg" style={{ flex: 1 }}>
-          <Stack gap="md" key={resetCount}>
+          <Stack gap="md" key={resetCount} ref={fields}>
             {formTitle && (
               <>
                 <Text fw={600}>{formTitle}</Text>
