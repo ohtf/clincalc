@@ -261,6 +261,17 @@ Recorded 2026-11-14. Not a `clincalc` feature - a possible future *consumer* pro
 - [~] **ENG-017.2 OHTF integration** - The shared standalone APISIX configuration is ready for rehearsal. Before enabling `/clincalc/v1/` for synthetic-data evaluation, verify that `/growth/v1/` is unchanged, unauthenticated requests are rejected, and rollbacks retain the current tester list.
 - [ ] **ENG-017.3 Operator dashboard and tester self-service** - Evaluate a private Prometheus/Grafana view and the existing Discourse key-management prototype. Keep payloads out of telemetry and keep gateway configuration declarative.
 
+### ENG-018 Embed ClinCalc in NeoMate on Android and iOS
+
+Status: Planned
+
+NeoMate's Flutter app must call the bundled Rust engine through Dart FFI and work offline from first launch, without a separate ClinCalc installation, download or background service. GUI-003 covers ClinCalc's own mobile app. See [NeoMate calculation parity](calculator-roadmap.md#neomate-calculation-parity) for the division of responsibilities and clinical review holds.
+
+- [ ] **ENG-018.1 Automate native builds** - Build the engine with `default-features = false` through NeoMate's versioned C ABI bridge. Pin the engine revision and lockfile in the Flutter build. Record the bridge revision, ABI version, toolchain, target and artefact checksum for each app release. Keep Flutter and platform dependencies outside the engine.
+- [ ] **ENG-018.2 Package Android shared libraries** - Use the Android NDK to build a `.so` for each supported ABI. Bundle the matching library in the APK and Android App Bundle (AAB). Verify loading from both a directly installed APK and APKs generated from the AAB.
+- [ ] **ENG-018.3 Package iOS static libraries** - Build an XCFramework with separate device and simulator variants. Link it statically into the Flutter app and verify that Dart FFI can resolve the required symbols after release linking and stripping on a signed device build.
+- [ ] **ENG-018.4 Verify installed builds offline** - Run synthetic [CALC-128 to CALC-130](calculator-roadmap.md#neomate-calculation-parity) cases through Dart FFI on each supported target. Check values, units and refusals against the pinned engine. Fail the build or withhold results if the library is missing or incompatible. Repeat on upgrades and rollback. NeoMate retains responsibility for display rounding and independent clinical verification before switching a workflow.
+
 ## Collaboration & sister projects
 
 ### COLL-001 Converge CHA₂DS₂-VASc with MedikQuantis
