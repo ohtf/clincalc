@@ -70,7 +70,7 @@ function BunCreatinineRatioCalculator() {
     <CalculatorPage
       icon={IconDivide}
       title="BUN:creatinine ratio"
-      badge="Acute kidney injury"
+      badge={calculator.clinicalContext}
       description="Blood urea nitrogen to creatinine ratio, both in mg/dL, for prerenal-versus-intrinsic azotaemia. A teaching heuristic, not a validated diagnostic rule. UK urea in mmol/L is converted to BUN by the engine."
       onReset={() => {
         setUreaUnit(null);
@@ -145,6 +145,7 @@ function BunCreatinineRatioCalculator() {
 
 export const calculator: CalculatorModule = {
   name: "bun_creatinine_ratio",
+  clinicalContext: "Acute kidney injury",
   Component: BunCreatinineRatioCalculator,
   settings,
 };

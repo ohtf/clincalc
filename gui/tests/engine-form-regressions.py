@@ -261,10 +261,26 @@ def python_example(page, form_input):
 
 
 def navigation(page, base):
-    page.goto(f"{base}/#fenna")
+    page.goto(f"{base}/")
     search = page.get_by_role("textbox", name="Filter calculators")
     catalogue = page.get_by_role("navigation")
     links = catalogue.get_by_role("link")
+    expect(page.locator("main input[type=checkbox]")).to_have_count(5)
+    for criterion in page.locator("main input[type=checkbox]").all()[:4]:
+        criterion.check()
+    expect(page.locator(".score-value")).to_have_text("4")
+    search.press("Enter")
+    search.fill("sore throat")
+    expect(links.first).to_have_attribute("href", "#feverpain")
+    search.press("Enter")
+    expect(page.locator("main")).to_be_focused()
+    expect(page.locator(".score-value")).to_have_text("4")
+    expect(page).to_have_url(f"{base}/")
+    for term in ("renal", "acute kidney injury"):
+        search.fill(term)
+        expect(catalogue.locator('a[href="#fena"]')).to_be_visible()
+        expect(catalogue.locator('a[href="#feurea"]')).to_be_visible()
+    page.goto(f"{base}/#fenna")
     expect(page.get_by_role("alert")).to_contain_text("Unknown calculator")
     expect(page.locator("[data-result-state], .clipboard-preview")).to_have_count(0)
     page.get_by_role("button", name="Search calculators").click()
@@ -454,6 +470,19 @@ def diabetes_status(page, base):
         if name == "qrisk3":
             expect(form.get_by_text("QRISK3 licence notice")).to_be_visible()
             expect(form.locator('[data-result-state] [aria-live]')).to_contain_text("%")
+            page.set_viewport_size({"width": 1280, "height": 720})
+            smoking = form.get_by_role("combobox", name="Smoking")
+            smoking.click()
+            page.get_by_role("option", name="Moderate smoker", exact=False).click()
+            expect(smoking).to_have_value(re.compile("Moderate smoker"))
+            assert smoking.evaluate("el => el.scrollWidth <= el.clientWidth")
+            final_factor = form.get_by_role("checkbox").last
+            final_factor.evaluate("el => el.scrollIntoView({block: 'center'})")
+            final_factor.check()
+            expect(form.locator(".score-value")).to_be_in_viewport(ratio=1)
+            assert form.locator(".score-value").bounding_box()["y"] >= page.locator("header").first.bounding_box()["height"]
+            page.set_viewport_size({"width": 1600, "height": 1000})
+            data = json.loads(request.input_value())
         request.fill(json.dumps(dict(data, type1_diabetes=True)))
         request.press("Control+Enter")
         expect(page.locator(".engine-io [role=alert]")).to_contain_text("Choose one diabetes status")

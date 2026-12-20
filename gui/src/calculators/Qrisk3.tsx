@@ -270,25 +270,25 @@ export function Qrisk3Calculator() {
                 layout="inline"
               />
             </div>
-            <Select
-              id="qrisk-ethnicity"
-              label="Ethnicity"
-              placeholder="Select ethnicity"
-              data={ETHNICITY}
-              value={ethnicity}
-              onChange={(value) => setEthnicity(value as Ethnicity | null)}
-              allowDeselect={false}
-            />
-            <Select
-              id="qrisk-smoking"
-              label="Smoking"
-              placeholder="Select smoking status"
-              data={SMOKING}
-              value={smoking}
-              onChange={(value) => setSmoking(value as Smoking | null)}
-              allowDeselect={false}
-            />
           </SimpleGrid>
+          <Select
+            id="qrisk-ethnicity"
+            label="Ethnicity"
+            placeholder="Select ethnicity"
+            data={ETHNICITY}
+            value={ethnicity}
+            onChange={(value) => setEthnicity(value as Ethnicity | null)}
+            allowDeselect={false}
+          />
+          <Select
+            id="qrisk-smoking"
+            label="Smoking"
+            placeholder="Select smoking status"
+            data={SMOKING}
+            value={smoking}
+            onChange={(value) => setSmoking(value as Smoking | null)}
+            allowDeselect={false}
+          />
           <Title order={2} size="md">Measurements</Title>
           <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
             <NumberField

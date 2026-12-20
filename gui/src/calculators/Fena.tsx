@@ -56,7 +56,7 @@ function FenaCalculator() {
     <CalculatorPage
       icon={IconSalt}
       title="FENa"
-      badge="Acute kidney injury"
+      badge={calculator.clinicalContext}
       description="Fractional excretion of sodium, to help separate pre-renal from intrinsic renal causes of acute kidney injury (Espinel 1976). Unreliable after diuretics, in CKD, non-oliguric ATN, or early obstruction."
       onReset={() => {
         setUrineNa(null);
@@ -131,4 +131,6 @@ function FenaCalculator() {
   );
 }
 
-export const calculator: CalculatorModule = { name: "fena", Component: FenaCalculator, settings };
+export const calculator: CalculatorModule = {
+  name: "fena", Component: FenaCalculator, settings, clinicalContext: "Acute kidney injury",
+};

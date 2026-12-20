@@ -507,12 +507,17 @@ export default function App() {
     };
   }, [edited]);
 
-  const filtered = (calcs ?? []).filter((c) => {
-    if (!query.trim()) return true;
-    const q = query.trim().toLowerCase();
+  const q = query.trim().toLowerCase();
+  // An exact calculator name takes precedence over mentions in other
+  // descriptions (for example FEUrea's comparison with FENa).
+  const exact = calcs?.find((c) => c.name === q);
+  const filtered = exact ? [exact] : (calcs ?? []).filter((c) => {
+    if (!q) return true;
     return (
       c.name.includes(q) ||
       c.title.toLowerCase().includes(q) ||
+      c.description.toLowerCase().includes(q) ||
+      IMPLEMENTED[c.name]?.clinicalContext?.toLowerCase().includes(q) ||
       c.tags.some((t) => t.includes(q))
     );
   });
@@ -634,7 +639,7 @@ export default function App() {
             onKeyDown={(event) => {
               if (event.nativeEvent.isComposing) return;
               const first = sidebar.current?.querySelector<HTMLAnchorElement>("a[href]");
-              if (event.key === "Enter" && first) first.click();
+              if (event.key === "Enter" && q && first) first.click();
               if (event.key === "ArrowDown" && first) {
                 event.preventDefault();
                 first.focus();
@@ -674,7 +679,7 @@ export default function App() {
                 <CalcLink
                   key={c.name}
                   calc={c}
-                  active={selected === c.name}
+                  active={!example && selected === c.name}
                   implemented={c.name in IMPLEMENTED}
                   onClick={focusCalculator}
                 />
@@ -689,7 +694,7 @@ export default function App() {
                 <CalcLink
                   key={c.name}
                   calc={c}
-                  active={selected === c.name}
+                  active={!example && selected === c.name}
                   implemented={c.name in IMPLEMENTED}
                   onClick={focusCalculator}
                 />
@@ -777,7 +782,11 @@ function CalcLink({
       href={`#${encodeURIComponent(calc.name)}`}
       aria-current={active ? "page" : undefined}
       onClick={(event) => {
-        if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onClick();
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        // The current form may have an empty hash or linked preferences.
+        // Selecting it again must not start a new visit and erase inputs.
+        if (active) event.preventDefault();
+        onClick();
       }}
       label={
         <Group justify="space-between" wrap="nowrap" gap="xs">

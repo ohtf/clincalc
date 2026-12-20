@@ -229,11 +229,6 @@ export function CalculatorPage({
                 <Text size="sm" style={{ lineHeight: 1.55 }}>
                   {separateNotice ? response.interpretation.slice(0, -notice.length).trimEnd() : response.interpretation}
                 </Text>
-                {separateNotice && (
-                  <Alert role="note" color="yellow" title={`${title} licence notice`}>
-                    <Text size="xs">{notice}</Text>
-                  </Alert>
-                )}
                 {details && (
                   <>
                     <Divider my={4} />
@@ -246,6 +241,11 @@ export function CalculatorPage({
         </Card>
       </Group>
 
+      {separateNotice && (
+        <Alert role="note" color="yellow" title={`${title} licence notice`}>
+          <Text size="xs">{notice}</Text>
+        </Alert>
+      )}
       {outdated && (
         <Alert color="orange" title="Previous draft - outdated">
           <Stack gap="xs">

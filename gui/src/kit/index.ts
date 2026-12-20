@@ -21,5 +21,7 @@ export interface CalculatorModule {
   /** The engine's calculator name, e.g. "feverpain". */
   name: string;
   Component: ComponentType;
+  /** Clinical context shown on the form, also searchable in the catalogue. */
+  clinicalContext?: string;
   settings?: Settings;
 }

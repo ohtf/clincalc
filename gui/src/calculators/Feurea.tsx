@@ -72,7 +72,7 @@ function FeureaCalculator() {
     <CalculatorPage
       icon={IconTestPipe2}
       title="FEUrea"
-      badge="Acute kidney injury"
+      badge={calculator.clinicalContext}
       description="Fractional excretion of urea, to help separate pre-renal from intrinsic renal causes of acute kidney injury (Carvounis 2002). Less affected by loop and thiazide diuretics than FENa."
       onReset={() => {
         setUrineUrea(null);
@@ -151,4 +151,6 @@ function FeureaCalculator() {
   );
 }
 
-export const calculator: CalculatorModule = { name: "feurea", Component: FeureaCalculator, settings };
+export const calculator: CalculatorModule = {
+  name: "feurea", Component: FeureaCalculator, settings, clinicalContext: "Acute kidney injury",
+};

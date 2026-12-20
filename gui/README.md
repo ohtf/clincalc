@@ -20,7 +20,7 @@ For a new preference, declare a `settings` object in the calculator module using
 
 ## Using the form and JSON together
 
-Filter the catalogue by name or tag. Enter opens the first match. Tab or Down focuses it. Escape closes the mobile catalogue and returns focus to its button.
+Filter the catalogue by name, tag or a clinical term such as “sore throat”. Enter opens the first match for a non-empty search. Tab or Down focuses it. Selecting the current form keeps its inputs. Escape closes the mobile catalogue and returns focus to its button.
 
 Use a decimal point for measurements. The form rejects entries such as `<10`, `1e2` or `1,000` and retains the text for correction. Check the source value. A result reported as less than 10 cannot be entered as exactly 10.
 
