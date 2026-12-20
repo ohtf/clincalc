@@ -58,8 +58,8 @@ const settings = { glucose_unit: GLUCOSE_UNITS, method: METHODS };
 
 function CorrectedSodiumCalculator() {
   const [sodium, setSodium] = useState<number | null>(null);
-  const [glucoseUnit, setGlucoseUnit] = useSetting(settings, "glucose_unit");
   const [glucose, setGlucose] = useState<number | null>(null);
+  const [glucoseUnit, setGlucoseUnit] = useSetting(settings, "glucose_unit", setGlucose);
   const [method, setMethod] = useSetting(settings, "method");
 
   const complete =

@@ -40,7 +40,7 @@ const settings = { pressure_unit: BLOOD_GAS_UNITS };
 function WintersFormulaCalculator() {
   const [bicarbonate, setBicarbonate] = useState<number | null>(null);
   const [paco2, setPaco2] = useState<number | null>(null);
-  const [unit, setUnit] = useSetting(settings, "pressure_unit");
+  const [unit, setUnit] = useSetting(settings, "pressure_unit", setPaco2);
   const maxPaco2 = pressureInUnit(PACO2.max, unit);
 
   const complete =
@@ -90,7 +90,7 @@ function WintersFormulaCalculator() {
             min={PACO2.above}
             max={maxPaco2}
           />
-          <ChoiceField label="PaCO2 unit" value={unit} onChange={(value) => { if (unit !== null) setPaco2(null); setUnit(value); }} options={BLOOD_GAS_UNITS} layout="inline" />
+          <ChoiceField label="PaCO2 unit" value={unit} onChange={setUnit} options={BLOOD_GAS_UNITS} layout="inline" />
         </SimpleGrid>
       }
       result={(r) => (

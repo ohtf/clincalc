@@ -41,10 +41,10 @@ const METHODS = [
 const settings = { unit: UNITS };
 
 function LdlCholesterolCalculator() {
-  const [unit, setUnit] = useSetting(settings, "unit");
   const [tc, setTc] = useState<number | null>(null);
   const [hdl, setHdl] = useState<number | null>(null);
   const [tg, setTg] = useState<number | null>(null);
+  const [unit, setUnit] = useSetting(settings, "unit", setTc, setHdl, setTg);
 
   const decimals = unit === "mg/dL" ? 0 : 2;
   const valuesOk =

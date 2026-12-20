@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
@@ -13,7 +14,18 @@ const wasmModule = web
   : "./src/api/wasm-unavailable.ts";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: "bundle-font-licences",
+      generateBundle() {
+        for (const family of ["atkinson-hyperlegible-next", "atkinson-hyperlegible-mono"]) {
+          const licence = new URL(`../docs/assets/fonts/${family}/OFL.txt`, import.meta.url);
+          this.emitFile({ type: "asset", fileName: `fonts/${family}/OFL.txt`, source: readFileSync(licence) });
+        }
+      },
+    },
+  ],
   define: {
     "import.meta.env.VITE_BUILD_SHA": JSON.stringify(process.env.GITHUB_SHA || "local"),
   },
@@ -43,7 +55,7 @@ export default defineConfig({
       ignored: ["**/src-tauri/**"],
     },
     // The WebAssembly package is built outside the gui/ root.
-    fs: { allow: [".", "../clincalc-wasm/pkg"] },
+    fs: { allow: [".", "../clincalc-wasm/pkg", "../docs/stylesheets", "../docs/assets/fonts"] },
   },
 
   build: {

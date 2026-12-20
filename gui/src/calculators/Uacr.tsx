@@ -48,7 +48,7 @@ const settings = { acr_unit: UNITS };
 function UacrCalculator() {
   const [mode, setMode] = useState<Mode>("ratio");
   const [acr, setAcr] = useState<number | null>(null);
-  const [unit, setUnit] = useSetting(settings, "acr_unit");
+  const [unit, setUnit] = useSetting(settings, "acr_unit", setAcr);
   const [albumin, setAlbumin] = useState<number | null>(null);
   const [creatinine, setCreatinine] = useState<number | null>(null);
 
@@ -90,6 +90,9 @@ function UacrCalculator() {
             if (next === "raw") {
               setUnit(null);
               setAcr(null);
+            } else {
+              setAlbumin(null);
+              setCreatinine(null);
             }
           }} />
           {mode === "ratio" ? (
@@ -127,6 +130,7 @@ function UacrCalculator() {
                 value={creatinine}
                 onChange={setCreatinine}
                 min={0}
+                positive
                 decimals={2}
               />
             </SimpleGrid>

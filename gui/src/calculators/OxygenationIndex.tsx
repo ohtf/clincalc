@@ -25,7 +25,7 @@ function OxygenationIndexCalculator() {
   const [airway, setAirway] = useState<number | null>(null);
   const [fio2, setFio2] = useState<number | null>(null);
   const [pao2, setPao2] = useState<number | null>(null);
-  const [unit, setUnit] = useSetting(settings, "pao2_unit");
+  const [unit, setUnit] = useSetting(settings, "pao2_unit", setPao2);
   const min = pressureInUnit(3, unit);
   const max = pressureInUnit(800, unit);
   const complete = inRange(airway, 0) && airway > 0 && inRange(fio2, 0.21, 1)
@@ -76,10 +76,7 @@ function OxygenationIndexCalculator() {
             options={BLOOD_GAS_UNITS}
             layout="inline"
             value={unit}
-            onChange={(next) => {
-              if (unit !== null) setPao2(null);
-              setUnit(next);
-            }}
+            onChange={setUnit}
           />
           <NumberField
             label="Arterial PaO₂"

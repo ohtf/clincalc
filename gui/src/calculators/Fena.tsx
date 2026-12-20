@@ -30,8 +30,10 @@ function FenaCalculator() {
   const [plasmaNa, setPlasmaNa] = useState<number | null>(null);
   const [urineCr, setUrineCr] = useState<number | null>(null);
   const [plasmaCr, setPlasmaCr] = useState<number | null>(null);
-  const [urineCrUnit, setUrineCrUnit] = useSetting(settings, "urine_creatinine_unit");
-  const [plasmaCrUnit, setPlasmaCrUnit] = useSetting(settings, "plasma_creatinine_unit");
+  const [urineCrUnit, setUrineCrUnit] = useSetting(settings, "urine_creatinine_unit", setUrineCr);
+  const [plasmaCrUnit, setPlasmaCrUnit] = useSetting(settings, "plasma_creatinine_unit", setPlasmaCr);
+  const urineUnit = CREATININE_UNITS.find((u) => u.value === urineCrUnit)?.label;
+  const plasmaUnit = CREATININE_UNITS.find((u) => u.value === plasmaCrUnit)?.label;
 
   const complete =
     positive(urineNa) && positive(plasmaNa) && positive(urineCr) && positive(plasmaCr) &&
@@ -71,12 +73,13 @@ function FenaCalculator() {
           <Text size="xs" c="dimmed">
             Use paired urine and plasma samples. Select each creatinine unit as reported by the lab.
           </Text>
-          <SimpleGrid cols={2} spacing="md">
+          <SimpleGrid className="paired-samples" cols={2} spacing="md">
             <NumberField
               label="Urine sodium"
               unit="mmol/L"
               value={urineNa}
               onChange={setUrineNa}
+              positive
               min={0}
             />
             <NumberField
@@ -84,16 +87,21 @@ function FenaCalculator() {
               unit="mmol/L"
               value={plasmaNa}
               onChange={setPlasmaNa}
+              positive
               min={0}
             />
             <NumberField
               label="Urine creatinine"
+              unit={urineUnit}
+              positive
               value={urineCr}
               onChange={setUrineCr}
               min={0}
             />
             <NumberField
               label="Plasma creatinine"
+              unit={plasmaUnit}
+              positive
               value={plasmaCr}
               onChange={setPlasmaCr}
               min={0}
@@ -114,8 +122,8 @@ function FenaCalculator() {
           findings: [
             `Urine sodium ${urineNa} mmol/L`,
             `Plasma sodium ${plasmaNa} mmol/L`,
-            `Urine creatinine ${urineCr} ${CREATININE_UNITS.find((u) => u.value === urineCrUnit)?.label ?? ""}`,
-            `Plasma creatinine ${plasmaCr} ${CREATININE_UNITS.find((u) => u.value === plasmaCrUnit)?.label ?? ""}`,
+            `Urine creatinine ${urineCr} ${urineUnit}`,
+            `Plasma creatinine ${plasmaCr} ${plasmaUnit}`,
           ],
         })
       }

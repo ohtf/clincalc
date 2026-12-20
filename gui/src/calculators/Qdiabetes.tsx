@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useState } from "react";
-import { Alert, Divider, Select, SimpleGrid, Stack, Text } from "@mantine/core";
+import { Divider, Select, SimpleGrid, Text } from "@mantine/core";
 import { IconDroplet } from "@tabler/icons-react";
 
 import {
@@ -341,12 +341,7 @@ export function QdiabetesCalculator() {
         />
       )}
       details={(r) => (
-        <Stack gap="md">
-          <Facts items={[["BMI", `${asText(r.working.bmi)} kg/m²`]]} />
-          <Alert color="gray" variant="light" title="ClinRisk licence disclaimer">
-            <Text size="xs">{asText(r.working.disclaimer)}</Text>
-          </Alert>
-        </Stack>
+        <Facts items={[["BMI", `${asText(r.working.bmi)} kg/m²`]]} />
       )}
       summary={(r) => {
         const factors = [

@@ -1,6 +1,6 @@
 # clincalc desktop GUI
 
-Tauri 2 + React 19 + Mantine 8 + Vite 7, matching the GitEHR house-style frontend stack while using a quieter Lato typeface and the same teal primary.
+Tauri 2 + React 19 + Mantine 9 + Vite 8. The desktop and web builds bundle Atkinson Hyperlegible Next and Mono from the docs site, with their SIL Open Font Licences.
 
 Status: **MVP**. Most calculators have a hand-crafted form, built on the shared kit in `src/kit/`. A calculator added to the engine without a form still runs here, through the JSON input panel and a "Form coming soon" placeholder. Entries withheld for rights or clinical-safety reasons instead show the engine's exact unavailability explanation and never imply that scoring logic ships or is planned.
 
@@ -16,7 +16,17 @@ Examples:
 
 Settings go after `#` so the browser omits them from HTTP requests. Browser history, synced bookmarks and anyone with the link can still see them. Never include patient information. The playground only accepts declared choices. It rejects the whole settings link if any key is repeated, any choice is unknown or the link mixes settings with a synthetic case. GitHub issue drafts omit settings.
 
-For a new preference, declare a `settings` object in the calculator module using the same choice arrays as its visible fields, include it in the `calculator` export and use `useSetting(settings, "key")` in place of `useState`. Clear the setting on reset and whenever its control disappears. Keep published keys and values stable. See `Fena.tsx` and `Uacr.tsx`. Add a bookmark to `settings_links` in `tests/engine-form-regressions.py`. Leave clinical assertions, individual measurements, prescriptions and free text out of `settings`.
+For a new preference, declare a `settings` object in the calculator module using the same choice arrays as its visible fields, include it in the `calculator` export and use `useSetting(settings, "key")` in place of `useState`. Pass the setters for every affected measurement to a unit or marker setting, e.g. `useSetting(settings, "urine_creatinine_unit", setUrineCr)`. A change clears those measurements before recalculation. An initial selection can label a value entered before choosing a unit. Account for any preselected default, as in `Ukeld.tsx`. Clear the setting on reset and whenever its control disappears. Keep published keys and values stable. See `Fena.tsx` and `Uacr.tsx`. Add a bookmark to `settings_links` in `tests/engine-form-regressions.py`. Leave clinical assertions, individual measurements, prescriptions and free text out of `settings`.
+
+## Using the form and JSON together
+
+Filter the catalogue by name or tag. Enter opens the first match. Tab or Down focuses it. Escape closes the mobile catalogue and returns focus to its button.
+
+Use a decimal point for measurements. The form rejects entries such as `<10`, `1e2` or `1,000` and retains the text for correction. Check the source value. A result reported as less than 10 cannot be entered as exactly 10.
+
+**Copy form summary** copies the editable preview, including the reference and engine version unless you edit them out. Changing the form keeps your previous edits in a read-only comparison until you discard them. Reset and switching calculators ask before deleting edits. Leaving the page clears local drafts.
+
+**Template** shows the required JSON shape. Replace the quoted placeholders with values or complete the form. **Following form** shows the current request and response. Editing the request switches to **Independent JSON**. Run it with Ctrl+Enter or Command+Enter. **Restore from form** discards the experiment and shows the latest form request or the empty template. The form and its clipboard summary never use a manual JSON result.
 
 ## Web playground review cases
 
@@ -33,11 +43,11 @@ gui/
 ├── package.json           React / Mantine / Tauri JS deps
 ├── vite.config.ts         Tauri-aware Vite config (port 5173, no auto-open)
 ├── tsconfig.json
-├── index.html             Loads Lato
+├── index.html             Application entry point
 ├── public/
 │   └── logo.svg           function-variant icon, currentColor for CSS theming
 ├── src/
-│   ├── main.tsx           Mantine theme (teal, Lato)
+│   ├── main.tsx           Mantine theme (teal, Atkinson Hyperlegible)
 │   ├── App.tsx            AppShell + sidebar nav + filter + locale picker
 │   ├── App.css            Thin overrides on top of Mantine
 │   ├── api/calc.ts        Engine transport: Tauri invoke (desktop) or WebAssembly (web)
@@ -69,7 +79,7 @@ The Tauri backend is a thin wrapper: `list_calculators` enumerates `clincalc::al
 
 The header carries a locale picker (`App.tsx`'s `LocalePicker`), populated from the `compiled_locales` command rather than a hard-coded list. `src/locale.ts` holds the current selection as a plain module-level value - not React state - because `api/calc.ts` reads it from ordinary async functions, not hooks; every `list_calculators`/`calculate` call picks up whichever locale is current when it fires. Components that need to re-render on a change (the picker itself, and `App.tsx`'s effect that sets `document.documentElement.lang`/`dir`) subscribe via the `useLocale()` hook. `textDirectionFor` is ready for a right-to-left bundle the day one is compiled; today `en`/`es`/`ca` are all left-to-right.
 
-No calculator has a non-English translation bundle yet (see `ENG-001.5`/`spec/multilingual.md`), so picking `es` or `ca` today only proves the plumbing: every title, description, and computed result still falls back to English (`content_locale: "en"` in both `CalcSummary` and `CalculationResponse.working`) exactly as the CLI/REST/MCP surfaces already do. This is the GUI closing out `ENG-001.6`, not a translated UI.
+No calculator advertises a reviewed non-English translation yet (see `ENG-001.5` and `spec/multilingual.md`). Selecting `es` or `ca` displays a fallback notice. The page language follows the calculator's `content_locale`, so assistive technology still receives `en` for English content.
 
 ## Adding a calculator UI
 

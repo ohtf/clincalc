@@ -42,8 +42,8 @@ const fixed2 = (v: unknown) => asNumber(v)?.toFixed(2) ?? asText(v);
 const settings = { glucose_unit: GLUCOSE_UNITS };
 
 function HomaIrCalculator() {
-  const [glucoseUnit, setGlucoseUnit] = useSetting(settings, "glucose_unit");
   const [glucose, setGlucose] = useState<number | null>(null);
+  const [glucoseUnit, setGlucoseUnit] = useSetting(settings, "glucose_unit", setGlucose);
   const [insulin, setInsulin] = useState<number | null>(null);
 
   const complete =

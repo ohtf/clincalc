@@ -44,10 +44,10 @@ function FeureaCalculator() {
   const [plasmaUrea, setPlasmaUrea] = useState<number | null>(null);
   const [urineCr, setUrineCr] = useState<number | null>(null);
   const [plasmaCr, setPlasmaCr] = useState<number | null>(null);
-  const [urineCrUnit, setUrineCrUnit] = useSetting(settings, "urine_creatinine_unit");
-  const [plasmaCrUnit, setPlasmaCrUnit] = useSetting(settings, "plasma_creatinine_unit");
-  const [urineUreaUnit, setUrineUreaUnit] = useSetting(settings, "urine_urea_unit");
-  const [plasmaUreaUnit, setPlasmaUreaUnit] = useSetting(settings, "plasma_urea_unit");
+  const [urineCrUnit, setUrineCrUnit] = useSetting(settings, "urine_creatinine_unit", setUrineCr);
+  const [plasmaCrUnit, setPlasmaCrUnit] = useSetting(settings, "plasma_creatinine_unit", setPlasmaCr);
+  const [urineUreaUnit, setUrineUreaUnit] = useSetting(settings, "urine_urea_unit", setUrineUrea);
+  const [plasmaUreaUnit, setPlasmaUreaUnit] = useSetting(settings, "plasma_urea_unit", setPlasmaUrea);
 
   const complete =
     positive(urineUrea) && positive(plasmaUrea) && positive(urineCr) && positive(plasmaCr) &&
@@ -91,27 +91,35 @@ function FeureaCalculator() {
           <Text size="xs" c="dimmed">
             Use paired urine and plasma samples. Select each unit as reported by the lab, distinguishing urea from urea nitrogen (BUN or UUN).
           </Text>
-          <SimpleGrid cols={2} spacing="md">
+          <SimpleGrid className="paired-samples" cols={2} spacing="md">
             <NumberField
               label="Urine urea"
+              unit={unitLabel(UREA_UNITS, urineUreaUnit)}
+              positive
               value={urineUrea}
               onChange={setUrineUrea}
               min={0}
             />
             <NumberField
               label="Plasma urea"
+              unit={unitLabel(UREA_UNITS, plasmaUreaUnit)}
+              positive
               value={plasmaUrea}
               onChange={setPlasmaUrea}
               min={0}
             />
             <NumberField
               label="Urine creatinine"
+              unit={unitLabel(CREATININE_UNITS, urineCrUnit)}
+              positive
               value={urineCr}
               onChange={setUrineCr}
               min={0}
             />
             <NumberField
               label="Plasma creatinine"
+              unit={unitLabel(CREATININE_UNITS, plasmaCrUnit)}
+              positive
               value={plasmaCr}
               onChange={setPlasmaCr}
               min={0}

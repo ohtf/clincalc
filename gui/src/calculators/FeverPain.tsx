@@ -66,7 +66,7 @@ export function FeverPainCalculator() {
       badge="Acute sore throat"
       description="Five-item score guiding antibiotic prescribing in acute sore throat (Little et al, Lancet Infect Dis 2014). Validated in adults and children aged 3+."
       onReset={() => setCriteria(noneTicked())}
-      formTitle="Tick each criterion that applies"
+      formTitle="Tick each criterion that applies. Unticked criteria count as absent."
       calc={calc}
       maw={920}
       form={CRITERIA.map((c) => (
@@ -83,14 +83,13 @@ export function FeverPainCalculator() {
           value={asText(r.result)}
           outOf={5}
           colour={LEVEL_COLOUR[asText(r.working.level)] ?? "teal"}
-          badge={asText(r.working.level) || "—"}
+          badge={asText(r.working.prescribing_recommendation)}
         />
       )}
       details={(r) => (
         <Facts
           items={[
             ["Strep isolation", asText(r.working.streptococcus_rate) || "—"],
-            ["Prescribing", asText(r.working.prescribing_recommendation) || "—"],
           ]}
         />
       )}

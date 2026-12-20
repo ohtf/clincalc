@@ -48,7 +48,7 @@ function CockcroftGaultCalculator() {
   const [weight, setWeight] = useState<number | null>(null);
   const [sex, setSex] = useState<Sex | null>(null);
   const [creatinine, setCreatinine] = useState<number | null>(null);
-  const [unit, setUnit] = useSetting(settings, "creatinine_unit");
+  const [unit, setUnit] = useSetting(settings, "creatinine_unit", setCreatinine);
 
   const complete =
     inRange(age, AGE.min, AGE.max) &&

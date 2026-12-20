@@ -23,7 +23,7 @@ export function ScoreTile({
 }) {
   return (
     <Group align="baseline" gap="xs" wrap="wrap">
-      <Title order={1} c={colour} fz={56} lh={1}>
+      <Title order={2} className="score-value" c={colour} fz={52} lh={1.1}>
         {value}
       </Title>
       {outOf !== undefined && (

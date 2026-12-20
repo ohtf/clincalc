@@ -52,13 +52,13 @@ function Meld3Calculator() {
   const [age, setAge] = useState<number | null>(null);
   const [female, setFemale] = useState<YesNo | null>(null);
   const [bilirubin, setBilirubin] = useState<number | null>(null);
-  const [bilirubinUnit, setBilirubinUnit] = useSetting(settings, "bilirubin_unit");
+  const [bilirubinUnit, setBilirubinUnit] = useSetting(settings, "bilirubin_unit", setBilirubin);
   const [inr, setInr] = useState<number | null>(null);
   const [creatinine, setCreatinine] = useState<number | null>(null);
-  const [creatinineUnit, setCreatinineUnit] = useSetting(settings, "creatinine_unit");
+  const [creatinineUnit, setCreatinineUnit] = useSetting(settings, "creatinine_unit", setCreatinine);
   const [sodium, setSodium] = useState<number | null>(null);
   const [albumin, setAlbumin] = useState<number | null>(null);
-  const [albuminUnit, setAlbuminUnit] = useSetting(settings, "albumin_unit");
+  const [albuminUnit, setAlbuminUnit] = useSetting(settings, "albumin_unit", setAlbumin);
   const [dialysis, setDialysis] = useState<YesNo | null>(null);
 
   const complete =

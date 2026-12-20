@@ -7,25 +7,27 @@ import { createTheme, MantineProvider } from "@mantine/core";
 import { Notifications } from "@mantine/notifications";
 import "@mantine/core/styles.css";
 import "@mantine/notifications/styles.css";
+import "../../docs/stylesheets/fonts.css";
 import App from "./App";
 import { ErrorBoundary } from "./ErrorBoundary";
 import "./App.css";
 
-// Theme mirrors the gitehr GUI palette while using a quieter, neutral Lato
-// typeface for both body and headings. `defaultRadius: "md"` keeps cards /
-// buttons softly-rounded rather than boxy; clinicians have read enough
-// hospital-IT chrome for a lifetime.
+const fontFamily = '"Atkinson Hyperlegible Next", system-ui, sans-serif';
 const theme = createTheme({
-  fontFamily: "Lato, system-ui, -apple-system, sans-serif",
-  headings: { fontFamily: "Lato, system-ui, -apple-system, sans-serif" },
+  fontFamily,
+  fontFamilyMonospace: '"Atkinson Hyperlegible Mono", monospace',
+  headings: { fontFamily },
+  fontSizes: { xs: "0.875rem", sm: "0.9375rem" },
   primaryColor: "teal",
-  defaultRadius: "md",
+  primaryShade: { light: 9, dark: 9 },
+  defaultRadius: "sm",
+  radius: { lg: "0.625rem" },
 });
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <MantineProvider theme={theme} defaultColorScheme="auto">
-      <Notifications position="top-right" />
+      <Notifications position="bottom-right" />
       <ErrorBoundary>
         <App />
       </ErrorBoundary>

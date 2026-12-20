@@ -47,10 +47,10 @@ const fixed2 = (v: unknown) => asNumber(v)?.toFixed(2) ?? asText(v);
 const settings = { calcium_unit: CALCIUM_UNITS, albumin_unit: ALBUMIN_UNITS };
 
 function CorrectedCalciumCalculator() {
-  const [calciumUnit, setCalciumUnit] = useSetting(settings, "calcium_unit");
   const [calcium, setCalcium] = useState<number | null>(null);
-  const [albuminUnit, setAlbuminUnit] = useSetting(settings, "albumin_unit");
+  const [calciumUnit, setCalciumUnit] = useSetting(settings, "calcium_unit", setCalcium);
   const [albumin, setAlbumin] = useState<number | null>(null);
+  const [albuminUnit, setAlbuminUnit] = useSetting(settings, "albumin_unit", setAlbumin);
 
   const complete =
     calciumUnit !== null &&

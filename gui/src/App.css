@@ -6,7 +6,7 @@
 html,
 body,
 #root {
-    height: 100vh;
+    height: 100dvh;
     margin: 0;
     overflow: hidden; /* AppShell scrolls its own regions */
 }
@@ -17,7 +17,7 @@ body,
  * summaries remain reachable in the Tauri webview.
  */
 .app-main {
-    height: 100vh;
+    height: 100dvh;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-gutter: stable;
@@ -38,11 +38,19 @@ body,
     .calc-columns {
         flex-direction: column;
     }
+
+    .jump-result {
+        align-self: flex-start;
+    }
 }
 
 /* Side by side, the result card follows the clinician down long forms
    (NIHSS, Caprini, Duke-ISCVID) instead of stretching into an empty slab. */
 @container main (min-width: 721px) {
+    .jump-result {
+        display: none;
+    }
+
     .calc-columns > :nth-child(2) {
         position: sticky;
         /* Sticky offsets resolve inside .app-main's padding, which already
@@ -136,10 +144,6 @@ body,
     scrollbar-gutter: stable;
 }
 
-/*
- * Subtle grain on the brand wordmark so the teal doesn't feel flat
- * against the chrome.
- */
 .brand-wordmark {
     letter-spacing: -0.02em;
     font-weight: 700;
@@ -151,11 +155,162 @@ body,
  * text, not generated boilerplate.
  */
 .clipboard-preview textarea {
-    font-family:
-        Lato,
-        system-ui,
-        -apple-system,
-        sans-serif;
-    font-size: 0.92rem;
+    font-family: var(--mantine-font-family);
+    font-size: 1rem;
     line-height: 1.55;
+}
+
+/* Mantine injects shade defaults after the stylesheet at runtime. */
+html:root[data-mantine-color-scheme="light"] {
+    --mantine-color-dimmed: #505c64;
+    --mantine-color-placeholder: #58636b;
+    --mantine-color-anchor: #086252;
+    --mantine-color-teal-filled: #087361;
+    --mantine-color-teal-filled-hover: #075d50;
+    --mantine-color-teal-text: #086252;
+    --mantine-color-yellow-text: #895000;
+    --mantine-color-orange-text: #983801;
+    --mantine-color-green-text: #216732;
+    --mantine-color-green-light-color: #216732;
+    --control-border: #75818a;
+    --mantine-color-teal-light-color: #075d50;
+    --mantine-color-gray-light-color: #424c54;
+    --mantine-color-orange-light-color: #863806;
+    --mantine-color-red-light-color: #a11c2a;
+    --mantine-color-yellow-light-color: #724300;
+}
+
+html:root[data-mantine-color-scheme="dark"] {
+    --mantine-color-dimmed: #bdc7ca;
+    --mantine-color-placeholder: #b4bec4;
+    --mantine-color-anchor: #64e5c6;
+    --mantine-color-teal-filled: #086b5c;
+    --mantine-color-teal-filled-hover: #075d50;
+    --control-border: #8c9b9e;
+}
+
+.mantine-AppShell-header [role="note"] {
+    color: var(--mantine-color-yellow-light-color);
+    text-wrap: balance;
+}
+
+.mantine-AppShell-header [role="note"] > p {
+    text-wrap: balance;
+}
+
+.app-main .mantine-Checkbox-description {
+    line-height: 1.4;
+}
+
+.app-main :is(p, .mantine-Checkbox-description) {
+    text-wrap: pretty;
+}
+
+.mantine-Checkbox-input:not(:checked),
+.mantine-Radio-radio:not(:checked),
+.mantine-Input-input:not(:focus):not([data-error]) {
+    border-color: var(--control-border);
+}
+
+.mantine-AppShell-root :is(input, textarea, button, a):focus-visible {
+    outline: 2px solid var(--mantine-color-anchor);
+    outline-offset: 2px;
+}
+
+.app-main :is(.mantine-Input-input, .mantine-Textarea-input),
+.mantine-AppShell-navbar input {
+    font-size: 1rem;
+}
+
+.app-main :is(.mantine-Card-root, .mantine-Group-root, .mantine-Stack-root, .mantine-SimpleGrid-root > *) {
+    min-width: 0;
+}
+
+.app-main,
+.sidebar-scroll {
+    overflow-wrap: anywhere;
+}
+
+.score-value {
+    font-variant-numeric: tabular-nums;
+}
+
+.mantine-Badge-root {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: normal;
+    height: auto;
+    min-height: 1.5rem;
+    padding-block: 0.125rem;
+}
+
+.mantine-Badge-label {
+    white-space: normal;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.sidebar-scroll .mantine-NavLink-root {
+    border-radius: var(--mantine-radius-sm);
+    padding-block: 0.5rem;
+}
+
+.sidebar-scroll .mantine-NavLink-root[data-active] {
+    box-shadow: inset 3px 0 var(--mantine-primary-color-filled);
+    font-weight: 600;
+}
+
+.skip-catalogue:not(:focus) {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+}
+
+.skip-catalogue:focus,
+.mantine-AppShell-root .sidebar-scroll a:focus-visible,
+[data-result-state]:focus-visible {
+    outline: 2px solid var(--mantine-color-anchor);
+    outline-offset: -2px;
+}
+
+@media (max-width: 47.99em) {
+    .app-main {
+        padding-inline: 0.75rem;
+        scrollbar-gutter: auto;
+    }
+
+    .calc-columns > .mantine-Card-root,
+    .clipboard-preview {
+        padding: 0.875rem;
+    }
+
+    .mantine-Button-root,
+    .mantine-Input-input {
+        min-height: 2.75rem;
+    }
+
+    .mantine-Button-root {
+        height: auto;
+    }
+
+    .mantine-Button-label {
+        white-space: normal;
+    }
+
+    .paired-samples .mantine-TextInput-label span {
+        display: block;
+        margin-inline-start: 0;
+    }
+}
+
+.paired-samples .mantine-TextInput-root {
+    display: flex;
+    flex-direction: column;
+}
+
+.paired-samples .mantine-TextInput-label {
+    margin-bottom: auto;
 }

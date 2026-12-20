@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -16,17 +17,21 @@ import {
   Badge,
   Box,
   Burger,
+  Button,
   Center,
   Group,
   Loader,
+  Modal,
   NavLink,
   Select,
   Stack,
   Text,
   TextInput,
   Title,
+  useComputedColorScheme,
   useMantineColorScheme,
 } from "@mantine/core";
+import { useFocusTrap, useMediaQuery } from "@mantine/hooks";
 import {
   IconAlertTriangle,
   IconBook,
@@ -49,8 +54,9 @@ import {
 import { EnginePanel } from "./EnginePanel";
 import { caseHash, reviewCases } from "./reviewCases";
 import { asText, type CalculatorModule } from "./kit";
+import { EditedSummary } from "./kit/CalculatorPage";
 import { parseSettings, SettingsProvider } from "./kit/settings";
-import { FormResultContext, type FormResult } from "./kit/useCalculation";
+import { FormResultContext, NumericErrors, type FormResult } from "./kit/useCalculation";
 import { localeLabel, setLocale, textDirectionFor, useLocale } from "./locale";
 
 /**
@@ -191,6 +197,16 @@ function selectionFromHash() {
 // bookmark changes just the settings on the current calculator.
 function CalculatorLayout({ calc, initial }: { calc: CalcSummary; initial?: Record<string, string> }) {
   const [result, setResult] = useState<FormResult | null>(null);
+  const [invalidFields, setInvalidFields] = useState(new Set<string>());
+  const report = useCallback((id: string, invalid: boolean) => {
+    setInvalidFields((previous) => {
+      if (previous.has(id) === invalid) return previous;
+      const next = new Set(previous);
+      if (invalid) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
   const form = IMPLEMENTED[calc.name];
   const Body = form?.Component;
   const web = runtime === "web";
@@ -198,11 +214,13 @@ function CalculatorLayout({ calc, initial }: { calc: CalcSummary; initial?: Reco
     <div className="calc-layout">
       <div className="calc-layout-form">
         <FormResultContext.Provider value={setResult}>
-          {Body && form.settings ? (
-            <SettingsProvider name={calc.name} settings={form.settings} initial={initial} web={web}>
-              <Body />
-            </SettingsProvider>
-          ) : Body ? <Body /> : <ComingSoon calc={calc} />}
+          <NumericErrors.Provider value={{ invalid: invalidFields.size > 0, report }}>
+            {Body && form.settings ? (
+              <SettingsProvider name={calc.name} settings={form.settings} initial={initial} web={web}>
+                <Body />
+              </SettingsProvider>
+            ) : Body ? <Body /> : <ComingSoon calc={calc} />}
+          </NumericErrors.Provider>
         </FormResultContext.Provider>
         {web && reviewCases.filter((item) => item.calculator === calc.name).map((item) => (
           <Anchor key={item.id} href={caseHash(item)} display="block" mt="md">
@@ -220,7 +238,7 @@ function CalculatorLayout({ calc, initial }: { calc: CalcSummary; initial?: Reco
 function ComingSoon({ calc }: { calc: CalcSummary }) {
   return (
     <Stack gap="md" maw={620}>
-      <Title order={2}>{calc.title}</Title>
+      <Title order={1} size="h2">{calc.title}</Title>
       <Text c="dimmed">{calc.description}</Text>
       <Box
         p="lg"
@@ -253,19 +271,19 @@ function PlaygroundNotice() {
   return (
     <Group
       gap="xs"
-      px="lg"
-      h={36}
+      px={{ base: "sm", sm: "lg" }}
+      h={{ base: 54, sm: 36 }}
       wrap="nowrap"
       bg="var(--mantine-color-yellow-light)"
       role="note"
       aria-label="Evaluation playground notice"
     >
       <IconAlertTriangle size={16} style={{ flexShrink: 0 }} />
-      <Text size="xs" fw={600} truncate>
-        Evaluation only. No clinical use.
+      <Text size="xs" fw={600}>
+        Evaluation only. No clinical use. Do not enter patient data.
         <Text span size="xs" fw={400} visibleFrom="sm" inherit>
           {" "}
-          Do not enter patient data. Calculations run in this browser.
+          Calculations run in this browser.
         </Text>
       </Text>
     </Group>
@@ -295,7 +313,7 @@ function Unavailable({ calc }: { calc: CalcSummary }) {
   return (
     <Stack gap="md" maw={720}>
       <Group gap="sm">
-        <Title order={2}>{calc.title}</Title>
+        <Title order={1} size="h2">{calc.title}</Title>
         <Badge color={calc.proprietary ? "red" : "orange"} variant="light">
           unavailable
         </Badge>
@@ -354,7 +372,7 @@ function Brand() {
         <Text className="brand-wordmark" fz="xl" c="teal">
           clincalc
         </Text>
-        <Text size="xs" c="dimmed" lh={1}>
+        <Text size="xs" c="dimmed" lh={1.2} visibleFrom="xs">
           open clinical calculators
         </Text>
       </Box>
@@ -363,8 +381,8 @@ function Brand() {
 }
 
 function ColorSchemeToggle() {
-  const { colorScheme, toggleColorScheme } = useMantineColorScheme();
-  const isDark = colorScheme === "dark";
+  const { toggleColorScheme } = useMantineColorScheme();
+  const isDark = useComputedColorScheme() === "dark";
   return (
     <ActionIcon
       variant="subtle"
@@ -421,11 +439,33 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [selection, setSelection] = useState(selectionFromHash);
   const [visit, setVisit] = useState(0);
+  const [edited, setEdited] = useState(false);
+  const [pendingLink, setPendingLink] = useState<HashChangeEvent | null>(null);
   const main = useRef<HTMLElement>(null);
   const { name: selected, example, invalid, initial } = selection;
   const [query, setQuery] = useState("");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const mobile = useMediaQuery("(max-width: 61.99em)");
+  const menuOpen = mobile && mobileNavOpen;
+  const trap = useFocusTrap(!!menuOpen);
+  const burger = useRef<HTMLButtonElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const sidebar = useRef<HTMLDivElement>(null);
   const [sidebarWidth, setSidebarWidth] = useSidebarWidth();
+
+  useEffect(() => {
+    if (!mobile) setMobileNavOpen(false);
+  }, [mobile]);
+
+  function closeMenu() {
+    setMobileNavOpen(false);
+    burger.current?.focus();
+  }
+
+  function focusCalculator() {
+    setMobileNavOpen(false);
+    requestAnimationFrame(() => main.current?.focus({ preventScroll: true }));
+  }
 
   // AppShell scrolls its own pane. Start each visit at the heading so a
   // bookmark's settings are visible even after leaving a long form.
@@ -439,33 +479,37 @@ export default function App() {
       .catch((e: unknown) => setError(String(e)));
   }, [locale]);
 
-  useEffect(() => {
-    document.documentElement.lang = locale;
-    document.documentElement.dir = textDirectionFor(locale);
-  }, [locale]);
+  function openLink() {
+    setSelection(selectionFromHash());
+    focusCalculator();
+    // Editing linked settings uses replaceState, which does not fire
+    // hashchange. Even a return to the original hash is a fresh visit.
+    setVisit((n) => n + 1);
+  }
 
-  // `#name` in the URL selects a calculator, so a page can be bookmarked or
-  // linked to (the docs catalogue can deep-link to `try/#acmi`).
   useEffect(() => {
-    const onHashChange = () => {
-      setSelection(selectionFromHash());
-      // Editing linked settings uses replaceState, which does not fire
-      // hashchange. Even a return to the original hash is a fresh visit.
-      setVisit((n) => n + 1);
+    const onHashChange = (event: HashChangeEvent) => {
+      if (!edited) return openLink();
+      // Keep the address consistent with the draft during the decision.
+      window.history.replaceState(window.history.state, "", event.oldURL);
+      setMobileNavOpen(false);
+      setPendingLink(event);
     };
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    if (edited) window.addEventListener("beforeunload", warn);
     window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
-  }, []);
-
-  useEffect(() => {
-    if (calcs && !invalid && !example && !initial && !calcs.some((c) => c.name === selected)) {
-      setSelection({ name: DEFAULT_CALCULATOR });
-    }
-  }, [calcs, selected, example, initial, invalid]);
+    return () => {
+      window.removeEventListener("hashchange", onHashChange);
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, [edited]);
 
   const filtered = (calcs ?? []).filter((c) => {
     if (!query.trim()) return true;
-    const q = query.toLowerCase();
+    const q = query.trim().toLowerCase();
     return (
       c.name.includes(q) ||
       c.title.toLowerCase().includes(q) ||
@@ -482,21 +526,20 @@ export default function App() {
     .sort((a, b) => a.title.localeCompare(b.title));
 
   const current = calcs?.find((c) => c.name === selected) ?? null;
-  const invalidLink = invalid || (calcs && (example || initial) && !current);
-  const selectCalculator = (name: string) => {
-    window.location.hash = encodeURIComponent(name);
-    setMobileNavOpen(false);
-  };
+  const invalidLink = invalid || (calcs && !current);
+  const language = current?.content_locale ?? "en";
 
   useEffect(() => {
+    document.documentElement.lang = language;
+    document.documentElement.dir = textDirectionFor(language);
     document.title = current ? `${current.title} - clincalc` : "clincalc";
-  }, [current]);
+  }, [current, language]);
 
   const web = runtime === "web";
 
   return (
     <AppShell
-      header={{ height: web ? 92 : 56 }}
+      header={{ height: web ? { base: 110, sm: 92 } : 56 }}
       navbar={{
         width: sidebarWidth,
         breakpoint: "md",
@@ -504,11 +547,28 @@ export default function App() {
       }}
       padding="lg"
     >
+      <Modal opened={!!pendingLink} onClose={() => setPendingLink(null)} title="Discard your edited summary?">
+        <Stack>
+          <Text>Leaving this calculator clears your form and edited summary.</Text>
+          <Group justify="flex-end">
+            <Button variant="default" onClick={() => setPendingLink(null)}>Stay here</Button>
+            <Button onClick={() => {
+              if (!pendingLink) return;
+              window.history.replaceState(window.history.state, "", pendingLink.newURL);
+              setPendingLink(null);
+              openLink();
+            }}>Discard and leave</Button>
+          </Group>
+        </Stack>
+      </Modal>
       <AppShell.Header>
         {web && <PlaygroundNotice />}
-        <Group h={56} px="lg" justify="space-between" wrap="nowrap">
+        <Group h={56} px={{ base: "sm", sm: "lg" }} justify="space-between" wrap="nowrap">
           <Group gap="sm" wrap="nowrap">
             <Burger
+              ref={burger}
+              aria-expanded={mobileNavOpen}
+              aria-controls="catalogue"
               opened={mobileNavOpen}
               onClick={() => setMobileNavOpen((open) => !open)}
               hiddenFrom="md"
@@ -548,19 +608,52 @@ export default function App() {
         </Group>
       </AppShell.Header>
 
-      <AppShell.Navbar p="sm">
+      <AppShell.Navbar id="catalogue" ref={trap} aria-label="Calculator catalogue" p="sm"
+        inert={mobile && !mobileNavOpen}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && menuOpen) closeMenu();
+        }}>
         <SidebarResizer width={sidebarWidth} onResize={setSidebarWidth} />
         <Stack gap="xs" h="100%">
+          {menuOpen ? (
+            <Button variant="default" onClick={closeMenu}>Close catalogue</Button>
+          ) : (
+            <button className="skip-catalogue" onClick={focusCalculator}>Skip to calculator</button>
+          )}
           <TextInput
+            ref={search}
+            data-autofocus
+            aria-label="Filter calculators"
             placeholder="Filter calculators…"
             leftSection={<IconSearch size={14} />}
             value={query}
-            onChange={(e) => setQuery(e.currentTarget.value)}
+            onChange={(e) => {
+              setQuery(e.currentTarget.value);
+              sidebar.current?.scrollTo(0, 0);
+            }}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
+              const first = sidebar.current?.querySelector<HTMLAnchorElement>("a[href]");
+              if (event.key === "Enter" && first) first.click();
+              if (event.key === "ArrowDown" && first) {
+                event.preventDefault();
+                first.focus();
+              }
+              if (event.key === "Escape" && !menuOpen) setQuery("");
+            }}
             size="sm"
           />
-
-          <Box className="sidebar-scroll">
+          <Box className="sidebar-scroll" ref={sidebar} tabIndex={-1}>
             <Stack gap={2}>
+              {calcs && !filtered.length && (
+                <Stack p="sm" gap="xs">
+                  <Text>No calculators match your search.</Text>
+                  <Button variant="default" onClick={() => {
+                    setQuery("");
+                    search.current?.focus();
+                  }}>Clear search</Button>
+                </Stack>
+              )}
               {!calcs && !error && (
                 <Center py="xl">
                   <Loader size="xs" />
@@ -583,13 +676,13 @@ export default function App() {
                   calc={c}
                   active={selected === c.name}
                   implemented={c.name in IMPLEMENTED}
-                  onClick={() => selectCalculator(c.name)}
+                  onClick={focusCalculator}
                 />
               ))}
 
               {others.length > 0 && (
                 <Text size="xs" tt="uppercase" c="dimmed" px="sm" pt="md">
-                  All calculators ({others.length})
+                  {featured.length ? "Other calculators" : "Calculators"} ({others.length})
                 </Text>
               )}
               {others.map((c) => (
@@ -598,20 +691,20 @@ export default function App() {
                   calc={c}
                   active={selected === c.name}
                   implemented={c.name in IMPLEMENTED}
-                  onClick={() => selectCalculator(c.name)}
+                  onClick={focusCalculator}
                 />
               ))}
             </Stack>
           </Box>
 
-          <Text size="xs" c="dimmed" px="sm">
-            {calcs?.length ?? 0} calculators - {Object.keys(IMPLEMENTED).length}{" "}
-            hand-crafted UIs so far
+          <Text size="xs" c="dimmed" px="sm" role="status">
+            {query.trim() ? `${filtered.length} of ` : ""}{calcs?.length ?? 0} calculators
           </Text>
         </Stack>
       </AppShell.Navbar>
 
-      <AppShell.Main className="app-main" ref={main}>
+      <AppShell.Main className="app-main" ref={main} tabIndex={-1} inert={menuOpen}
+        aria-label={current?.title ?? "Calculator"}>
         {error && (
           <Center h="60vh">
             <Stack gap="xs" maw={560}>
@@ -634,7 +727,17 @@ export default function App() {
           </Center>
         )}
         {!error && invalidLink && (
-          <Text role="alert">Unknown test case or invalid settings. Check the link or select a calculator.</Text>
+          <Stack align="flex-start">
+            <Text role="alert">{invalid ? "Unknown test case or invalid settings." : "Unknown calculator."} Check the link or select a calculator.</Text>
+            <Button onClick={() => {
+              setQuery("");
+              if (mobile) setMobileNavOpen(true);
+              else search.current?.focus();
+            }}>Search calculators</Button>
+          </Stack>
+        )}
+        {current && language !== locale && (
+          <Text size="sm" mb="md">This calculator is available in {localeLabel(language)}. A reviewed {localeLabel(locale)} translation is unavailable.</Text>
         )}
         {!error && !invalidLink && !current && (
           <Center h="60vh">
@@ -648,7 +751,9 @@ export default function App() {
           </Box>
         )}
         {!error && current && !current.unavailable && !example && (
-          <CalculatorLayout key={visit} calc={current} initial={initial} />
+          <EditedSummary.Provider value={setEdited}>
+            <CalculatorLayout key={visit} calc={current} initial={initial} />
+          </EditedSummary.Provider>
         )}
       </AppShell.Main>
     </AppShell>
@@ -669,15 +774,19 @@ function CalcLink({
   return (
     <NavLink
       active={active}
-      onClick={onClick}
+      href={`#${encodeURIComponent(calc.name)}`}
+      aria-current={active ? "page" : undefined}
+      onClick={(event) => {
+        if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onClick();
+      }}
       label={
         <Group justify="space-between" wrap="nowrap" gap="xs">
-          <Text size="sm" truncate title={calc.title} style={{ minWidth: 0 }}>
+          <Text size="sm" lang={calc.content_locale} style={{ minWidth: 0 }}>
             {calc.title}
           </Text>
           {calc.unavailable && (
             <Badge
-              size="xs"
+              size="md"
               color={calc.proprietary ? "red" : "orange"}
               variant="light"
               style={{ flexShrink: 0 }}
@@ -686,7 +795,7 @@ function CalcLink({
             </Badge>
           )}
           {!calc.unavailable && !implemented && (
-            <Badge size="xs" color="gray" variant="light" style={{ flexShrink: 0 }}>
+            <Badge size="md" color="gray" variant="light" style={{ flexShrink: 0 }}>
               JSON only
             </Badge>
           )}

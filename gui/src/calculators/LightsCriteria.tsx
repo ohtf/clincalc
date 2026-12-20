@@ -43,9 +43,9 @@ const positive = (v: number | null): v is number => inRange(v, 0) && v > 0;
 const settings = { protein_unit: PROTEIN_UNITS };
 
 function LightsCriteriaCalculator() {
-  const [proteinUnit, setProteinUnit] = useSetting(settings, "protein_unit");
   const [pleuralProtein, setPleuralProtein] = useState<number | null>(null);
   const [serumProtein, setSerumProtein] = useState<number | null>(null);
+  const [proteinUnit, setProteinUnit] = useSetting(settings, "protein_unit", setPleuralProtein, setSerumProtein);
   const [pleuralLdh, setPleuralLdh] = useState<number | null>(null);
   const [serumLdh, setSerumLdh] = useState<number | null>(null);
   const [ldhUln, setLdhUln] = useState<number | null>(null);

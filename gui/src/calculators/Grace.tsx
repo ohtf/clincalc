@@ -88,7 +88,7 @@ function GraceCalculator() {
   const [heartRate, setHeartRate] = useState<number | null>(null);
   const [sbp, setSbp] = useState<number | null>(null);
   const [creatinine, setCreatinine] = useState<number | null>(null);
-  const [unit, setUnit] = useSetting(settings, "creatinine_unit");
+  const [unit, setUnit] = useSetting(settings, "creatinine_unit", setCreatinine);
   const [killip, setKillip] = useState<Killip | null>(null);
   const [criteria, setCriteria] = useState<Criteria>(noneTicked);
 

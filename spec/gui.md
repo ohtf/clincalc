@@ -9,7 +9,7 @@
 1. **Native desktop install** on Windows, macOS, and Linux. Single signed installer per platform; no runtime to pre-install (modern Windows ships WebView2 with Edge, Tauri uses it).
 2. **Soft interoperability is the headline.** Every calculator's result is presented as an editable, paste-ready text block with a prominent **Copy** button. Clinician edits before copying are preserved. This is the design feature, not an afterthought.
 3. **Same engine, same results.** The GUI calls `clincalc` directly via a Tauri command - no parallel scoring implementation. A FeverPAIN score in the GUI is byte-identical to `clincalc calc feverpain --input ...`.
-4. **Sibling product family.** Visual language matches the GitEHR desktop app (IBM Plex Sans + Space Grotesk, teal primary, Mantine components, AppShell + sidebar nav), so a clinician moving between the two apps reads them as one suite.
+4. **Sibling product family.** The GUI shares GitEHR's teal primary colour, Mantine components and AppShell sidebar navigation. It uses OHTF's self-hosted typefaces.
 5. **One UI per calculator, hand-crafted.** No schema-driven form generator. The CLI surface (`clincalc calc <name>` template, `--schema`) handles the generic case; clinician-facing UIs need hand-tuned hints, ordering, and units per calculator.
 
 ## Non-goals
@@ -21,10 +21,10 @@
 ## Stack (matches GitEHR)
 
 - **Tauri 2** - Rust backend, system webview frontend, ~10 MB installer.
-- **React 19 + Mantine 8 + TypeScript** - component library with strong accessibility defaults and a complete theme system.
-- **Vite 7** - build tool / dev server.
+- **React 19 + Mantine 9 + TypeScript** - component library and theme.
+- **Vite 8** - build tool / dev server.
 - **`@tabler/icons-react`** - icon set used throughout Mantine docs.
-- Fonts: **IBM Plex Sans** (body) + **Space Grotesk** (headings), both via Google Fonts.
+- Fonts: **Atkinson Hyperlegible Next** (body and headings) and **Atkinson Hyperlegible Mono** (code), bundled with both targets and their SIL Open Font Licences.
 - Primary colour: **teal** (matches `docs/stylesheets/extra.css`).
 
 ## Layout
@@ -32,9 +32,9 @@
 - AppShell with 56px header + sidebar + main pane. The sidebar defaults to 360px and is user-resizable (260-640px, by drag or arrow keys on its edge, double-click to reset), remembered in `localStorage`; below the `md` breakpoint it becomes a burger menu.
 - Layout rules respond to the main pane's width (CSS container queries in `App.css`), not the viewport's, because the sidebar width varies.
 - When the main pane is at least 1400px wide, the engine panel moves into a sticky column to the right of the calculator, so the form and its JSON are visible together; otherwise it sits below.
-- Sidebar: filter input + "Featured" (FeverPAIN, CHA2DS2-VASc, QRISK3) + "All calculators" alphabetical.
+- Sidebar: filter by name or tag, featured links, then other calculators alphabetically. Enter opens the first match. Keyboard users can skip the list or tab through the links. The mobile menu contains focus until selection or dismissal.
 - Each calculator's main pane uses a two-card layout: form on the left, live result on the right.
-- The **paste-ready summary** sits below, in a teal-bordered card to draw the eye - this is the headline feature.
+- The **paste-ready summary** includes the form result, its reference and engine version. Copy uses the visible preview including edits. After recalculation the previous draft stays available for comparison. Copying is disabled until the user discards that draft. Reset and switching calculators ask before discarding edits. Drafts live only for the current visit.
 - Recompute on every input change. No "Calculate" button. The cost of a round-trip to Rust for any calculator we'd ship is sub-millisecond.
 
 ## One frontend, two runtimes
@@ -49,7 +49,11 @@ Web-only differences, all keyed off the runtime rather than separate code paths:
 - **Engine panel open by default** (collapsed on the desktop).
 - **Mobile layouts matter.** Form and result cards stack when the main pane is under 720px (`.calc-columns` in `App.css`).
 
-`#name` in the URL selects a calculator on both runtimes, so pages are linkable (`try/#acmi`).
+`#name` in the URL selects a calculator on both runtimes, so pages are linkable (`try/#acmi`). Only an empty fragment opens the default calculator. Unknown names show a search action and no score.
+
+### Numeric entry
+
+The shared field checks the complete typed or pasted text before converting it to a number. Use a decimal point and a leading minus for signed values. Qualifiers, exponents, commas, units and excess decimal places cause an inline error. An invalid optional measurement blocks the calculation until corrected or cleared. A blank optional measurement follows the calculator's usual rules.
 
 ### Web bookmarks
 
@@ -57,13 +61,16 @@ Web-only differences, all keyed off the runtime rather than separate code paths:
 
 The playground rejects an invalid fragment as a whole. A fresh visit starts with a new form and JSON panel, including navigation between bookmarks for the same calculator. Linked choices are summarised above the form and remain editable. The form must clear any preference whose control becomes hidden. The usual validation and Rust scoring paths apply.
 
+Changing an existing unit or marker clears only the measurements whose meaning changes. The first selection from an unselected control can label a number entered before the unit. Changing a preselected default counts as a switch. This applies in both runtimes with or without a bookmark.
+
 An ordinary visit keeps choices out of the address until the user explicitly adds settings. Once linked, changes replace the current history entry. Reset removes the settings. Copying a settings link uses the playground path and declared preferences only. Browser history and bookmark sync can retain the fragment. GitHub drafts exclude all user settings and entries.
 
 ## The engine panel ("JSON input")
 
 With every available calculator, hand-crafted or not, sits the engine contract: the exact JSON request the engine received, its JSON response, and the same call as a `clincalc calc` command, a `curl` against `clincalc api`, and a Python snippet. This is deliberate positioning: clincalc is not another web calculator but an engine that EPRs and pipelines can embed, and the panel shows that layer directly.
 
-- For a hand-crafted calculator, `useCalculation` publishes completed requests and outcomes to the panel for that visit. A new form result replaces any manual JSON edits. When the form becomes incomplete, the panel returns to the input template.
+- **Template** shows the input shape while the form is incomplete. Quoted placeholders prevent execution by button or keyboard. **Following form** shows the completed request and response published by `useCalculation` for that visit.
+- Editing the request starts **Independent JSON**. The request and its result survive form changes. **Restore from form** returns to the current form request or template. The clipboard preview always belongs to the form.
 - For a calculator without a form, the "Form coming soon" placeholder points to the panel, which starts from the input template `clincalc calc <name>` prints. That is the CLI contract in the browser, not a generated form, so it does not contradict the hand-crafting rule below.
 - The panel's own runs are not recorded as form state.
 

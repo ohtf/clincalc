@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Marcus Baw and Baw Medical Ltd
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useLayoutEffect, useState } from "react";
 
 import { calculate, type CalculationResponse } from "../api/calc";
 
@@ -22,6 +22,12 @@ export interface FormResult {
 /** Only the active form can publish to its adjacent JSON panel. */
 export const FormResultContext = createContext<((result: FormResult | null) => void) | null>(null);
 
+// An invalid optional measurement must never look like an omitted one.
+export const NumericErrors = createContext<{
+  invalid: boolean;
+  report: (id: string, invalid: boolean) => void;
+} | null>(null);
+
 /**
  * Recompute on every change. `input` is null until the form is complete; the
  * engine is never called with a partial or out-of-range input, and a result
@@ -31,14 +37,17 @@ export function useCalculation(
   name: string,
   input: Record<string, unknown> | null,
 ): Calculation {
+  const errors = useContext(NumericErrors);
+  if (errors?.invalid) input = null;
   const key = input === null ? null : JSON.stringify(input);
   const publish = useContext(FormResultContext);
   const [completed, setCompleted] = useState<{ key: string; result: FormResult } | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    // Remove the previous response before the next request can paint.
+    publish?.(null);
     if (key === null) {
       setCompleted(null);
-      publish?.(null);
       return;
     }
     let cancelled = false;

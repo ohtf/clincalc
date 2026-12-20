@@ -43,9 +43,9 @@ const TIBC: Record<Unit, { min: number; max: number }> = {
 const settings = { unit: UNITS };
 
 function TransferrinSaturationCalculator() {
-  const [unit, setUnit] = useSetting(settings, "unit");
   const [iron, setIron] = useState<number | null>(null);
   const [tibc, setTibc] = useState<number | null>(null);
+  const [unit, setUnit] = useSetting(settings, "unit", setIron, setTibc);
 
   const valuesOk =
     unit !== null &&

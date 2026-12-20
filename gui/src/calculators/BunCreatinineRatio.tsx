@@ -49,10 +49,10 @@ const CREATININE_LABEL: Record<CreatinineUnit, string> = { "umol/L": "µmol/L", 
 const settings = { urea_unit: UREA_UNITS, creatinine_unit: CREATININE_UNITS };
 
 function BunCreatinineRatioCalculator() {
-  const [ureaUnit, setUreaUnit] = useSetting(settings, "urea_unit");
   const [urea, setUrea] = useState<number | null>(null);
-  const [creatinineUnit, setCreatinineUnit] = useSetting(settings, "creatinine_unit");
+  const [ureaUnit, setUreaUnit] = useSetting(settings, "urea_unit", setUrea);
   const [creatinine, setCreatinine] = useState<number | null>(null);
+  const [creatinineUnit, setCreatinineUnit] = useSetting(settings, "creatinine_unit", setCreatinine);
 
   const complete =
     ureaUnit !== null &&

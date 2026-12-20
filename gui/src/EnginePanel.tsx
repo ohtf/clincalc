@@ -121,7 +121,7 @@ function Snippet({ code }: { code: string }) {
       <CopyButton value={code} timeout={1500}>
         {({ copied, copy }) => (
           <Tooltip label={copied ? "Copied" : "Copy"}>
-            <ActionIcon variant="subtle" color={copied ? "teal" : "gray"} onClick={copy}>
+            <ActionIcon aria-label={copied ? "Copied" : "Copy example"} variant="subtle" color={copied ? "teal" : "gray"} onClick={copy}>
               {copied ? <IconCheck size={16} /> : <IconCopy size={16} />}
             </ActionIcon>
           </Tooltip>
@@ -134,10 +134,8 @@ function Snippet({ code }: { code: string }) {
 /**
  * The engine contract for every calculator: the exact JSON the engine
  * received and returned, editable and re-runnable, plus the same call from
- * the CLI, REST API, and Python. With a hand-crafted form, the request always
- * follows the form - each form change replaces it - while still letting you
- * edit and run it in between. Without one, it starts from the input template
- * `clincalc calc <name>` prints.
+ * the CLI, REST API, and Python. Edits detach the request from the form until
+ * explicitly restored. Neither manual runs nor examples update the form.
  */
 export function EnginePanel({ calc, crafted, example, fromForm }: {
   calc: CalcSummary;
@@ -147,10 +145,18 @@ export function EnginePanel({ calc, crafted, example, fromForm }: {
 }) {
   const locale = useLocale();
   const [version, setVersion] = useState("");
-  const [requestText, setRequestText] = useState("");
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [template, setTemplate] = useState("");
+  const [draft, setDraft] = useState<string | null>(null);
+  const [manual, setOutcome] = useState<Outcome | null>(null);
   const [running, setRunning] = useState(false);
-  const [edited, setEdited] = useState(false);
+  const edited = draft !== null;
+  const following = !edited && !!fromForm;
+  const requestText = draft ?? (example ? pretty(example.input) : fromForm ? pretty(fromForm.input) : template);
+  const outcome = following ? fromForm : manual;
+  const mode = edited ? "Independent JSON" : example ? "Synthetic case" : following ? "Following form" : "Template";
+  // The Rust template wraps type hints in angle brackets, also inside nested objects.
+  const placeholders = /:\s*"<[^"]+>/.test(requestText);
+  const canRun = !running && !following && !placeholders && !!requestText.trim();
 
   useEffect(() => {
     engineVersion().then(setVersion).catch(() => setVersion(""));
@@ -159,7 +165,6 @@ export function EnginePanel({ calc, crafted, example, fromForm }: {
   useEffect(() => {
     if (example) {
       let active = true;
-      setRequestText(pretty(example.input));
       setRunning(true);
       calculate(calc.name, example.input)
         .then((response) => active && setOutcome({ response, error: null }))
@@ -167,26 +172,19 @@ export function EnginePanel({ calc, crafted, example, fromForm }: {
         .finally(() => active && setRunning(false));
       return () => { active = false; };
     }
-    if (fromForm) {
-      setRequestText(pretty(fromForm.input));
-      setOutcome({ response: fromForm.response, error: fromForm.error });
-      return;
-    }
-    // No form, or a form not yet complete enough to call the engine: show the
-    // input template `clincalc calc <name>` prints.
-    setOutcome(null);
     let active = true;
     inputTemplate(calc.name)
-      .then((template) => active && setRequestText(pretty(template)))
-      .catch((e: unknown) => active && setRequestText(`// ${String(e)}`));
+      .then((template) => active && setTemplate(pretty(template)))
+      .catch((e: unknown) => active && setTemplate(`// ${String(e)}`));
     return () => {
       active = false;
     };
-  }, [calc.name, locale, fromForm, example]);
+  }, [calc.name, locale, example]);
 
   const code = snippets(calc.name, requestText);
 
   const run = async () => {
+    if (!canRun) return;
     let input: unknown;
     try {
       input = JSON.parse(requestText);
@@ -225,6 +223,7 @@ export function EnginePanel({ calc, crafted, example, fromForm }: {
         <Accordion.Control icon={<IconTerminal2 size={20} />}>
           <Group gap="sm">
             <Text fw={700}>JSON input</Text>
+            <Text size="sm" fw={600} aria-live="polite" c={edited ? "orange" : "teal"}>{mode}</Text>
             {version && (
               <Badge variant="light" color="gray">
                 {engineLine}
@@ -234,16 +233,25 @@ export function EnginePanel({ calc, crafted, example, fromForm }: {
         </Accordion.Control>
         <Accordion.Panel>
           <Stack gap="md">
-            {example ? (
-              <Text size="sm">Edit the synthetic inputs and select Run to explore another result locally.</Text>
-            ) : (
-              <Text size="sm" c="dimmed">
-                The Rust engine uses the same JSON in the browser, desktop app, CLI, REST API,
-                MCP server and Python package.
-                {crafted
-                  ? " The request follows the form. Edit it and run it to try other inputs."
-                  : " Replace each placeholder with a value, then run it."}
-              </Text>
+            <Text size="sm">
+              {crafted && (edited
+                ? "Run this JSON separately. Form edits won’t replace it. Copy form summary uses only the form. "
+                : following
+                  ? "The request and response match the form. Edit the JSON to try a separate calculation."
+                  : "Complete the form to see its request and response, or edit the template here. ")}
+              {example && "Edit the synthetic inputs and select Run to explore another result locally."}
+              {placeholders && "Replace each quoted placeholder with a value, for example 40 in place of \"<number> …\"."}
+            </Text>
+            {edited && !example && (
+              <Group>
+                <Button size="sm" variant="default" disabled={running} onClick={() => {
+                  setDraft(null);
+                  setOutcome(null);
+                }}>
+                  {crafted ? "Restore from form" : "Restore template"}
+                </Button>
+                {crafted && !fromForm && <Text size="sm">The form is incomplete. Restoring shows the template.</Text>}
+              </Group>
             )}
 
             <div className="engine-io">
@@ -252,16 +260,17 @@ export function EnginePanel({ calc, crafted, example, fromForm }: {
                   <Text size="xs" tt="uppercase" fw={600} c="dimmed">
                     Request
                   </Text>
-                  <Group gap="xs">
+                  {!following && (
                     <Button
-                      size="compact-sm"
+                      size="sm"
+                      disabled={!canRun}
                       leftSection={<IconPlayerPlay size={14} />}
                       onClick={run}
                       loading={running}
                     >
                       Run
                     </Button>
-                  </Group>
+                  )}
                 </Group>
                 <Textarea
                   aria-label="Request JSON"
@@ -272,9 +281,8 @@ export function EnginePanel({ calc, crafted, example, fromForm }: {
                   value={requestText}
                   readOnly={running}
                   onChange={(e) => {
-                    setRequestText(e.currentTarget.value);
+                    setDraft(e.currentTarget.value);
                     setOutcome(null);
-                    setEdited(true);
                   }}
                   onKeyDown={(e) => {
                     if (!running && e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
@@ -284,17 +292,15 @@ export function EnginePanel({ calc, crafted, example, fromForm }: {
                   }}
                   styles={{ input: { fontFamily: "var(--mantine-font-family-monospace)" } }}
                 />
-                <Text size="xs" c="dimmed">
-                  Ctrl+Enter to run.
-                </Text>
+                {canRun && <Text size="xs" c="dimmed">Ctrl+Enter or ⌘+Enter to run.</Text>}
               </Stack>
 
               <Stack gap={6}>
                 <Text size="xs" tt="uppercase" fw={600} c="dimmed">
-                  Response
+                  {following ? "Form response" : "JSON response"}
                 </Text>
                 {outcome?.error && (
-                  <Alert color="red" variant="light" title="The engine rejected this input">
+                  <Alert color="red" variant="light" title="Check the request">
                     <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>
                       {outcome.error}
                     </Text>
@@ -309,13 +315,13 @@ export function EnginePanel({ calc, crafted, example, fromForm }: {
                 )}
                 {!outcome && (
                   <Text size="sm" c="dimmed">
-                    Run the request to see the engine's response.
+                    {placeholders ? "Waiting for values." : running ? "Calculating…" : "Run the request to see the response."}
                   </Text>
                 )}
               </Stack>
             </div>
 
-            <Tabs defaultValue="cli" variant="outline">
+            {!placeholders && <Tabs defaultValue="cli" variant="outline">
               <Tabs.List>
                 <Tabs.Tab value="cli">Command line</Tabs.Tab>
                 <Tabs.Tab value="rest">REST API</Tabs.Tab>
@@ -332,7 +338,7 @@ export function EnginePanel({ calc, crafted, example, fromForm }: {
                   <Text size="sm">Enter a valid JSON object with finite numbers to see the Python example.</Text>
                 )}
               </Tabs.Panel>
-            </Tabs>
+            </Tabs>}
 
             <Text size="xs" c="dimmed">
               <Anchor href={`${DOCS}/install/`} target="_blank" rel="noreferrer">
@@ -347,7 +353,7 @@ export function EnginePanel({ calc, crafted, example, fromForm }: {
                 MCP server
               </Anchor>
               {" · "}
-              <Anchor href={`${DOCS}/python/`} target="_blank" rel="noreferrer">
+              <Anchor href={`${DOCS}/python/`} target="_blank" rel="noreferrer" style={{ whiteSpace: "nowrap" }}>
                 Python package
               </Anchor>
             </Text>
@@ -366,8 +372,8 @@ export function EnginePanel({ calc, crafted, example, fromForm }: {
   const result = outcome?.response;
   return (
     <Stack gap="lg">
-      <Stack gap="xs" maw={660}>
-        <Title order={2}>{calc.title}</Title>
+      <Stack gap="xs" maw="58ch">
+        <Title order={1} size="h2">{calc.title}</Title>
         {edited ? (
           <Text>
             Edited locally.{" "}

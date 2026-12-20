@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Marcus Baw and Baw Medical Ltd
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import {
   ActionIcon,
   Alert,
@@ -12,6 +12,7 @@ import {
   Divider,
   Group,
   Loader,
+  Modal,
   Paper,
   Stack,
   Text,
@@ -23,9 +24,11 @@ import {
 import { notifications } from "@mantine/notifications";
 import { IconAlertCircle, IconCheck, IconCopy, IconRefresh } from "@tabler/icons-react";
 
-import type { CalculationResponse } from "../api/calc";
-import type { Calculation } from "./useCalculation";
+import { engineVersion, type CalculationResponse } from "../api/calc";
+import { NumericErrors, type Calculation } from "./useCalculation";
 import { useBookmarkControls } from "./settings";
+
+export const EditedSummary = createContext<((edited: boolean) => void) | null>(null);
 
 export interface CalculatorPageProps {
   icon: ComponentType<{ size?: number | string }>;
@@ -41,6 +44,7 @@ export interface CalculatorPageProps {
   calc: Calculation;
   /** Shown instead of a result while `calc.input` is null. */
   incomplete?: string;
+  incompleteAction?: ReactNode;
   /** The headline: usually a ScoreTile plus a band badge. */
   result: (response: CalculationResponse) => ReactNode;
   /** Optional detail under the interpretation, e.g. Facts. */
@@ -66,6 +70,7 @@ export function CalculatorPage({
   form,
   calc,
   incomplete = "Complete the form to calculate.",
+  incompleteAction,
   result,
   details,
   summary,
@@ -73,20 +78,46 @@ export function CalculatorPage({
 }: CalculatorPageProps) {
   const { response, error, pending, input } = calc;
   const bookmark = useBookmarkControls();
-  const [clipboardText, setClipboardText] = useState("");
+  const invalid = useContext(NumericErrors)?.invalid;
+  const setEdited = useContext(EditedSummary);
+  const [resetCount, setResetCount] = useState(0);
+  const resultCard = useRef<HTMLDivElement>(null);
+  const [version, setVersion] = useState("");
+  const [draft, setDraft] = useState<{ source: CalculationResponse; text: string } | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const outdated = draft !== null && draft.source !== response;
+  const generated = response
+    ? `${summary(response)}\n\nReference: ${response.reference}\nclincalc ${version} (${response.calculator})`
+    : "";
+  const clipboardText = draft && !outdated ? draft.text : generated;
+  const edited = draft !== null;
+  const notice = response?.working.disclaimer;
+  // ClinRisk includes its full notice at the end of the engine interpretation.
+  // Separate it visually while leaving the JSON and clipboard text intact.
+  const separateNotice = typeof notice === "string" && !!notice && response?.interpretation.endsWith(notice);
+
+  useLayoutEffect(() => {
+    setEdited?.(edited);
+    return () => setEdited?.(false);
+  }, [edited, setEdited]);
 
   useEffect(() => {
-    setClipboardText(response ? summary(response) : "");
-    // Keyed on `response` alone: `summary` closes over the form state that
-    // produced it, and a new response always follows any input change.
-  }, [response]);
+    engineVersion().then(setVersion).catch(() => setVersion("(version unavailable)"));
+  }, []);
+
+  function reset() {
+    setConfirmReset(false);
+    setDraft(null);
+    setResetCount((n) => n + 1);
+    onReset();
+  }
 
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(clipboardText);
       notifications.show({
         title: "Copied",
-        message: `${title} result on the clipboard - paste anywhere.`,
+        message: `${title} form summary copied.`,
         color: "teal",
         icon: <IconCheck size={18} />,
         autoClose: 2000,
@@ -102,35 +133,48 @@ export function CalculatorPage({
   };
 
   return (
-    <Stack gap="xl" maw={maw}>
+    <Stack gap="lg" maw={maw}>
+      <Modal opened={confirmReset} onClose={() => setConfirmReset(false)} title="Reset the form?">
+        <Stack>
+          <Text>This clears the form, any linked settings and your edited summary.</Text>
+          <Group justify="flex-end">
+            <Button variant="default" onClick={() => setConfirmReset(false)}>Cancel</Button>
+            <Button onClick={reset}>Reset and discard edits</Button>
+          </Group>
+        </Stack>
+      </Modal>
       <Group justify="space-between" align="flex-start" wrap="nowrap">
         <Box>
           <Group gap="sm" mb={4}>
             <ThemeIcon size="lg" variant="light" color="teal" radius="md">
               <Icon size={22} />
             </ThemeIcon>
-            <Title order={2}>{title}</Title>
+            <Title order={1} size="h2">{title}</Title>
             {badge && (
               <Badge color="teal" variant="light">
                 {badge}
               </Badge>
             )}
           </Group>
-          <Text c="dimmed" size="sm">
+          <Text c="dimmed" size="sm" maw="60ch">
             {description}
           </Text>
         </Box>
         <Tooltip label="Reset the form">
-          <ActionIcon variant="subtle" color="gray" onClick={onReset} size="lg" aria-label="Reset the form">
+          <ActionIcon variant="subtle" color="gray" onClick={() => draft ? setConfirmReset(true) : reset()} size="lg" aria-label="Reset the form">
             <IconRefresh size={18} />
           </ActionIcon>
         </Tooltip>
       </Group>
 
       {bookmark?.linked && bookmark.controls}
+      <Button className="jump-result" variant="default" onClick={() => {
+        resultCard.current?.focus({ preventScroll: true });
+        resultCard.current?.scrollIntoView({ block: "start" });
+      }}>Jump to result</Button>
       <Group className="calc-columns" align="stretch" gap="lg" wrap="nowrap">
         <Card withBorder padding="lg" radius="lg" style={{ flex: 1 }}>
-          <Stack gap="md">
+          <Stack gap="md" key={resetCount}>
             {formTitle && (
               <>
                 <Text fw={600}>{formTitle}</Text>
@@ -143,6 +187,10 @@ export function CalculatorPage({
         </Card>
 
         <Card
+          ref={resultCard}
+          tabIndex={-1}
+          role="region"
+          aria-label="Form result"
           withBorder
           padding="lg"
           radius="lg"
@@ -154,13 +202,15 @@ export function CalculatorPage({
         >
           <Stack gap="md">
             <Text fw={600} c="dimmed" size="sm" tt="uppercase">
-              Result
+              Form result
             </Text>
-            {input === null && (
-              <Text c="dimmed" size="sm">
-                {incomplete}
-              </Text>
-            )}
+            <Box aria-live="polite" aria-atomic="true" aria-label={`${title} result`}>
+              {input === null && (
+                <Text c="dimmed" size="sm">{invalid ? "Check the highlighted values before calculating." : incomplete}</Text>
+              )}
+              {response && !error && result(response)}
+            </Box>
+            {input === null && incompleteAction}
             {input !== null && pending && !response && !error && (
               <Group gap="xs">
                 <Loader size="xs" />
@@ -176,10 +226,14 @@ export function CalculatorPage({
             )}
             {input !== null && response && !error && (
               <>
-                {result(response)}
                 <Text size="sm" style={{ lineHeight: 1.55 }}>
-                  {response.interpretation}
+                  {separateNotice ? response.interpretation.slice(0, -notice.length).trimEnd() : response.interpretation}
                 </Text>
+                {separateNotice && (
+                  <Alert role="note" color="yellow" title={`${title} licence notice`}>
+                    <Text size="xs">{notice}</Text>
+                  </Alert>
+                )}
                 {details && (
                   <>
                     <Divider my={4} />
@@ -192,7 +246,18 @@ export function CalculatorPage({
         </Card>
       </Group>
 
-      {input !== null && response && !error && (
+      {outdated && (
+        <Alert color="orange" title="Previous draft - outdated">
+          <Stack gap="xs">
+            <Text size="sm">The form changed. Compare your edits with the new summary before discarding this draft.</Text>
+            <Textarea aria-label="Outdated draft" readOnly autosize maxRows={8} value={draft.text} />
+            <Group>
+              <Button variant="default" onClick={() => setDraft(null)}>Discard previous draft</Button>
+            </Group>
+          </Stack>
+        </Alert>
+      )}
+      {input !== null && response && !error && version && (
         <Paper
           withBorder
           radius="lg"
@@ -207,11 +272,14 @@ export function CalculatorPage({
                   Paste-ready summary
                 </Text>
                 <Text size="xs" c="dimmed">
-                  Edit freely before copying - your edits are preserved.
+                  {outdated ? "Review the current summary below. Discard the previous draft to edit or copy."
+                    : draft ? "Edited for this calculation. Leaving this page clears your edits."
+                    : "Edit before copying. Changing the form creates a new summary."}
                 </Text>
               </Box>
-              <Button leftSection={<IconCopy size={16} />} color="teal" onClick={copy}>
-                Copy result
+              <Button leftSection={<IconCopy size={16} />} color="teal" onClick={copy}
+                disabled={outdated || !clipboardText.trim()}>
+                Copy form summary
               </Button>
             </Group>
             <Textarea
@@ -220,12 +288,16 @@ export function CalculatorPage({
               minRows={6}
               maxRows={14}
               value={clipboardText}
-              onChange={(e) => setClipboardText(e.currentTarget.value)}
+              readOnly={outdated}
+              onChange={(e) => {
+                const text = e.currentTarget.value;
+                setDraft(text === generated ? null : { source: response, text });
+              }}
               styles={{ input: { background: "var(--mantine-color-body)" } }}
             />
-            <Text size="xs" c="dimmed">
-              Reference: {response.reference}
-            </Text>
+            {draft && !outdated && <Group><Button variant="default" onClick={() => setDraft(null)}>
+              Restore generated summary
+            </Button></Group>}
           </Stack>
         </Paper>
       )}

@@ -40,12 +40,28 @@ interface State {
 
 const Context = createContext<State | null>(null);
 
-export function useSetting<S extends Settings, K extends keyof S & string>(settings: S, key: K) {
+type ClearMeasurement = (value: null) => void;
+
+// Measurement settings must declare the fields whose meaning they change.
+// Clear them in the same event so the engine never sees a relabelled value.
+export function useSetting<S extends Settings, K extends keyof S & string>(
+  settings: S,
+  key: K,
+  ...dependencies: K extends "unit" | `${string}_unit` | "marker"
+    ? [ClearMeasurement, ...ClearMeasurement[]] : []
+) {
   const state = useContext(Context);
   if (!state) throw new Error("Missing calculator settings provider");
   type Value = S[K][number]["value"];
   const value: Value | null = settings[key].find((o) => o.value === state.values[key])?.value ?? null;
-  return [value, (next: Value | null) => state.update(key, next)] as const;
+  const update = (next: Value | null) => {
+    // A number entered before the first unit choice has no previous unit.
+    if (value !== null && value !== next) {
+      for (const clear of dependencies) clear(null);
+    }
+    state.update(key, next);
+  };
+  return [value, update] as const;
 }
 
 export function useBookmarkControls() {

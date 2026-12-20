@@ -42,10 +42,10 @@ const settings = { bilirubin_unit: UNITS, creatinine_unit: UNITS };
 
 function MeldCalculator() {
   const [bilirubin, setBilirubin] = useState<number | null>(null);
-  const [bilirubinUnit, setBilirubinUnit] = useSetting(settings, "bilirubin_unit");
+  const [bilirubinUnit, setBilirubinUnit] = useSetting(settings, "bilirubin_unit", setBilirubin);
   const [inr, setInr] = useState<number | null>(null);
   const [creatinine, setCreatinine] = useState<number | null>(null);
-  const [creatinineUnit, setCreatinineUnit] = useSetting(settings, "creatinine_unit");
+  const [creatinineUnit, setCreatinineUnit] = useSetting(settings, "creatinine_unit", setCreatinine);
   const [dialysis, setDialysis] = useState<YesNo | null>(null);
 
   const complete =

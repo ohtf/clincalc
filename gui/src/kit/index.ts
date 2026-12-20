@@ -5,7 +5,7 @@ import type { ComponentType } from "react";
 import type { Settings } from "./settings";
 
 export { CalculatorPage } from "./CalculatorPage";
-export { ChoiceField, inRange, NumberField, YesNoField, type Choice } from "./fields";
+export { ChoiceField, DIABETES, inRange, NumberField, YesNoField, type Choice, type DiabetesStatus } from "./fields";
 export { asNumber, asText, compact, fmt, summaryText } from "./format";
 export { Facts, ScoreTile } from "./result";
 export { useCalculation, type Calculation } from "./useCalculation";

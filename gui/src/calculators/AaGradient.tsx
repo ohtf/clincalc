@@ -35,7 +35,7 @@ function AaGradientCalculator() {
   const [fio2, setFio2] = useState<number | null>(null);
   const [paco2, setPaco2] = useState<number | null>(null);
   const [pao2, setPao2] = useState<number | null>(null);
-  const [unit, setUnit] = useSetting(settings, "pressure_unit");
+  const [unit, setUnit] = useSetting(settings, "pressure_unit", setPaco2, setPao2);
   const [age, setAge] = useState<number | null>(null);
 
   const complete =
@@ -109,10 +109,7 @@ function AaGradientCalculator() {
             min={unit ? pressureInUnit(PAO2.min, unit) : undefined}
             max={unit ? pressureInUnit(PAO2.max, unit) : undefined}
           />
-          <ChoiceField label="Blood gas pressure unit" value={unit} onChange={(value) => {
-            if (unit !== null) { setPaco2(null); setPao2(null); }
-            setUnit(value);
-          }} options={BLOOD_GAS_UNITS} layout="inline" />
+          <ChoiceField label="Blood gas pressure unit" value={unit} onChange={setUnit} options={BLOOD_GAS_UNITS} layout="inline" />
         </SimpleGrid>
       }
       result={(r) => <ScoreTile value={fmt(r.result)} unit="mmHg" badge="A-a gradient" />}

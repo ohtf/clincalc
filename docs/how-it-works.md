@@ -79,13 +79,15 @@ MCP dependencies live behind the `mcp` feature. They do not affect the `default-
 
 ### The web playground - the engine in your browser
 
-The [web playground](https://ohtf.github.io/clincalc/try/) is the same `clincalc` engine compiled to WebAssembly (the `clincalc-wasm` bindings crate, built with `default-features = false`), running inside the page behind the desktop GUI's own frontend. Nothing is sent to a server: the scoring happens in your browser, and a result there is byte-identical to the CLI's. With every calculator, a "JSON input" panel shows the exact JSON the engine received and returned, and the same call from the command line, REST API, and Python - the contract a host EPR uses to embed `clincalc`.
+The [web playground](https://ohtf.github.io/clincalc/try/) uses the desktop GUI's frontend and the same Rust engine compiled to WebAssembly (`clincalc-wasm`, built with `default-features = false`). Scoring runs locally in your browser.
 
 It is an evaluation tool for exploring `clincalc`, not for clinical decisions about real patients, and says so on every page.
 
+The **JSON input** panel shows the engine request and response alongside command line, REST and Python examples. **Template** means the request still needs values. Complete the form to see **Following form**, or replace the placeholders with synthetic values in the editor. Editing the request switches to **Independent JSON**. Select **Run** to calculate separately. **Restore from form** discards the experiment. **Copy form summary** always copies the editable form preview, even if the independent JSON result differs.
+
 You can bookmark reusable settings such as [FENa with separate urine and plasma creatinine units](https://ohtf.github.io/clincalc/try/#fena?urine_creatinine_unit=mmol_l&plasma_creatinine_unit=umol_l). Select the units or method you want, choose **Add settings to URL** and bookmark the page. **Copy settings link** copies a link directly. When you reopen it, check the choices shown above the form and change them in the usual controls. Measurements stay blank. **Reset the form** clears the settings from the address.
 
-The settings are visible in the link and may be saved in browser history or synced bookmarks. The browser omits the part after `#` from requests to the website. Never enter patient information.
+Changing a selected unit clears the affected measurements. Check the units before re-entering them. The settings are visible in the link and may be saved in browser history or synced bookmarks. The browser omits the part after `#` from requests to the website. Never enter patient information.
 
 ## The result shape
 

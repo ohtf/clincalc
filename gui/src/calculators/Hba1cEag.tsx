@@ -37,8 +37,8 @@ const HBA1C: Record<Unit, { min: number; max: number }> = {
 const settings = { hba1c_unit: UNITS };
 
 function Hba1cEagCalculator() {
-  const [unit, setUnit] = useSetting(settings, "hba1c_unit");
   const [hba1c, setHba1c] = useState<number | null>(null);
+  const [unit, setUnit] = useSetting(settings, "hba1c_unit", setHba1c);
 
   const complete = unit !== null && inRange(hba1c, HBA1C[unit].min, HBA1C[unit].max);
   const calc = useCalculation("hba1c_eag", complete ? { hba1c, hba1c_unit: unit } : null);

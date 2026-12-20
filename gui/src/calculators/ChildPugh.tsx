@@ -69,9 +69,9 @@ const settings = { bilirubin_unit: BILIRUBIN_UNITS, albumin_unit: ALBUMIN_UNITS 
 
 function ChildPughCalculator() {
   const [bilirubin, setBilirubin] = useState<number | null>(null);
-  const [bilirubinUnit, setBilirubinUnit] = useSetting(settings, "bilirubin_unit");
+  const [bilirubinUnit, setBilirubinUnit] = useSetting(settings, "bilirubin_unit", setBilirubin);
   const [albumin, setAlbumin] = useState<number | null>(null);
-  const [albuminUnit, setAlbuminUnit] = useSetting(settings, "albumin_unit");
+  const [albuminUnit, setAlbuminUnit] = useSetting(settings, "albumin_unit", setAlbumin);
   const [inr, setInr] = useState<number | null>(null);
   const [ascites, setAscites] = useState<Ascites | null>(null);
   const [encephalopathy, setEncephalopathy] = useState<Encephalopathy | null>(null);

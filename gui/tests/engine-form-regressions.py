@@ -157,7 +157,7 @@ def settings_links(page, base):
     plasma = form.get_by_role("radiogroup", name="Plasma creatinine unit")
     urine.get_by_text("mmol/L", exact=True).click()
     plasma.get_by_text("µmol/L", exact=True).click()
-    expect(result.locator("h1")).to_have_text("1.78")
+    expect(result.locator(".score-value")).to_have_text("1.78")
     link = f"{base}/#fena?urine_creatinine_unit=mmol_l&plasma_creatinine_unit=umol_l"
     page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=base)
     copy.click()
@@ -167,11 +167,14 @@ def settings_links(page, base):
     length = page.evaluate("history.length")
     add.click()
     expect(page).to_have_url(link)
-    expect(result.locator("h1")).to_have_text("1.78")
+    expect(result.locator(".score-value")).to_have_text("1.78")
     body = parse_qs(urlsplit(report.get_attribute("href")).query)["body"][0]
     assert "#fena\n" in body
     assert all(item not in body for item in ["private-marker", "creatinine_unit", "1.78", "135"])
     urine.get_by_text("mg/dL", exact=True).click()
+    expect(form.get_by_role("textbox", name="Urine creatinine")).to_have_value("")
+    expect(form.get_by_role("textbox", name="Plasma creatinine")).to_have_value("300")
+    expect(result).to_have_attribute("data-result-state", "incomplete")
     expect(page).to_have_url(link.replace("mmol_l", "mg_dl"))
     assert page.evaluate("history.length") == length
 
@@ -200,13 +203,13 @@ def settings_links(page, base):
     page.goto(f"{base}/#oxygenation_index?pao2_unit=kPa")
     for label, value in [("Mean airway pressure", "12"), ("FiO₂ fraction", "0.5"), ("Arterial PaO₂", "8")]:
         form.get_by_role("textbox", name=label, exact=True).fill(value)
-    expect(result.locator("h1")).to_have_text(re.compile("^9.999179"))
+    expect(result.locator(".score-value")).to_have_text(re.compile("^9.999179"))
     assert json.loads(request.input_value())["pao2"] == {"value": 8, "unit": "kpa"}
     form.get_by_role("radio", name="mmHg").check()
     expect(form.get_by_role("textbox", name="Arterial PaO₂")).to_have_value("")
     expect(request).to_have_value(re.compile(".*<number", re.S))
     form.get_by_role("textbox", name="Arterial PaO₂").fill("60")
-    expect(result.locator("h1")).to_have_text("10")
+    expect(result.locator(".score-value")).to_have_text("10")
     reset.click()
     expect(request).to_have_value(re.compile(".*<number", re.S))
     expect(checked).to_have_count(0)
@@ -257,9 +260,214 @@ def python_example(page, form_input):
     check(form_input)
 
 
+def navigation(page, base):
+    page.goto(f"{base}/#fenna")
+    search = page.get_by_role("textbox", name="Filter calculators")
+    catalogue = page.get_by_role("navigation")
+    links = catalogue.get_by_role("link")
+    expect(page.get_by_role("alert")).to_contain_text("Unknown calculator")
+    expect(page.locator("[data-result-state], .clipboard-preview")).to_have_count(0)
+    page.get_by_role("button", name="Search calculators").click()
+    expect(search).to_be_focused()
+    page.goto(f"{base}/#feverpain")
+    locale = page.get_by_role("combobox", name="Locale")
+    locale.click()
+    page.get_by_role("option", name="Español").click()
+    expect(page.get_by_text("This calculator is available in English.", exact=False)).to_be_visible()
+    expect(page.locator("html")).to_have_attribute("lang", "en")
+    locale.click()
+    page.get_by_role("option", name="English").click()
+    expect(links.first).to_be_visible()
+    assert all(href.startswith("#") for href in links.evaluate_all("els => els.map(e => e.getAttribute('href'))"))
+    search.fill(" no-matching-calculator ")
+    expect(catalogue.get_by_role("status")).to_contain_text("0 of")
+    catalogue.get_by_text("Clear search").click()
+    expect(search).to_be_focused()
+    search.fill(" FeNa ")
+    expect(links).to_have_count(1)
+    search.press("Tab")
+    expect(links).to_be_focused()
+    links.press("Enter")
+    expect(page.locator("main")).to_be_focused()
+    expect(links).to_have_attribute("aria-current", "page")
+    expect(page.locator("main h1")).to_have_text("FENa")
+    search.fill("feverpain")
+    search.press("Enter")
+    expect(page.locator("main h1")).to_have_text("FeverPAIN")
+    page.set_viewport_size({"width": 390, "height": 844})
+    burger = page.get_by_label("Toggle calculator navigation")
+    burger.click()
+    expect(search).to_be_focused()
+    search.press("Escape")
+    expect(burger).to_be_focused()
+    expect(page.locator("nav")).to_have_js_property("inert", True)
+    page.locator("nav input").focus()
+    expect(burger).to_be_focused()
+    burger.click()
+    expect(search).to_be_focused()
+    search.fill("fena")
+    search.press("ArrowDown")
+    expect(links).to_be_focused()
+    links.press("Tab")
+    expect(catalogue.get_by_role("button", name="Close catalogue")).to_be_focused()
+    search.press("Enter")
+    expect(page.locator("main h1")).to_have_text("FENa")
+    expect(page.locator("main")).to_be_focused()
+    page.get_by_role("button", name="Jump to result").click()
+    expect(page.get_by_role("region", name="Form result")).to_be_in_viewport()
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    search.fill("")
+
+
+def independent_json_and_summary(page, base):
+    page.goto(f"{base}/#fena?urine_creatinine_unit=umol_l&plasma_creatinine_unit=umol_l")
+    form = page.locator(".calc-layout-form")
+    request = page.get_by_label("Request JSON")
+    run = page.get_by_role("button", name="Run", exact=True)
+    summary = page.get_by_label("Paste-ready summary")
+    copy = form.get_by_role("button", name="Copy form summary")
+    expect(page.get_by_text("Template", exact=True)).to_be_visible()
+    expect(run).to_be_disabled()
+    request.press("Control+Enter")
+    expect(page.locator(".engine-io [role=alert]")).to_have_count(0)
+    sodium = form.get_by_role("textbox", name="Urine sodium")
+    sodium.fill("0")
+    expect(sodium).to_have_attribute("aria-invalid", "true")
+    for name, value in [("Urine sodium", "40"), ("Plasma sodium", "135"),
+                        ("Urine creatinine", "5000"), ("Plasma creatinine", "300")]:
+        form.get_by_role("textbox", name=name).fill(value)
+    expect(page.get_by_text("Following form", exact=True)).to_be_visible()
+    expect(form.locator('[data-result-state] [aria-live]')).to_contain_text("%")
+    original = summary.input_value()
+    assert original.startswith("FENa 1.78%") and "Reference: Espinel" in original
+    assert re.search(r"clincalc \d+\.\d+\.\d+ \(fena\)", original)
+    edited = original + "\nSynthetic review"
+    summary.fill(edited)
+    page.locator('nav a[href="#qrisk3"]').click()
+    page.get_by_role("button", name="Stay here").click()
+    expect(summary).to_have_value(edited)
+    assert "#fena?" in page.url
+    independent = dict(json.loads(request.input_value()), urine_sodium=20)
+    request.fill(json.dumps(independent))
+    run.click()
+    expect(page.get_by_text("Independent JSON", exact=True)).to_be_visible()
+    expect(page.locator(".engine-io pre")).to_contain_text("0.89")
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=base)
+    copy.click()
+    expect(page.get_by_text("Copied", exact=True)).to_be_visible()
+    assert page.evaluate("navigator.clipboard.readText()") == edited
+    sodium.fill("")
+    expect(copy).to_have_count(0)
+    expect(page.get_by_label("Outdated draft")).to_have_value(edited)
+    sodium.fill("30")
+    expect(copy).to_be_disabled()
+    expect(summary).to_have_value(re.compile("^FENa 1.33%"))
+    assert json.loads(request.input_value()) == independent
+    page.get_by_role("button", name="Restore from form").click()
+    expect(page.get_by_text("Following form", exact=True)).to_be_visible()
+    assert json.loads(request.input_value())["urine_sodium"] == 30
+    form.get_by_text("Discard previous draft").click()
+    expect(copy).to_be_enabled()
+    summary.fill("Second synthetic edit")
+    reset = form.get_by_role("button", name="Reset the form")
+    reset.click()
+    page.get_by_role("button", name="Cancel").click()
+    expect(summary).to_have_value("Second synthetic edit")
+    reset.click()
+    page.get_by_role("button", name="Reset and discard edits").click()
+    expect(summary).to_have_count(0)
+    expect(page.get_by_label("Outdated draft")).to_have_count(0)
+
+
+def numeric_entry(page, base):
+    page.goto(f"{base}/#fena?urine_creatinine_unit=umol_l&plasma_creatinine_unit=umol_l")
+    form = page.locator(".calc-layout-form")
+    state = form.locator("[data-result-state]")
+    sodium = form.get_by_role("textbox", name="Urine sodium")
+    for field, value in [("Plasma sodium", "135"), ("Urine creatinine", "5000"), ("Plasma creatinine", "300")]:
+        form.get_by_role("textbox", name=field, exact=True).fill(value)
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=base)
+    for value in ["<10", "-4", "1e2", "1,25", "40 mmol/L", "1\n2", "9007199254740993"]:
+        sodium.fill("40")
+        expect(state).to_have_attribute("data-result-state", "ready")
+        page.evaluate("v => navigator.clipboard.writeText(v)", value)
+        sodium.press("Control+a")
+        sodium.press("Control+v")
+        expect(sodium).to_have_value(value.replace("\n", " "))
+        expect(sodium).to_have_attribute("aria-invalid", "true")
+        expect(state).to_have_attribute("data-result-state", "incomplete")
+        expect(page.get_by_text("Template", exact=True)).to_be_visible()
+        expect(form.locator(".clipboard-preview")).to_have_count(0)
+    sodium.fill("")
+    sodium.press_sequentially("40.5")
+    expect(state).to_have_attribute("data-result-state", "ready")
+    assert json.loads(page.get_by_label("Request JSON").input_value())["urine_sodium"] == 40.5
+    form.get_by_label("Paste-ready summary").fill("Synthetic edit")
+    page.locator('nav a[href="#anc"]').click()
+    page.get_by_role("button", name="Discard and leave").click()
+    form.get_by_role("textbox", name="White cell count").fill("5")
+    form.get_by_role("textbox", name="Neutrophils").fill("40")
+    expect(state).to_have_attribute("data-result-state", "ready")
+    bands = form.get_by_role("textbox", name="Band forms")
+    bands.fill("<5")
+    expect(state).to_have_attribute("data-result-state", "incomplete")
+    bands.fill("")
+    expect(state).to_have_attribute("data-result-state", "ready")
+    bands.fill("1e2")
+    form.get_by_role("button", name="Reset the form").click()
+    expect(bands).to_have_value("")
+    expect(form.locator("[aria-invalid=true]")).to_have_count(0)
+
+
+def diabetes_status(page, base):
+    form = page.locator(".calc-layout-form")
+    request = page.get_by_label("Request JSON")
+    for name in ("qrisk3", "qfracture"):
+        page.goto(f"{base}/#{name}")
+        values = {"Age": "55", "Height": "170", "Weight": "70"}
+        if name == "qrisk3":
+            form.get_by_role("button", name="Go to age").click()
+            age = form.get_by_role("textbox", name="Age", exact=True)
+            expect(age).to_be_focused()
+            age.fill("55.5")
+            expect(age).to_have_attribute("aria-invalid", "true")
+            age.fill("55")
+            form.get_by_role("button", name="Go to sex").click()
+            expect(form.get_by_role("radio", name="Female", exact=True)).to_be_focused()
+            values.update({"Cholesterol / HDL ratio": "4", "Systolic BP": "120", "Systolic BP SD": "10"})
+            for field, option in [("Ethnicity", "Indian"), ("Smoking", "Non-smoker")]:
+                form.get_by_role("combobox", name=field).click()
+                page.get_by_role("option", name=option, exact=True).click()
+            form.get_by_text("Not known", exact=True).click()
+        else:
+            for group in ("Ethnicity", "Smoking", "Alcohol"):
+                form.get_by_role("radiogroup", name=group).get_by_role("radio").first.check()
+        form.get_by_text("Female", exact=True).click()
+        for field, value in values.items():
+            form.get_by_role("textbox", name=field, exact=True).fill(value)
+        expect(form.locator("[data-result-state]")).to_have_attribute("data-result-state", "incomplete")
+        for status in ("None", "Type 1", "Type 2"):
+            form.get_by_role("radiogroup", name="Diabetes status").get_by_text(status, exact=True).click()
+            expect(form.get_by_label("Paste-ready summary")).to_have_value(re.compile(f"Diabetes: {status}"))
+            data = json.loads(request.input_value())
+            assert (data["type1_diabetes"], data["type2_diabetes"]) == (status == "Type 1", status == "Type 2")
+        if name == "qrisk3":
+            expect(form.get_by_text("QRISK3 licence notice")).to_be_visible()
+            expect(form.locator('[data-result-state] [aria-live]')).to_contain_text("%")
+        request.fill(json.dumps(dict(data, type1_diabetes=True)))
+        request.press("Control+Enter")
+        expect(page.locator(".engine-io [role=alert]")).to_contain_text("Choose one diabetes status")
+
+
 def run(page, base):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
+    external = []
+    page.on("request", lambda req: external.append(req.url) if not req.url.startswith(base + "/") else None)
+    navigation(page, base)
+    independent_json_and_summary(page, base)
+    numeric_entry(page, base)
+    diabetes_status(page, base)
     form = page.locator(".calc-layout-form")
     state = form.locator("[data-result-state]")
     request = page.get_by_label("Request JSON")
@@ -275,13 +483,35 @@ def run(page, base):
     def choose(group, label):
         form.get_by_role("radiogroup", name=group, exact=True).get_by_text(label, exact=True).click()
 
+    # A preselected default is already a unit, even with no bookmark.
+    goto("ukeld")
+    fill({"Creatinine": "90", "Total bilirubin": "20"})
+    choose("Creatinine unit", "mg/dL")
+    expect(form.get_by_role("textbox", name="Creatinine", exact=True)).to_have_value("")
+    expect(form.get_by_role("textbox", name="Total bilirubin")).to_have_value("20")
+
+    # A single selector can own several measurements.
+    goto("ldl_cholesterol?unit=mmol/L")
+    fill({"Total cholesterol": "5", "HDL cholesterol": "1", "Triglycerides": "2"})
+    form.get_by_role("radiogroup", name="Unit").locator('input[value="mg/dL"]').check()
+    for field in form.get_by_role("textbox").all():
+        expect(field).to_have_value("")
+
+    goto("das28?marker=esr")
+    fill({"Tender joints": "3", "Swollen joints": "2", "ESR": "20", "Patient global health": "40"})
+    expect(state).to_have_attribute("data-result-state", "ready")
+    choose("Marker used", "CRP (DAS28-CRP)")
+    expect(form.get_by_role("textbox", name="CRP", exact=True)).to_have_value("")
+    expect(form.get_by_role("textbox", name="Tender joints")).to_have_value("3")
+    expect(state).to_have_attribute("data-result-state", "incomplete")
+
     goto("fena")
     fill({"Urine sodium": "40", "Plasma sodium": "135", "Urine creatinine": "5", "Plasma creatinine": "300"})
     choose("Urine creatinine unit", "mmol/L")
     expect(state).to_have_attribute("data-result-state", "incomplete")
     choose("Plasma creatinine unit", "µmol/L")
     expect(state).to_have_attribute("data-result-state", "ready")
-    expect(state.locator("h1")).to_have_text("1.78")
+    expect(state.locator(".score-value")).to_have_text("1.78")
     data = json.loads(request.input_value())
     assert data["urine_creatinine_unit"] == "mmol_l"
     assert data["plasma_creatinine_unit"] == "umol_l"
@@ -293,14 +523,14 @@ def run(page, base):
     choose("Plasma urea unit", "Urea nitrogen mg/dL")
     choose("Urine creatinine unit", "mmol/L")
     choose("Plasma creatinine unit", "µmol/L")
-    expect(state.locator("h1")).to_have_text("25.0")
+    expect(state.locator(".score-value")).to_have_text("25.0")
 
     goto("map")
     fill({"Systolic BP": "90", "Diastolic BP": "52.485"})
-    expect(state.locator("h1")).to_have_text("64.99")
+    expect(state.locator(".score-value")).to_have_text("64.99")
     expect(state.get_by_text("Below 65 mmHg", exact=True)).to_be_visible()
     fill({"Diastolic BP": "52.5"})
-    expect(state.locator("h1")).to_have_text("65.0")
+    expect(state.locator(".score-value")).to_have_text("65.0")
 
     goto("winters_formula")
     fill({"Bicarbonate": "20", "Measured PaCO2": "5.1"})
@@ -340,11 +570,12 @@ def run(page, base):
         else:
             answer = "4th answer (scores 0)"
         choose(group, answer)
-    expect(state.locator("h1")).to_have_text("3")
+    expect(state.locator(".score-value")).to_have_text("3")
     assert json.loads(request.input_value())["responses"] == [0] * 9 + [3]
     expect(state.get_by_text("Item 10", exact=False).first).to_be_visible()
     settings_links(page, base)
     review_cases(page, base)
+    assert not external, external
     assert not errors, errors
 
 
@@ -353,5 +584,5 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=sys.a
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path="/usr/bin/chromium")
         run(browser.new_page(viewport={"width": 1600, "height": 1000}), f"http://127.0.0.1:{server.server_port}")
-        print("PASS: Python examples, mixed units, MAP threshold, gestational dating, EPDS, settings links, synthetic cases and issue drafts")
+        print("PASS: keyboard navigation, drafts, independent JSON, diabetes status, Python, units, MAP, dates, EPDS, bookmarks, synthetic cases and issue drafts")
     server.shutdown()

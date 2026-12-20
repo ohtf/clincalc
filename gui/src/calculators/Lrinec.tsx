@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useState } from "react";
-import { Divider, NumberInput, SimpleGrid, Text } from "@mantine/core";
+import { Divider, SimpleGrid, Text } from "@mantine/core";
 import { IconBandage } from "@tabler/icons-react";
 
 import {
@@ -28,48 +28,6 @@ const SUSPECTED: Choice<Suspected>[] = [
   { value: "yes", label: "Yes - severe soft-tissue infection is suspected" },
   { value: "no", label: "No" },
 ];
-
-/** A value that must be strictly greater than zero (the schema's exclusiveMinimum). */
-function PositiveField({
-  label,
-  hint,
-  unit,
-  value,
-  onChange,
-  decimals,
-}: {
-  label: string;
-  hint: string;
-  unit: string;
-  value: number | null;
-  onChange: (value: number | null) => void;
-  decimals: number;
-}) {
-  return (
-    <NumberInput
-      label={label}
-      description={hint}
-      value={value ?? ""}
-      onChange={(v) => {
-        if (v === "" || v === "-") return onChange(null);
-        const n = typeof v === "number" ? v : Number(v);
-        onChange(Number.isFinite(n) ? n : null);
-      }}
-      decimalScale={decimals}
-      allowNegative={false}
-      clampBehavior="none"
-      hideControls
-      rightSection={
-        <Text size="xs" c="dimmed" pr={8} style={{ whiteSpace: "nowrap" }}>
-          {unit}
-        </Text>
-      }
-      rightSectionWidth="auto"
-      error={value !== null && !(value > 0) ? `Expected more than 0 ${unit}` : undefined}
-      data-min={0}
-    />
-  );
-}
 
 const positive = (v: number | null): v is number => v !== null && Number.isFinite(v) && v > 0;
 
@@ -159,7 +117,7 @@ function LrinecCalculator() {
               min={0}
               decimals={1}
             />
-            <PositiveField
+            <NumberField positive min={0}
               label="Haemoglobin"
               hint="Over 13.5 scores 0; 11-13.5 scores 1; under 11 scores 2."
               unit="g/dL"
@@ -167,7 +125,7 @@ function LrinecCalculator() {
               onChange={setHb}
               decimals={1}
             />
-            <PositiveField
+            <NumberField positive min={0}
               label="Sodium"
               hint="Under 135 scores 2."
               unit="mmol/L"
@@ -175,7 +133,7 @@ function LrinecCalculator() {
               onChange={setSodium}
               decimals={0}
             />
-            <PositiveField
+            <NumberField positive min={0}
               label="Creatinine"
               hint="Over 141 scores 2."
               unit="µmol/L"
@@ -183,7 +141,7 @@ function LrinecCalculator() {
               onChange={setCreatinine}
               decimals={0}
             />
-            <PositiveField
+            <NumberField positive min={0}
               label="Glucose"
               hint="Over 10 scores 1."
               unit="mmol/L"

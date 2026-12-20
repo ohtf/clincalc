@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useState } from "react";
-import { Alert, Divider, Select, SimpleGrid, Stack, Text } from "@mantine/core";
-import { IconAlertTriangle, IconHeartRateMonitor } from "@tabler/icons-react";
+import { Button, Divider, Select, SimpleGrid, Stack, Text, Title } from "@mantine/core";
+import { IconHeartRateMonitor } from "@tabler/icons-react";
 
 import {
   CalculatorPage,
   ChoiceField,
+  DIABETES,
+  type DiabetesStatus,
   Facts,
   inRange,
   NumberField,
@@ -84,8 +86,6 @@ const CONDITIONS = [
     label: "Family history of CHD <60",
     hint: "First-degree relative with angina or heart attack before 60.",
   },
-  { key: "type1_diabetes", label: "Type 1 diabetes", hint: "Do not also tick type 2 diabetes." },
-  { key: "type2_diabetes", label: "Type 2 diabetes", hint: "Do not also tick type 1 diabetes." },
   { key: "ckd_stage_3_5", label: "CKD stage 3-5", hint: "CKD stages 1-2 do not count for QRISK3." },
   {
     key: "rheumatoid_arthritis",
@@ -130,8 +130,6 @@ const CONDITION_ORDER: ConditionKey[] = [
   "severe_mental_illness",
   "sle",
   "treated_hypertension",
-  "type1_diabetes",
-  "type2_diabetes",
   "erectile_dysfunction",
   "family_history_chd",
 ];
@@ -170,25 +168,28 @@ export function Qrisk3Calculator() {
   const [townsendMode, setTownsendMode] = useState<TownsendMode | null>(null);
   const [townsend, setTownsend] = useState<number | null>(null);
   const [conditions, setConditions] = useState<Conditions>(noneTicked);
+  const [diabetes, setDiabetes] = useState<DiabetesStatus | null>(null);
 
   const townsendValue =
     townsendMode === "unknown" ? 0 : townsendMode === "known" && inRange(townsend) ? townsend : null;
 
-  const complete =
-    inRange(age, AGE.min, AGE.max) &&
-    Number.isInteger(age) &&
-    sex !== null &&
-    ethnicity !== null &&
-    smoking !== null &&
-    positive(height) &&
-    positive(weight) &&
-    inRange(ratio, 0) &&
-    inRange(systolic, 0) &&
-    inRange(systolicSd, 0) &&
-    townsendValue !== null;
+  const missing = [
+    ["age", "age", !inRange(age, AGE.min, AGE.max) || !Number.isInteger(age)],
+    ["sex", "sex", !sex],
+    ["ethnicity", "ethnicity", !ethnicity],
+    ["smoking", "smoking", !smoking],
+    ["height", "height", !positive(height)],
+    ["weight", "weight", !positive(weight)],
+    ["ratio", "cholesterol / HDL ratio", !inRange(ratio, 0)],
+    ["sbp", "systolic BP", !inRange(systolic, 0)],
+    ["sd", "systolic BP SD", !inRange(systolicSd, 0)],
+    [townsendMode === "known" ? "townsend" : "known", "Townsend score", townsendValue === null],
+    ["diabetes", "diabetes status", !diabetes],
+  ].filter(([, , needsAnswer]) => needsAnswer);
+  const next = missing[0];
   const calc = useCalculation(
     "qrisk3",
-    complete
+    missing.length === 0
       ? {
           age,
           sex,
@@ -200,6 +201,8 @@ export function Qrisk3Calculator() {
           systolic_bp: systolic,
           systolic_bp_sd: systolicSd,
           townsend: townsendValue,
+          type1_diabetes: diabetes === "type1",
+          type2_diabetes: diabetes === "type2",
           ...Object.fromEntries(CONDITION_ORDER.map((k) => [k, conditions[k]])),
         }
       : null,
@@ -217,6 +220,7 @@ export function Qrisk3Calculator() {
     setSystolicSd(null);
     setTownsendMode(null);
     setTownsend(null);
+    setDiabetes(null);
     setConditions(noneTicked());
   };
 
@@ -229,15 +233,20 @@ export function Qrisk3Calculator() {
       onReset={reset}
       calc={calc}
       maw={1120}
-      incomplete={
-        height === 0 || weight === 0
-          ? "Height and weight must be above 0."
-          : "Complete age, sex, ethnicity, smoking, the measurements, and the Townsend score to calculate."
-      }
+      incomplete={`${missing.length} ${missing.length === 1 ? "answer needs" : "answers need"} checking.`}
+      incompleteAction={next && (
+        <Button variant="default" onClick={() => {
+          const field = document.getElementById(`qrisk-${next[0]}`);
+          field?.scrollIntoView({ block: "center" });
+          (field?.querySelector("input") ?? field)?.focus({ preventScroll: true });
+        }}>Go to {next[1]}</Button>
+      )}
       form={
         <>
+          <Title order={2} size="md">Background</Title>
           <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
             <NumberField
+              id="qrisk-age"
               label="Age"
               hint="Validated for 25-84"
               unit="years"
@@ -247,19 +256,22 @@ export function Qrisk3Calculator() {
               max={AGE.max}
               decimals={0}
             />
-            <ChoiceField
-              label="Sex"
-              value={sex}
-              onChange={(value) => {
-                setSex(value);
-                if (value !== "male") {
-                  setConditions((prev) => ({ ...prev, erectile_dysfunction: false }));
-                }
-              }}
-              options={SEX}
-              layout="segmented"
-            />
+            <div id="qrisk-sex">
+              <ChoiceField
+                label="Sex"
+                value={sex}
+                onChange={(value) => {
+                  setSex(value);
+                  if (value !== "male") {
+                    setConditions((prev) => ({ ...prev, erectile_dysfunction: false }));
+                  }
+                }}
+                options={SEX}
+                layout="inline"
+              />
+            </div>
             <Select
+              id="qrisk-ethnicity"
               label="Ethnicity"
               placeholder="Select ethnicity"
               data={ETHNICITY}
@@ -268,6 +280,7 @@ export function Qrisk3Calculator() {
               allowDeselect={false}
             />
             <Select
+              id="qrisk-smoking"
               label="Smoking"
               placeholder="Select smoking status"
               data={SMOKING}
@@ -275,23 +288,31 @@ export function Qrisk3Calculator() {
               onChange={(value) => setSmoking(value as Smoking | null)}
               allowDeselect={false}
             />
+          </SimpleGrid>
+          <Title order={2} size="md">Measurements</Title>
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
             <NumberField
+              id="qrisk-height"
               label="Height"
               unit="cm"
               value={height}
               onChange={setHeight}
+              positive
               min={0}
               decimals={1}
             />
             <NumberField
+              id="qrisk-weight"
               label="Weight"
               unit="kg"
               value={weight}
               onChange={setWeight}
+              positive
               min={0}
               decimals={1}
             />
             <NumberField
+              id="qrisk-ratio"
               label="Cholesterol / HDL ratio"
               hint="Use the ratio, not separate lipids"
               value={ratio}
@@ -301,6 +322,7 @@ export function Qrisk3Calculator() {
               decimals={1}
             />
             <NumberField
+              id="qrisk-sbp"
               label="Systolic BP"
               unit="mmHg"
               value={systolic}
@@ -308,6 +330,7 @@ export function Qrisk3Calculator() {
               min={0}
             />
             <NumberField
+              id="qrisk-sd"
               label="Systolic BP SD"
               hint="0 if unknown - not the BP itself"
               unit="mmHg"
@@ -315,6 +338,9 @@ export function Qrisk3Calculator() {
               onChange={setSystolicSd}
               min={0}
             />
+          </SimpleGrid>
+          <Title order={2} size="md">Deprivation and diabetes</Title>
+          <div id="qrisk-known">
             <ChoiceField
               label="Townsend score known?"
               hint="Area-based deprivation; negative = less deprived."
@@ -322,21 +348,25 @@ export function Qrisk3Calculator() {
               onChange={setTownsendMode}
               options={TOWNSEND_MODE}
             />
-            {townsendMode === "known" && (
-              <NumberField
-                label="Townsend score"
-                value={townsend}
-                onChange={setTownsend}
-                step={0.1}
-                decimals={1}
-              />
-            )}
-          </SimpleGrid>
-
+          </div>
+          {townsendMode === "known" && (
+            <NumberField
+              id="qrisk-townsend"
+              label="Townsend score"
+              value={townsend}
+              onChange={setTownsend}
+              step={0.1}
+              decimals={1}
+            />
+          )}
+          <div id="qrisk-diabetes">
+            <ChoiceField label="Diabetes status" options={DIABETES} value={diabetes}
+              onChange={setDiabetes} layout="inline" />
+          </div>
           <Divider />
-
           <Stack gap="sm">
-            <Text fw={600}>Clinical risk factors</Text>
+            <Title order={2} size="md">Other clinical risk factors</Title>
+            <Text size="sm" c="dimmed">Unticked factors count as absent.</Text>
             <SimpleGrid cols={{ base: 1, md: 2 }} spacing="sm">
               {CONDITIONS.filter((c) => c.key !== "erectile_dysfunction" || sex === "male").map(
                 (c) => (
@@ -364,31 +394,14 @@ export function Qrisk3Calculator() {
           />
         );
       }}
-      details={(r) => {
-        const disclaimer = asText(r.working.disclaimer);
-        return (
-          <Stack gap="md">
-            <Facts
-              items={[
-                ["BMI", `${oneDecimal(r.working.bmi)} kg/m2`],
-                ["Equation", asText(r.working.sex) || asText(sex)],
-              ]}
-            />
-            {disclaimer && (
-              <Alert
-                color="yellow"
-                variant="light"
-                icon={<IconAlertTriangle size={18} />}
-                title="QRISK3 licence notice"
-              >
-                <Text size="xs" style={{ lineHeight: 1.45 }}>
-                  {disclaimer}
-                </Text>
-              </Alert>
-            )}
-          </Stack>
-        );
-      }}
+      details={(r) => (
+        <Facts
+          items={[
+            ["BMI", `${oneDecimal(r.working.bmi)} kg/m2`],
+            ["Equation", asText(r.working.sex) || asText(sex)],
+          ]}
+        />
+      )}
       summary={(r) => {
         const selected = CONDITIONS.filter((c) => conditions[c.key]).map((c) => `- ${c.label}`);
         return summaryText({
@@ -398,6 +411,7 @@ export function Qrisk3Calculator() {
             `Age/sex: ${age} years, ${sex}`,
             `Ethnicity: ${labelOf(ETHNICITY, ethnicity)}`,
             `Smoking: ${labelOf(SMOKING, smoking)}`,
+            `Diabetes: ${labelOf(DIABETES, diabetes)}`,
             `BMI used: ${oneDecimal(r.working.bmi)} kg/m2 (derived from ${height} cm / ${weight} kg)`,
             `Cholesterol/HDL ratio: ${ratio}`,
             `Systolic BP: ${systolic} mmHg; SBP SD: ${systolicSd} mmHg`,
@@ -406,7 +420,7 @@ export function Qrisk3Calculator() {
               : `Townsend score: ${townsend}`,
             selected.length > 0
               ? `Risk factors:\n${selected.join("\n")}`
-              : "No listed QRISK3 clinical risk factors selected.",
+              : "No other listed QRISK3 clinical risk factors selected.",
             !r.interpretation.includes(asText(r.working.disclaimer)) &&
               `\n${asText(r.working.disclaimer)}`,
           ],

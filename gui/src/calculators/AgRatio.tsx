@@ -45,9 +45,9 @@ const fixed2 = (v: unknown) => asNumber(v)?.toFixed(2) ?? asText(v);
 const settings = { unit: UNITS };
 
 function AgRatioCalculator() {
-  const [unit, setUnit] = useSetting(settings, "unit");
   const [protein, setProtein] = useState<number | null>(null);
   const [albumin, setAlbumin] = useState<number | null>(null);
+  const [unit, setUnit] = useSetting(settings, "unit", setProtein, setAlbumin);
 
   const valuesOk =
     unit !== null &&

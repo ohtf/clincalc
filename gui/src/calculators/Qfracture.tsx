@@ -8,6 +8,8 @@ import { IconBone } from "@tabler/icons-react";
 import {
   CalculatorPage,
   ChoiceField,
+  DIABETES,
+  type DiabetesStatus,
   Facts,
   inRange,
   NumberField,
@@ -125,8 +127,6 @@ const SECTIONS: Array<{ title: string; flags: Flag[] }> = [
         hint: "Combined into one variable in QFracture.",
       },
       { key: "renal_disease", label: "Chronic renal disease" },
-      { key: "type1_diabetes", label: "Type 1 diabetes" },
-      { key: "type2_diabetes", label: "Type 2 diabetes" },
     ],
   },
   {
@@ -178,6 +178,7 @@ function QfractureCalculator() {
   const [height, setHeight] = useState<number | null>(null);
   const [weight, setWeight] = useState<number | null>(null);
   const [flags, setFlags] = useState<Flags>(noneTicked);
+  const [diabetes, setDiabetes] = useState<DiabetesStatus | null>(null);
 
   const applies = (f: Flag) => f.only === undefined || sex === null || f.only === sex;
   const used = FLAGS.filter((f) => applies(f) && flags[f.key]);
@@ -189,6 +190,7 @@ function QfractureCalculator() {
     ethnicity !== null &&
     smoking !== null &&
     alcohol !== null &&
+    diabetes !== null &&
     inRange(height, HEIGHT.min, HEIGHT.max) &&
     inRange(weight, WEIGHT.min, WEIGHT.max);
   const calc = useCalculation(
@@ -202,6 +204,8 @@ function QfractureCalculator() {
           alcohol,
           height_cm: height,
           weight_kg: weight,
+          type1_diabetes: diabetes === "type1",
+          type2_diabetes: diabetes === "type2",
           ...Object.fromEntries(FLAGS.map((f) => [f.key, applies(f) && flags[f.key]])),
         }
       : null,
@@ -221,10 +225,11 @@ function QfractureCalculator() {
         setAlcohol(null);
         setHeight(null);
         setWeight(null);
+        setDiabetes(null);
         setFlags(noneTicked());
       }}
       calc={calc}
-      incomplete="Enter age, sex, ethnicity, smoking, alcohol, height, and weight to calculate. Tick any risk factors that apply."
+      incomplete="Enter age, sex, ethnicity, smoking, alcohol, height, weight and diabetes status. Tick any other risk factors that apply."
       form={
         <>
           <Text fw={600}>Patient</Text>
@@ -281,6 +286,8 @@ function QfractureCalculator() {
             <ChoiceField label="Smoking" value={smoking} onChange={setSmoking} options={SMOKING} />
             <ChoiceField label="Alcohol" value={alcohol} onChange={setAlcohol} options={ALCOHOL} />
           </SimpleGrid>
+          <ChoiceField label="Diabetes status" options={DIABETES} value={diabetes}
+            onChange={setDiabetes} layout="inline" />
           {SECTIONS.map((section) => {
             const shown = section.flags.filter(applies);
             if (shown.length === 0) return null;
@@ -327,6 +334,7 @@ function QfractureCalculator() {
             `Ethnicity: ${labelOf(ETHNICITY, ethnicity)}`,
             `Smoking: ${labelOf(SMOKING, smoking)}`,
             `Alcohol: ${labelOf(ALCOHOL, alcohol)}`,
+            `Diabetes: ${labelOf(DIABETES, diabetes)}`,
             `Height ${height} cm, weight ${weight} kg (BMI ${fmt(r.working.bmi)} kg/m²)`,
             ...used.map((f) => f.label),
           ],

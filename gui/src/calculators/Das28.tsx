@@ -53,8 +53,8 @@ const settings = { marker: MARKERS };
 function Das28Calculator() {
   const [tender, setTender] = useState<number | null>(null);
   const [swollen, setSwollen] = useState<number | null>(null);
-  const [marker, setMarker] = useSetting(settings, "marker");
   const [markerValue, setMarkerValue] = useState<number | null>(null);
+  const [marker, setMarker] = useSetting(settings, "marker", setMarkerValue);
   const [globalHealth, setGlobalHealth] = useState<number | null>(null);
 
   const complete =

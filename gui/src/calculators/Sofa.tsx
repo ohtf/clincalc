@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useState, type ReactNode } from "react";
-import { Divider, NumberInput, SimpleGrid, Stack, Text } from "@mantine/core";
+import { Divider, SimpleGrid, Stack, Text } from "@mantine/core";
 import { IconActivityHeartbeat } from "@tabler/icons-react";
 
 import {
@@ -93,42 +93,6 @@ function UnitChoice({
   );
 }
 
-function PfRatioField({
-  value,
-  onChange,
-}: {
-  value: number | null;
-  onChange: (value: number | null) => void;
-}) {
-  const invalid = value !== null && !(value > 0 && value <= PF.max);
-  return (
-    <NumberInput
-      label="PaO2/FiO2 ratio"
-      description="400 or more scores 0; under 300 1; under 200 2. Under 200 scores 3, and under 100 scores 4, only with respiratory support."
-      value={value ?? ""}
-      onChange={(v) => {
-        if (v === "" || v === "-") return onChange(null);
-        const n = typeof v === "number" ? v : Number(v);
-        onChange(Number.isFinite(n) ? n : null);
-      }}
-      decimalScale={0}
-      allowDecimal={false}
-      allowNegative={false}
-      clampBehavior="none"
-      hideControls
-      rightSection={
-        <Text size="xs" c="dimmed" pr={8}>
-          mmHg
-        </Text>
-      }
-      rightSectionWidth="auto"
-      error={invalid ? `Expected more than 0, up to ${PF.max} mmHg` : undefined}
-      data-min={0}
-      data-max={PF.max}
-    />
-  );
-}
-
 const cvLabel = (v: Cardiovascular | null) => CARDIOVASCULAR.find((c) => c.value === v)?.label ?? "";
 
 function SofaCalculator() {
@@ -136,11 +100,11 @@ function SofaCalculator() {
   const [support, setSupport] = useState<Support | null>(null);
   const [platelets, setPlatelets] = useState<number | null>(null);
   const [bilirubin, setBilirubin] = useState<number | null>(null);
-  const [bilirubinUnit, setBilirubinUnit] = useSetting(settings, "bilirubin_unit");
+  const [bilirubinUnit, setBilirubinUnit] = useSetting(settings, "bilirubin_unit", setBilirubin);
   const [cardiovascular, setCardiovascular] = useState<Cardiovascular | null>(null);
   const [gcs, setGcs] = useState<number | null>(null);
   const [creatinine, setCreatinine] = useState<number | null>(null);
-  const [creatinineUnit, setCreatinineUnit] = useSetting(settings, "creatinine_unit");
+  const [creatinineUnit, setCreatinineUnit] = useSetting(settings, "creatinine_unit", setCreatinine);
 
   const complete =
     pf !== null &&
@@ -195,7 +159,17 @@ function SofaCalculator() {
         <Stack gap="md">
           <Section title="Respiration">
             <SimpleGrid cols={2} spacing="md">
-              <PfRatioField value={pf} onChange={setPf} />
+              <NumberField
+                label="PaO2/FiO2 ratio"
+                hint="400 or more scores 0; under 300 1; under 200 2. Under 200 scores 3, and under 100 scores 4, only with respiratory support."
+                value={pf}
+                onChange={setPf}
+                unit="mmHg"
+                positive
+                min={0}
+                max={PF.max}
+                decimals={0}
+              />
               <ChoiceField
                 label="Respiratory support"
                 value={support}

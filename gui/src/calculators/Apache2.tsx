@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useState, type ReactNode } from "react";
-import { Box, Divider, NumberInput, SimpleGrid, Stack, Text } from "@mantine/core";
+import { Box, Divider, SimpleGrid, Stack, Text } from "@mantine/core";
 import { IconHeartRateMonitor } from "@tabler/icons-react";
 
 import {
@@ -52,42 +52,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       </div>
       {children}
     </Stack>
-  );
-}
-
-function Pao2Field({
-  value,
-  onChange,
-  hint,
-}: {
-  value: number | null;
-  onChange: (value: number | null) => void;
-  hint: string;
-}) {
-  return (
-    <NumberInput
-      label="PaO2"
-      description={hint}
-      value={value ?? ""}
-      onChange={(v) => {
-        if (v === "" || v === "-") return onChange(null);
-        const n = typeof v === "number" ? v : Number(v);
-        onChange(Number.isFinite(n) ? n : null);
-      }}
-      decimalScale={0}
-      allowDecimal={false}
-      allowNegative={false}
-      clampBehavior="none"
-      hideControls
-      rightSection={
-        <Text size="xs" c="dimmed" pr={8}>
-          mmHg
-        </Text>
-      }
-      rightSectionWidth="auto"
-      error={value !== null && !(value > 0) ? "Expected more than 0 mmHg" : undefined}
-      data-min={0}
-    />
   );
 }
 
@@ -256,7 +220,12 @@ function Apache2Calculator() {
               />
               <div />
               <Box style={{ opacity: usesGradient ? 0.45 : 1 }}>
-                <Pao2Field
+                <NumberField
+                  label="PaO2"
+                  unit="mmHg"
+                  positive
+                  min={0}
+                  decimals={0}
                   value={pao2}
                   onChange={setPao2}
                   hint={

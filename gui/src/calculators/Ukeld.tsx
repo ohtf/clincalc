@@ -21,8 +21,7 @@ import {
 
 /** UKELD, the UK liver-transplant listing score (Barber 2011). */
 
-/** Two or three short options side by side; starts unselected like ChoiceField. */
-
+/** Both laboratory units default to µmol/L even without a saved preference. */
 type Unit = "umol/L" | "mg/dL";
 
 const UNITS: Choice<Unit>[] = [
@@ -38,10 +37,10 @@ const settings = { creatinine_unit: UNITS, bilirubin_unit: UNITS };
 function UkeldCalculator() {
   const [inr, setInr] = useState<number | null>(null);
   const [creatinine, setCreatinine] = useState<number | null>(null);
-  const [creatinineChoice, setCreatinineUnit] = useSetting(settings, "creatinine_unit");
+  const [creatinineChoice, setCreatinineUnit] = useSetting(settings, "creatinine_unit", setCreatinine);
   const creatinineUnit = creatinineChoice ?? "umol/L";
   const [bilirubin, setBilirubin] = useState<number | null>(null);
-  const [bilirubinChoice, setBilirubinUnit] = useSetting(settings, "bilirubin_unit");
+  const [bilirubinChoice, setBilirubinUnit] = useSetting(settings, "bilirubin_unit", setBilirubin);
   const bilirubinUnit = bilirubinChoice ?? "umol/L";
   const [sodium, setSodium] = useState<number | null>(null);
 
@@ -83,6 +82,7 @@ function UkeldCalculator() {
             unit={unitText(creatinineUnit)}
             value={creatinine}
             onChange={setCreatinine}
+            positive
             min={0}
             decimals={1}
           />
@@ -90,7 +90,10 @@ function UkeldCalculator() {
             label="Creatinine unit"
             hint="UKELD is defined in µmol/L, as UK laboratories report it. 1 mg/dL = 88.4 µmol/L."
             value={creatinineUnit}
-            onChange={setCreatinineUnit}
+            onChange={(next) => {
+              if (!creatinineChoice && next !== creatinineUnit) setCreatinine(null);
+              setCreatinineUnit(next);
+            }}
             options={UNITS}
           />
           <NumberField
@@ -98,6 +101,7 @@ function UkeldCalculator() {
             unit={unitText(bilirubinUnit)}
             value={bilirubin}
             onChange={setBilirubin}
+            positive
             min={0}
             decimals={1}
           />
@@ -105,7 +109,10 @@ function UkeldCalculator() {
             label="Bilirubin unit"
             hint="UKELD is defined in µmol/L. 1 mg/dL = 17.1 µmol/L."
             value={bilirubinUnit}
-            onChange={setBilirubinUnit}
+            onChange={(next) => {
+              if (!bilirubinChoice && next !== bilirubinUnit) setBilirubin(null);
+              setBilirubinUnit(next);
+            }}
             options={UNITS}
           />
           <NumberField
@@ -113,10 +120,11 @@ function UkeldCalculator() {
             unit="mmol/L"
             value={sodium}
             onChange={setSodium}
+            positive
             min={0}
             decimals={1}
           />
-          <NumberField label="INR" value={inr} onChange={setInr} min={0} decimals={2} />
+          <NumberField label="INR" value={inr} onChange={setInr} positive min={0} decimals={2} />
         </SimpleGrid>
       }
       result={(r) => (
