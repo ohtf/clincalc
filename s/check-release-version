@@ -61,6 +61,15 @@ check_version "clincalc-wasm/Cargo.lock clincalc-wasm package" "$(lock_version c
 check_version "gui/src-tauri/Cargo.lock clincalc package" "$(lock_version gui/src-tauri/Cargo.lock clincalc)"
 check_version "gui/src-tauri/Cargo.lock calc-gui package" "$(lock_version gui/src-tauri/Cargo.lock calc-gui)"
 
+# The desktop build requires matching Tauri major and minor versions. The web
+# build in CI skips the native CLI check, so compare the two lockfiles here.
+tauri_rust=$(lock_version gui/src-tauri/Cargo.lock tauri)
+tauri_js=$(jq -er '.packages["node_modules/@tauri-apps/api"].version' gui/package-lock.json)
+if [[ -z "$tauri_rust" || "${tauri_rust%.*}" != "${tauri_js%.*}" ]]; then
+  echo "Tauri major and minor versions must match: tauri $tauri_rust, @tauri-apps/api $tauri_js" >&2
+  failed=true
+fi
+
 if [ "$failed" = true ]; then
   exit 1
 fi
