@@ -4,7 +4,249 @@ All notable changes to `calc` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [SemVer](https://semver.org/spec/v2.0.0.html).
 
-## [0.5.0] - 2026-11-10
+## [0.6.0] - 2026-12-21
+
+### Added
+
+- **gui**: Protect measurements and edited summaries across the desktop and playground ([74f9c98](https://github.com/ohtf/clincalc/commit/74f9c98655223fd80148ca79a2f520d8d31de4cf))
+
+- **gui**: Show Python dictionaries in calculator examples ([0a5c66d](https://github.com/ohtf/clincalc/commit/0a5c66d271a11f73facc3fefe1dcf655bc1a29d1))
+
+- **web**: Bookmark editable calculator units and methods ([87e0167](https://github.com/ohtf/clincalc/commit/87e01673fa0009526dbeb60adbdf9a69a33709e5))
+
+- **web**: Link synthetic calculator cases to reproducible GitHub issue drafts ([8c59457](https://github.com/ohtf/clincalc/commit/8c594570eab54e1bbc5214f68a2c2a1b91990b20))
+
+- **calc**: Add verified NeoMate arithmetic for evaluation ([68f5134](https://github.com/ohtf/clincalc/commit/68f513468bb8f15a1f7b15f8e0a477d4e1be50a9))
+
+- **calc**: Register prescribed daily fluid volume for evaluation ([c4705f0](https://github.com/ohtf/clincalc/commit/c4705f0a177dce236e0dbf6434a7ae54516e93ba))
+
+- **calc**: Begin NeoMate parity with prescribed fluid conversion ([85a16a4](https://github.com/ohtf/clincalc/commit/85a16a4eb9328d73bf207854c10996a1482c5ff9))
+
+- **api**: Package the private REST testbed ([207228c](https://github.com/ohtf/clincalc/commit/207228c28ba1480fd000e0e631338906bed41ffc))
+
+- **gui**: Forms for body composition and nutrition calculators ([27ded10](https://github.com/ohtf/clincalc/commit/27ded10aa5c6ef18d429d0d5065043d46814ecff))
+
+- **gui**: Forms for primary care questionnaires and renal calculators ([48b6415](https://github.com/ohtf/clincalc/commit/48b6415ea4b084db48e78524a958da093d77651a))
+
+- **gui**: Forms for paediatric, perinatal, and surgical calculators ([b3614b7](https://github.com/ohtf/clincalc/commit/b3614b707e2c3463be96f59aedd5a2252d730616))
+
+- **gui**: Forms for oncology, urology, rheumatology, and dermatology calculators ([80fac6c](https://github.com/ohtf/clincalc/commit/80fac6c23669fe17350cef9920265591b085f69e))
+
+- **gui**: Forms for neurology, geriatrics, hepatology, and ICU calculators ([9758e2e](https://github.com/ohtf/clincalc/commit/9758e2e859c7c5b720996f7dbf935175bfa1c5f0))
+
+- **gui**: Forms for emergency medicine calculators and decision rules ([c071b97](https://github.com/ohtf/clincalc/commit/c071b97bc5fde93354746898e3e2da5d53edb4e3))
+
+- **gui**: Forms for cardiology and lipid calculators ([4731dc3](https://github.com/ohtf/clincalc/commit/4731dc3f8546fa8fae16190ce9dfce7a8b584f6a))
+
+- **gui**: Forms for acute and critical care scores ([4195d3e](https://github.com/ohtf/clincalc/commit/4195d3e192f5565636dd4573000226459d0dca7b))
+
+- **gui**: Forms for labs, renal, and metabolic calculators ([43fa73e](https://github.com/ohtf/clincalc/commit/43fa73e6550956b75487822baada0ede207bab23))
+
+- **gui**: Kit inline choices; sticky result card; layout and type fixes ([13a7ff9](https://github.com/ohtf/clincalc/commit/13a7ff942717fd9b2a5b75cffd211b091c43d986))
+
+- **gui**: Calculator kit, auto-registration, and BMI, Centor, HEART forms ([1546357](https://github.com/ohtf/clincalc/commit/154635776cced1617ea2469f0c137879e926201d))
+
+- **gui**: Resizable sidebar, side-by-side JSON panel, request follows the form ([6676a8d](https://github.com/ohtf/clincalc/commit/6676a8d152fb756efee11a33948013578a32940e))
+
+- **web**: Browser playground - the engine compiled to WebAssembly ([25518a6](https://github.com/ohtf/clincalc/commit/25518a6864bf9dd1f3ed10228db20add63fbeaf4))
+
+- **gui**: Hand-craft the ACMI calculator UI ([de14ec2](https://github.com/ohtf/clincalc/commit/de14ec2c88a292a7e70066ab7764ae2c22cddd4b))
+
+- **calc**: Bind ACMI medications to verified SNOMED CT concepts ([79bfadd](https://github.com/ohtf/clincalc/commit/79bfadd5087690e22dcaae95fbcc727c0596d0ce))
+
+- **calc**: Add Anticholinergic Medication Index (ACMI) ([f8fa4ce](https://github.com/ohtf/clincalc/commit/f8fa4ce1dba50eb72f80a801dbe38e5fdde568c5))
+
+- **calc**: Add IPI, ISS, R-ISS and Rai staging ([f589924](https://github.com/ohtf/clincalc/commit/f589924ac4dc11bd641090c4d43bef382eba63e4))
+
+- **i18n**: Draft a Spanish translation bundle for CURB-65 (ENG-001.5) ([4099515](https://github.com/ohtf/clincalc/commit/4099515c5850c1534ba293d4cd38d047c0f1f68c))
+
+- **mcp,gui**: Wire locale through MCP per-call negotiation and the desktop GUI (ENG-001.6) ([6b92913](https://github.com/ohtf/clincalc/commit/6b929139e2229fa71316494a8a8546d630a4f85d))
+
+- **calc**: Add energy-restricted protein target (CALC-044) ([88b5398](https://github.com/ohtf/clincalc/commit/88b53989ae9cd410425755763d433eb685e9f414))
+
+- **calc**: Add DOTS score (CALC-046) ([feb9ce8](https://github.com/ohtf/clincalc/commit/feb9ce89a096b659ab999bc4032b8cc3ff830ac6))
+
+- **calc**: Add Lund and Browder %TBSA chart (CALC-119) ([26f7223](https://github.com/ohtf/clincalc/commit/26f7223e910fa8de2ebcef0461d0ff2b025bd5c2))
+
+- **calc**: Add 17 MDCalc-sourced calculators (CALC-071/072/074-089) ([6ab4b71](https://github.com/ohtf/clincalc/commit/6ab4b710f5bdac2895ebfdec819a8f52ef9b1715))
+
+### Dependencies
+
+- **deps**: Replace yanked pin-project-lite with 0.2.19 in CLI and Tauri ([5e06cee](https://github.com/ohtf/clincalc/commit/5e06cee6495ddf8513191cb0128ba3d553d44161))
+
+- **deps**: Bump Tokio to 1.54.2 in the CLI and 1.55.0 in Tauri ([#193](https://github.com/ohtf/clincalc/issues/193)) ([027b20c](https://github.com/ohtf/clincalc/commit/027b20cd8fe03c444e5583adbf18a2432558e9c8))
+
+- **deps**: Bump rmcp to 3.13.0 ([#192](https://github.com/ohtf/clincalc/issues/192)) ([3c23d53](https://github.com/ohtf/clincalc/commit/3c23d53c4cf96bd126bd804f486d418bc54f25a9))
+
+- **deps**: Update Mantine, Tabler, React types, Vite and Tauri CLI ([#194](https://github.com/ohtf/clincalc/issues/194)) ([df4e299](https://github.com/ohtf/clincalc/commit/df4e29965610399131da18a5e45b1177b1687d69))
+
+- **deps**: Bump Zensical to 0.1.7 ([#191](https://github.com/ohtf/clincalc/issues/191)) ([2f84479](https://github.com/ohtf/clincalc/commit/2f84479b3fe458bca7d3a3eee6ddac73fa64df77))
+
+- **deps**: Bump taiki-e/install-action to 2.91.1 ([#190](https://github.com/ohtf/clincalc/issues/190)) ([5237624](https://github.com/ohtf/clincalc/commit/523762467506b39649f33b5edd6ac55535c37668))
+
+- **deps**: Bump ureq in / ([#184](https://github.com/ohtf/clincalc/issues/184)) ([3968bce](https://github.com/ohtf/clincalc/commit/3968bcefe9574a3e7cbdad701346901ccd5145a8))
+
+- **deps**: Bump rust from 1.100.0-slim-trixie to 1.100.1-slim-trixie ([#187](https://github.com/ohtf/clincalc/issues/187)) ([8f3c173](https://github.com/ohtf/clincalc/commit/8f3c1732056be9a7a315740654a17dfe9b6826e2))
+
+- **deps**: Bump distroless/cc-debian13 from `46bae19` to `1472269` ([#186](https://github.com/ohtf/clincalc/issues/186)) ([a193ff1](https://github.com/ohtf/clincalc/commit/a193ff1baa2f4bad6a8051ec1aa88589cad4d951))
+
+- **deps**: Bump the routine-minor-and-patch group across 1 directory with 6 updates ([#185](https://github.com/ohtf/clincalc/issues/185)) ([72fb018](https://github.com/ohtf/clincalc/commit/72fb018df4609657bcb9951a0b0ccf26cd15711e))
+
+- **deps**: Bump rmcp in / ([#183](https://github.com/ohtf/clincalc/issues/183)) ([bd088ce](https://github.com/ohtf/clincalc/commit/bd088ceb4ad20a671c2420c296607e7ffe3ff71a))
+
+- **deps**: Bump the github-actions-minor-and-patch group across 1 directory with 2 updates ([#179](https://github.com/ohtf/clincalc/issues/179)) ([ac2889b](https://github.com/ohtf/clincalc/commit/ac2889bf48f6b9f39f2084a2adc61d98ddcbe939))
+
+- **deps**: Bump serde in / ([#180](https://github.com/ohtf/clincalc/issues/180)) ([3a6ab90](https://github.com/ohtf/clincalc/commit/3a6ab90da4d88691e56817e2ef48fee7dfb8259f))
+
+- **deps**: Bump zensical in / ([#182](https://github.com/ohtf/clincalc/issues/182)) ([760cb24](https://github.com/ohtf/clincalc/commit/760cb246de01b9bbd77ea5ac433b353134cd8e46))
+
+- **deps**: Bump serde_json in / ([#181](https://github.com/ohtf/clincalc/issues/181)) ([8061c9b](https://github.com/ohtf/clincalc/commit/8061c9ba5444804fb0ad9d3d353cb5d9ec984ac9))
+
+- **deps**: Bump distroless/cc-debian13 from `29ee707` to `46bae19` ([#178](https://github.com/ohtf/clincalc/issues/178)) ([ac72649](https://github.com/ohtf/clincalc/commit/ac72649540533eae453793246e740ec6b5916822))
+
+- **deps**: Bump tauri-plugin-mcp-bridge in /gui/src-tauri ([#177](https://github.com/ohtf/clincalc/issues/177)) ([06fe610](https://github.com/ohtf/clincalc/commit/06fe610e8aab64893efeffc8c9e370f3965fe749))
+
+- **deps**: Bump the routine-minor-and-patch group ([#176](https://github.com/ohtf/clincalc/issues/176)) ([b90036f](https://github.com/ohtf/clincalc/commit/b90036f051b2b814741301614dff38347fc0e315))
+
+- **deps**: Bump rmcp in / ([#175](https://github.com/ohtf/clincalc/issues/175)) ([f948d37](https://github.com/ohtf/clincalc/commit/f948d37b61e731edea10d329e283aa3601315c76))
+
+- **deps**: Bump zensical in / ([#174](https://github.com/ohtf/clincalc/issues/174)) ([dd865dc](https://github.com/ohtf/clincalc/commit/dd865dc8a88dd31f1c02a68f00c3241d2154aee9))
+
+- **deps**: Bump taiki-e/install-action ([#173](https://github.com/ohtf/clincalc/issues/173)) ([e134b6a](https://github.com/ohtf/clincalc/commit/e134b6ae2957882cdb0dca7122ba8b3a08a9cfd8))
+
+- **deps**: Bump the routine-minor-and-patch group ([#172](https://github.com/ohtf/clincalc/issues/172)) ([99a1839](https://github.com/ohtf/clincalc/commit/99a1839ebc03c5df896bf18f371e6e6051417f92))
+
+- **deps**: Bump zensical in / ([#171](https://github.com/ohtf/clincalc/issues/171)) ([e3cf3db](https://github.com/ohtf/clincalc/commit/e3cf3db891062d2f19ef1a837580e3ec11e91dd4))
+
+- **deps**: Bump rmcp in / ([#170](https://github.com/ohtf/clincalc/issues/170)) ([c0c7f43](https://github.com/ohtf/clincalc/commit/c0c7f433609564efc65a313c48a891ca9e564e8f))
+
+- **deps**: Bump clap in / ([#169](https://github.com/ohtf/clincalc/issues/169)) ([8fcbe74](https://github.com/ohtf/clincalc/commit/8fcbe7434bb6eb1e25d1c6b3af7200c28bea423f))
+
+- **deps**: Bump anyhow in / ([#167](https://github.com/ohtf/clincalc/issues/167)) ([0a66977](https://github.com/ohtf/clincalc/commit/0a669777212eebff5b89e0583bf77791250275af))
+
+- **deps**: Bump the routine-minor-and-patch group ([#168](https://github.com/ohtf/clincalc/issues/168)) ([21737cc](https://github.com/ohtf/clincalc/commit/21737ccb21ce53d9e377b0cd2e6ccd0a2f5bd541))
+
+- **deps**: Bump zensical in / ([#166](https://github.com/ohtf/clincalc/issues/166)) ([9c86320](https://github.com/ohtf/clincalc/commit/9c86320061b7a58394267a46fa39184536a610a1))
+
+- **deps**: Bump taiki-e/install-action ([#165](https://github.com/ohtf/clincalc/issues/165)) ([4798d63](https://github.com/ohtf/clincalc/commit/4798d63c8c17f46edc308dbd1395cf4f8458c03f))
+
+- **deps**: Bump tauri-build in /gui/src-tauri ([#163](https://github.com/ohtf/clincalc/issues/163)) ([6066079](https://github.com/ohtf/clincalc/commit/606607958c5a28e7d4621861573614333dcc2ebb))
+
+- **deps**: Bump tauri in /gui/src-tauri ([#162](https://github.com/ohtf/clincalc/issues/162)) ([0c44206](https://github.com/ohtf/clincalc/commit/0c44206607c87f0354a0b007082092e87cbc6882))
+
+- **deps**: Bump rmcp in / ([#160](https://github.com/ohtf/clincalc/issues/160)) ([6c6ed54](https://github.com/ohtf/clincalc/commit/6c6ed543b3c88b9158fcb510fae68469cd2a92bb))
+
+- **deps**: Bump clap_complete in / ([#159](https://github.com/ohtf/clincalc/issues/159)) ([b5b88ed](https://github.com/ohtf/clincalc/commit/b5b88edf19c34721b94dce327a4bb6f2c7a42f53))
+
+- **deps**: Bump clap in / ([#158](https://github.com/ohtf/clincalc/issues/158)) ([7d5e74a](https://github.com/ohtf/clincalc/commit/7d5e74a6ae5e33829cb9961b8d8a436329d7acd7))
+
+- **deps**: Bump the routine-minor-and-patch group across 1 directory with 7 updates ([#161](https://github.com/ohtf/clincalc/issues/161)) ([d7e0c79](https://github.com/ohtf/clincalc/commit/d7e0c79830b7833aee32a2a71d0deab690b8a639))
+
+- **deps**: Bump zensical in / ([#157](https://github.com/ohtf/clincalc/issues/157)) ([c6ad62d](https://github.com/ohtf/clincalc/commit/c6ad62dd81306efd5a199115bf568483dc5b6f85))
+
+- **deps**: Bump taiki-e/install-action ([#156](https://github.com/ohtf/clincalc/issues/156)) ([04f3d75](https://github.com/ohtf/clincalc/commit/04f3d75b412c93af5a3205f2329a44a92b04d831))
+
+- **deps**: Bump zensical to 0.1.1 (latest, supersedes PR #153) ([a06ff29](https://github.com/ohtf/clincalc/commit/a06ff297273f9711d81aac2a61c0f2b3b9e0aa6c))
+
+- **deps**: Bump ureq in / ([#155](https://github.com/ohtf/clincalc/issues/155)) ([489441f](https://github.com/ohtf/clincalc/commit/489441f704a5bd518d037eddeaaafb3c6276abab))
+
+- **deps**: Bump the routine-minor-and-patch group ([#154](https://github.com/ohtf/clincalc/issues/154)) ([c5fc594](https://github.com/ohtf/clincalc/commit/c5fc594c45b63a11f0e89070fd999343a8705834))
+
+- **deps**: Bump taiki-e/install-action ([#152](https://github.com/ohtf/clincalc/issues/152)) ([881907e](https://github.com/ohtf/clincalc/commit/881907eaa2cba553b943819c663e38ac75f143c4))
+
+- **deps**: Bump taiki-e/install-action ([#150](https://github.com/ohtf/clincalc/issues/150)) ([3555a48](https://github.com/ohtf/clincalc/commit/3555a48969e4558dcf92081961bed0c433dc755f))
+
+### Documentation
+
+- **roadmap**: Plan Android and iOS packaging for NeoMate ([9543dc4](https://github.com/ohtf/clincalc/commit/9543dc41d232dd4147b94c8ed0af7a13fe01bca7))
+
+- **calc**: Separate Q1 arithmetic from NeoMate guardrails ([f53227c](https://github.com/ohtf/clincalc/commit/f53227c6e5a0ff05172e5eca7743a6e0c38ab614))
+
+- **calc**: Explain the hazards behind Q1 review cases ([fd3a455](https://github.com/ohtf/clincalc/commit/fd3a45502f9ab923632f8b42631d0697c0a9da71))
+
+- **calc**: Record measured airway pressure preference for Q2 ([c8e1bdb](https://github.com/ohtf/clincalc/commit/c8e1bdb55877c79c9ee2726cbaa40e427216d9df))
+
+- **calc**: Add yes-or-no pharmacy review cases for Q1 ([e8ba77e](https://github.com/ohtf/clincalc/commit/e8ba77ef9c949ede937354b4bcffd92a720f93af))
+
+- **calc**: Document batch codelist authoring for ENG-015.1 ([f9bedd1](https://github.com/ohtf/clincalc/commit/f9bedd1fec202897a594cbe0f4076cd4777c19fe))
+
+- **roadmap**: Plan self-hosted Atkinson fonts for the GUI ([dcabf5d](https://github.com/ohtf/clincalc/commit/dcabf5dca51ee599e378d139960d93c233509ce1))
+
+- Separate calculator commands from example output ([6d49701](https://github.com/ohtf/clincalc/commit/6d4970199583caf1ddeb18134fffc7290d0e3d42))
+
+- Name OHTF in the site footer ([a85e55a](https://github.com/ohtf/clincalc/commit/a85e55a70dc5fda3d318308d1165e0a74ab04fc9))
+
+- **calc**: Fold NeoMate parity into the calculator roadmap ([7e9508b](https://github.com/ohtf/clincalc/commit/7e9508b1b2c34179ceeedf9826555acaa2bc16e7))
+
+- **calc**: Record open NeoMate clinical queries ([69a9293](https://github.com/ohtf/clincalc/commit/69a92933f80aad92d66aa7e95247b538480728f4))
+
+- **agents**: Version the nightly triage runbook ([290f485](https://github.com/ohtf/clincalc/commit/290f485a9f6f48ce771283e4be6ff4019dc15175))
+
+- Self-host the Atkinson Hyperlegible fonts ([5ab018f](https://github.com/ohtf/clincalc/commit/5ab018f583a64998ba3b7b04cdff2bb0ba3846fc))
+
+- Use Atkinson Hyperlegible Next and Mono, the OHTF typefaces ([cd7f168](https://github.com/ohtf/clincalc/commit/cd7f1686806fdc9a5659840cdd0bc1960c8ef8cc))
+
+- **catalogue**: Link active calculators to the web playground ([364d6ef](https://github.com/ohtf/clincalc/commit/364d6ef7e1415d3861a8694c8799ad20ff95e461))
+
+- **safety**: Record engine finding dispositions and regression evidence ([3537ebd](https://github.com/ohtf/clincalc/commit/3537ebd0491eb641aed42e0b883c0ed7a2170597))
+
+- **gui**: Every available calculator now has a hand-crafted form ([dfd630f](https://github.com/ohtf/clincalc/commit/dfd630fd6597b0f3a13202d37ff9c570f8f97ded))
+
+- **agents**: Document sct for SNOMED CT lookups ([b82c794](https://github.com/ohtf/clincalc/commit/b82c7946d23968a2dd7ccb4f13055bafc399e264))
+
+- **roadmap**: MedikQuantis merger steps and new parity gaps ([fe8e77b](https://github.com/ohtf/clincalc/commit/fe8e77bbaf238c304db7dc5a5a8c7b54e689c519))
+
+- **roadmap**: Record CALC-036 StatinMD as blocked (research-use-only licence) ([0122fb0](https://github.com/ohtf/clincalc/commit/0122fb0feafe164ddd287234ff375af5a3950b1d))
+
+- **roadmap**: Remove completed ENG-008 entry ([ac5cf43](https://github.com/ohtf/clincalc/commit/ac5cf43441656a20543a8fc00baf383ec9c5708c))
+
+- **roadmap**: Record the nhs-cui-react CUI-component question for later ([1b76f1d](https://github.com/ohtf/clincalc/commit/1b76f1d467121817d861f5f41fd7e226f4473fb4))
+
+- **agents**: Record missing-tooling gaps in awesome-missing-nhs-things ([#151](https://github.com/ohtf/clincalc/issues/151)) ([418421f](https://github.com/ohtf/clincalc/commit/418421f3989de4fc3e9b24cc9e3ec3831af15883))
+
+- **spec**: Write up the Clinical Digital Workbooks concept ([4a62476](https://github.com/ohtf/clincalc/commit/4a62476330f78b92f96c53a4d84e9f0201453099))
+
+- **roadmap**: Remove completed GOV-001 entry ([2e49858](https://github.com/ohtf/clincalc/commit/2e498589f232be738a0ef9a3201e1a4c81feb03c))
+
+- **gov**: Close out the OHTF transfer plan - all five phases done ([41f6644](https://github.com/ohtf/clincalc/commit/41f6644b16743f62e7537d145b679e5f0fb7c7f7))
+
+- **gov**: Record v0.5.0 as the successful release-pipeline dry-run ([f6abd29](https://github.com/ohtf/clincalc/commit/f6abd29f7f6b0fe6a1d025b3bcf3ffb861889202))
+
+### Fixed
+
+- **gui**: Keep the Tauri API compatible with the desktop runtime and check both locks in CI ([7e4a184](https://github.com/ohtf/clincalc/commit/7e4a1846906bac2e1e6f40d9a287ee4973eca99b))
+
+- **release**: Preserve reviewed dependency versions when bumping ClinCalc ([701eb0a](https://github.com/ohtf/clincalc/commit/701eb0a7028f442563f31abbc73e10621019fa9c))
+
+- **python**: Sync the bundled third-party notices with the repository ([e089f21](https://github.com/ohtf/clincalc/commit/e089f21aaf0a2a6f309e03fc4f6a2fbe95341fd6))
+
+- **gui**: Require confirmation for FeverPAIN zero and resetting changed forms ([215eb36](https://github.com/ohtf/clincalc/commit/215eb36b8e1f9c7dcb7bda7df4a88038e5101fbc))
+
+- **gui**: Preserve active forms and keep QRISK3 results visible during entry ([aef4250](https://github.com/ohtf/clincalc/commit/aef4250551bd4bc9efa92762b7d9122e3e0ce78f))
+
+- **calc**: Reject contradictory diabetes indicators in QRISK3 and QFracture ([49e3599](https://github.com/ohtf/clincalc/commit/49e3599bcb8f6fc6a83757af505360a2834c3c81))
+
+- **web**: Show the patient privacy reminder only in the issue editor ([d4182b5](https://github.com/ohtf/clincalc/commit/d4182b5256bb61594bb2fa337267ec1b530d15e4))
+
+- **calc**: Align result prose, precision and structured working ([bcc9473](https://github.com/ohtf/clincalc/commit/bcc947352aa12528f5e1383c0248b75353b48087))
+
+- **calc**: Enforce advertised measurement and population limits ([19f54e6](https://github.com/ohtf/clincalc/commit/19f54e6d4e911856e25f8fcae8f5597fc70fa814))
+
+- **calc**: Align AUDIT with WHO and keep EPDS scoring-only ([12ed916](https://github.com/ohtf/clincalc/commit/12ed91622bd502ad78c51c871f7a4f45c6c5c7c2))
+
+- **calc**: Make laboratory units explicit at the engine boundary ([4ed5b77](https://github.com/ohtf/clincalc/commit/4ed5b770ad7e95d7abd9e098ac49d07b7310c151))
+
+- **calc**: Correct scoring, dating and eligibility boundaries ([2a776fc](https://github.com/ohtf/clincalc/commit/2a776fc36826295c48184250ddab784eb384304d))
+
+- **gui**: Migrate the 11 original forms onto the kit ([8c39b65](https://github.com/ohtf/clincalc/commit/8c39b65ab23623eb1aff037521604a9fe8ce2f8d))
+
+- **deps**: Patch cookie and url advisories in the desktop GUI lockfile ([2804b21](https://github.com/ohtf/clincalc/commit/2804b216ff805495d2516205a8e6c9e50929cb58))
+
+### Merge
+
+- Integrate calculator docs and roadmap with main ([d849fa6](https://github.com/ohtf/clincalc/commit/d849fa6bf01dd663e801a6279a29e0c98ab3f014))
+
+## [0.5.0] - 2026-11-11
 
 ### Added
 
@@ -80,6 +322,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 
 ### Documentation
 
+- **gov**: Record OHTF management, open-source commitment, and the v0.5.0 dry-run blocker ([7899373](https://github.com/ohtf/clincalc/commit/78993735704e2c9200bed9107b1f743a8376bc8f))
+
 - **gov**: Record Trusted Publishing repoint and publishing-environment lockdown ([3da62b4](https://github.com/ohtf/clincalc/commit/3da62b485e2c481c2c7bc157a6006f3e9595a3a6))
 
 - **gov**: Bring ohtf-transfer.md up to date with what actually happened ([d14382d](https://github.com/ohtf/clincalc/commit/d14382d64a417c9a89255141b0ae8e8fb1aa86b2))
@@ -95,6 +339,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 - **gui**: Explain the real s/gui-dev blank-window cause ([29b7533](https://github.com/ohtf/clincalc/commit/29b75335c21c627a9e33a668c6be11cb8434bd3d))
 
 ### Fixed
+
+- **ci**: Pin aarch64-apple-darwin release runner to macos-15 ([086ec51](https://github.com/ohtf/clincalc/commit/086ec51a4d164a2f6d17a1b428273be869798ab2))
 
 - **ci**: Pin Python package job to ubuntu-24.04 ([df64ecc](https://github.com/ohtf/clincalc/commit/df64ecc1caee37e5a7567b90748a6ff11f530059))
 

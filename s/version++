@@ -138,10 +138,11 @@ node -e '
   fs.writeFileSync(path, `${JSON.stringify(config, null, 2)}\n`);
 ' "$next"
 
-cargo generate-lockfile
-cargo generate-lockfile --manifest-path python/Cargo.toml
-cargo generate-lockfile --manifest-path clincalc-wasm/Cargo.toml
-cargo generate-lockfile --manifest-path gui/src-tauri/Cargo.toml
+# Preserve the dependency versions reviewed and tested above. Generating fresh
+# lockfiles here would also upgrade unrelated third-party crates after the gate.
+for manifest in Cargo.toml python/Cargo.toml clincalc-wasm/Cargo.toml gui/src-tauri/Cargo.toml; do
+  cargo update --workspace --manifest-path "$manifest"
+done
 s/check-release-version "$tag"
 
 if [ "$mode" = "pr" ]; then
