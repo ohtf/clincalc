@@ -72,6 +72,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 
 ### Dependencies
 
+- **deps**: Replace yanked pin-project-lite with 0.2.19 in CLI and Tauri ([5e06cee](https://github.com/ohtf/clincalc/commit/5e06cee6495ddf8513191cb0128ba3d553d44161))
+
 - **deps**: Bump Tokio to 1.54.2 in the CLI and 1.55.0 in Tauri ([#193](https://github.com/ohtf/clincalc/issues/193)) ([027b20c](https://github.com/ohtf/clincalc/commit/027b20cd8fe03c444e5583adbf18a2432558e9c8))
 
 - **deps**: Bump rmcp to 3.13.0 ([#192](https://github.com/ohtf/clincalc/issues/192)) ([3c23d53](https://github.com/ohtf/clincalc/commit/3c23d53c4cf96bd126bd804f486d418bc54f25a9))
