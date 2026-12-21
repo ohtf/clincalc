@@ -28,9 +28,24 @@ The review distinguished scoring defects from unsupported interpretations, input
 | Proposed caps | No therapeutic fluid cap was added to Holliday–Segar, and no new cut-offs were invented for Khorana or ISTH overt DIC. These formulas and scores use open-ended upper bands; local treatment limits are separate. |
 | GUI-only findings | Horizontal choices, boolean/object response types and the IPSS typecheck were resolved in the form deployment. The generic smoke inputs for ARDSnet, Jackson–Pollock and US Navy body fat intentionally fail their cross-field checks. The exclusive-minimum field improvement is [ENG-016.1](../spec/roadmap.md#eng-016-form-number-bounds). |
 
+## Findings from the December 2026 regression review
+
+The following discrepancies reproduced on unmodified v0.6.0 with synthetic data. They concern input consistency, classification and the agreement between a result and its explanation (H003, H008). The mutation counts below measure test sensitivity separately.
+
+| Calculator | Reproduction and correction |
+| --- | --- |
+| ANC | WBC 2.5 × 10⁹/L and neutrophils 25.3% gave 632.5 cells/µL, labelled grade 2. The result displayed 633 while the explanation said 632. [NCI CTCAE v5.0](https://dctd.cancer.gov/research/ctep-trials/for-sites/adverse-events/ctcae-v5-5x7.pdf), Investigations, “Neutrophil count decreased”, puts 500 to <1000 in grade 3, <500 in grade 4 and 1000 to <1500 in grade 2. At ≥1500 the test requires the laboratory lower limit of normal to distinguish grade 1 from no decrease. ClinCalc lacks that input and now asks the reader to check the reference range. This grades the count alone. |
+| ASCVD | A 51-year-old man using the White coefficients with total cholesterol 213 mg/dL, HDL 50 mg/dL, untreated systolic BP 180 mmHg, no smoking and no diabetes gave 7.474773% but displayed 7.5% alongside “borderline”. The response now shows 7.47%. ANC and ASCVD retain extra precision if rounding would contradict the classification. The form and copyable summary use that same number. |
+| Caprini | With no other factors, selecting all three age bands produced six points and a high-risk recommendation. [Gould et al., table 7](https://pmc.ncbi.nlm.nih.gov/articles/PMC3278061/#t07) describes disjoint age intervals. The engine and JSON Schema now reject all four overlapping combinations. The existing form allows one choice. |
+| Heparin nomogram | A ratio of 1.49 was displayed as 1.5 alongside a rebolus instruction. The explanation now retains the input ratio. At 70.25 kg and 18 units/kg/h with no change, the explanation gave 1264 units/h and the result 1265. Both now use the same rounded rate. The tests use the [Raschke trial's](https://doi.org/10.7326/0003-4819-119-9-199311010-00002) therapeutic interval of 1.5-2.3 and the adjustments in [Hirsh et al., table 5](https://doi.org/10.1161/hq0701.093520). The local laboratory protocol still governs use. |
+| Carboplatin | At target AUC 5 and GFR 75.5 mL/min, [Calvert's formula](https://doi.org/10.1200/JCO.1989.7.11.1748) gives 502.5 mg. The explanation showed 502 mg and GFR 76 while the result was 503 mg. The explanation now retains the operands and uses the result's rounding. The cap and calculation are unchanged. |
+| Holliday-Segar | At 15 kg the form described 4-2-1 (50 mL/h), while the engine returned 1250 mL/day divided by 24 (52.1 mL/h). The form and explanation now describe the 100/50/20 daily formula in [NICE NG29, 1.4.1](https://www.nice.org.uk/guidance/ng29/chapter/recommendations#routine-maintenance). Term neonates have separate guidance in 1.4.2. At 12.25 kg the explanation also rounded 1112.5 down to 1112 mL/day while the result rounded up. They now agree; the hourly value still uses the unrounded volume. |
+
 ## Compatibility
 
 The affected calculators keep their names. Older JSON requests remain valid unless the inputs are now rejected for scope, plausibility or ambiguity. Typed Rust callers constructing `FenaInput`, `FeureaInput` or `FamilialHypercholesterolaemiaInput` with struct literals must initialise the added optional fields. New `working` fields are additive; both the FENa/FEUrea string results and the blood-gas mmHg result units are retained.
+
+Consumers of v0.6.0 should review any stored ANC grades before reuse. The ANC `band` strings have changed. ANC and ASCVD numeric results can carry more decimal places near a boundary. Caprini requests with contradictory age flags now return an input error.
 
 ## Reproduce the checks
 
@@ -49,11 +64,11 @@ cargo mutants --in-place --package clincalc --file src/calculators/bishop.rs \
 
 The generator inverted the comparison in the explanation rather than generating the exact off-by-one, so the exact boundary changes were also tried separately, one at a time. For those checks run `cargo test --locked --no-default-features --lib calculators::bishop::tests` on each change and again after restoring the source.
 
-### Calculator mutation sweep, 13 December 2026
+### Calculator mutation sweep, 13-14 December 2026
 
 The Bishop trial justified one wider sweep. `cargo-mutants` 27.1.0 ran offline against a clean, detached checkout at `a51e7016b8722c654457f9cd054cd291a92e2fff`. It targeted `src/calculators/**/*.rs` with the leaf library tests (`--no-default-features`, Cargo `--locked`, test `--lib`). The scope excludes the later NeoMate additions, other engine modules and integration or UI tests. A completed batch required a passing unmodified baseline and one recorded outcome for every planned mutant.
 
-From 01:00 to 07:00 GMT, 14 of 16 batches completed: 8,638 of 9,864 planned mutations. Tests caught 5,771; 2,309 survived; 558 did not compile. There were no individual mutation timeouts in the completed batches. The window stopped batch 15 before it recorded results, and batch 16 had not started. Both were queued for the next window on the same revision. The original logs and diffs are local-only under `.private/reports/calculator-mutation-sweep/`; `overnight report 2026-12-13` identifies the scheduler logs.
+All 16 baselines passed. The first 14 batches completed on 13 December and the last two on 14 December. Of 9,864 mutations, 6,605 were caught, 2,585 survived and 674 did not compile. None timed out. The historical detection rate was 6,605 / 9,190 compilable mutations (71.9%). The original logs and diffs are local-only under `.private/reports/calculator-mutation-sweep/`.
 
 To repeat one batch, prefetch dependencies and run from a disposable checkout. Batch numbers in the report start at 1; the tool's shard indices start at 0. Add `--list --json` to inventory a shard without running it.
 
@@ -74,11 +89,47 @@ CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=4 cargo mutants --no-config \
 
 These were test gaps, not defects reproduced in the unchanged engine. Each regression passed before and after an individual replay and failed on the named assertion with the saved mutation applied. To repeat a replay, use a disposable checkout with the regression tests. Run `cargo test --locked --no-default-features --lib calculators::<module>::tests::<test> -- --exact` on unchanged code, apply just the change described above, and rerun. Confirm that the named assertion fails, not just that the command returns non-zero. Remove the change and rerun the passing case. The clinical sources in the calculator modules remain the authority for the expected behaviour; this exercise does not validate the clinical rules or change any deployment status.
 
+#### Review of all 2,585 survivors, 21 December 2026
+
+The tests now detect 1,861 previously surviving changes. Of these, 18 already failed on v0.6.0 and 1,843 failed for the first time in this comparison. Of the 724 still passing, 12 have no effect on supported inputs and 712 need further review. The latter span 464 source positions in 109 modules. Several mutations can test the same guarantee. These counts describe the historical inventory only; there is no new whole-engine mutation score.
+
+| Group, counted once in this order | Historical survivors | Caught by v0.6.0 | Newly caught | Equivalent or unreachable | To review |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `Calculator` title, description, reference and input schema | 1006 | 0 | 1006 | 0 | 0 |
+| Six priority calculators, excluding the above | 776 | 3 | 773 | 0 | 0 |
+| Shared blood-gas and fractional-excretion units and schemas | 8 | 2 | 6 | 0 | 0 |
+| Rounding helpers | 166 | 3 | 30 | 0 | 133 |
+| Validation helpers | 28 | 0 | 4 | 2 | 22 |
+| Other `compute` functions | 370 | 6 | 16 | 3 | 345 |
+| Other response fields, explanations and labels | 198 | 2 | 8 | 0 | 188 |
+| Other helpers, including component scores and classifications | 33 | 2 | 0 | 7 | 24 |
+
+The initial function-name count of 1,008 included two `AgeBand::description` changes in Lund-Browder. Those affect the burn assessment explanation. The other 1,006 comprise 308 titles, 310 descriptions, 310 references and 78 schemas. Registry checks cover distinct titles consistent with the catalogue, a purpose and citation or URL, and object schemas with defined inputs and required fields. They cannot verify a citation's accuracy or the clinical meaning of the prose.
+
+| Calculator | Detected / replayed | Independent expected values |
+| --- | ---: | --- |
+| [QDiabetes](../src/calculators/qdiabetes.rs) | 245/245 | [ClinRisk QDiabetes-2018 C](https://web.archive.org/web/20220526155433id_/https://qdiabetes.org/2018/src.php), both sexes and models A, B and C. Model B uses fasting glucose 5.7 mmol/L and C uses HbA1c 40 mmol/mol. |
+| [QRISK3](../src/calculators/qrisk3.rs) | 181/181 | [ClinRisk QRISK3-2017 C](https://web.archive.org/web/20240418114046id_/https://qrisk.org/src.php), both sexes, smoking, ethnicity, individual comorbidities and age interactions. Tests also check the displayed bands at 9.9%, 10%, 19.9% and 20%. |
+| [QFracture](../src/calculators/qfracture.rs) | 139/139 | [ClinRisk Q74 C](https://github.com/nhsland/clinrisk-modules/tree/8145002092a54cb3b37d4e2631b228921fa6f9a7/qFracture/c), `qfracture4` and `qnof` 2012, female `2_0` and male `2_1`. Check both major osteoporotic and hip risk for each profile. |
+| [ASCVD](../src/calculators/ascvd.rs) | 101/101 | [NHLBI report, tables 4a and 4b](https://www.nhlbi.nih.gov/sites/default/files/media/docs/risk-assessment.pdf). Independently evaluate the four coefficient sets for treated and untreated BP, with and without smoking and diabetes. The printed coefficients give 5.384422% for the White male example, which rounds to 5.4%; table 4b prints 5.3%. Tests follow the coefficients. The thresholds come from the [2018 guideline](https://doi.org/10.1161/CIR.0000000000000625). |
+| [Caprini](../src/calculators/caprini.rs) | 63/63 | [Gould et al., tables 7 and 5](https://pmc.ncbi.nlm.nih.gov/articles/PMC3278061/). Isolate each of the 37 factors and check the total and general surgery band. All 63 mutations also fail with overflow checks disabled, so detection does not depend on unsigned subtraction panicking. |
+| [APACHE II](../src/calculators/apache2.rs) | 47/47 | [Wagner and Draper, figure 1, p. 94](https://www.cms.gov/files/document/hcfr-84-supp-091pdf#page=4), cross-checked against the [MSD table](https://www.msdmanuals.com/professional/multimedia/table/acute-physiologic-assessment-and-chronic-health-evaluation-apache-ii-scoring-system). Check physiology points, the oxygenation switch at FiO₂ 0.5, GCS, age and chronic health separately. Input plausibility limits are engine policy. Three renal modifier changes already failed on v0.6.0. |
+
+For the Q models, compile the cited raw C functions with `libm`, giving the three same-named QDiabetes functions per sex distinct names. Set `surv=10`, calculate BMI from the test weight and height in metres, and vary one field at a time from each module's `base` profile. Round only the final percentage to one decimal place. Five changes initially produced the same rounded answers. Additional C profiles exposed all five, including the QDiabetes male model C antipsychotic interaction at age 67 (9.2% became 9.3%) and the QFracture ex-smoker coefficient at age 81 with falls (7.1% became 7.2%).
+
+The remaining new detections include kPa conversion using fixed pressures independent of the engine constant, separate urea and urea nitrogen mass conversions, rejection of invalid concentrations, [KDIGO table 3](https://kdigo.org/wp-content/uploads/2024/03/KDIGO-2024-CKD-Guideline.pdf) A1 classification at zero, and agreement between dose, action and interpretation. Converting two matching urea nitrogen units unnecessarily made an exact 35% FEUrea read as just under 35%. The tests check the existing reporting categories; they do not establish diagnostic performance.
+
+**Replay method.** Read only `MissedMutant` entries from the 16 completed `shard-*-of-16/mutants.out/outcomes.json` files. Check the baseline and `complete.tsv` count per batch and deduplicate by full mutation name. The local `survivors.tsv` records the original diff, category, first failing test and disposition. In disposable checkouts, map each saved replacement to the corresponding current expression, including the ASCVD comparisons moved into `RiskBand::from_percent`. For speed, compile alternative function bodies together and activate one change per test process. Run the relevant module or registry tests and check surviving calculation changes against the full leaf suite. Check the unmodified path before and after. Separately apply 24 representative changes one at a time as source edits, including all four constant mutations and the five rounding-sensitive Q cases. Run the named test before, during and after each change as described above. The replay harness stays out of the engine and CI.
+
+**Reviewed exclusions.** Three NEWS2 low-range match arms return the same three points as the fallback. Two heparin changes affect `IncreaseOnly`, which no ratio selects. Four gestational dating changes affect negative calendar eras outside the supported years; two more change the calendar round-trip guard, but invalid days within 1-31 always change both month and day after the year and month checks. The A-a room-air comparison cannot hit exactly `1e-9`: the adjacent representable FiO₂ values around `0.21 + 1e-9` give differences strictly below and above the tolerance.
+
+**Outstanding review.** Prioritise individual Charlson and PSI/PORT weights, age-specific PECARN required and excluded inputs, LDL unit conversion and QTc formulae. Among the 348 still-passing `compute` mutations there are 150 comparisons, 112 arithmetic changes, 66 logical conditions and 20 branch changes. Two unreachable heparin changes and one equivalent room-air comparison are included in those 348. The other 345 need assessment against the applicable source and supported inputs.
+
 #### Lessons for other projects
 
 - Assert the full observable contract. A right number can carry a wrong label; a right action can carry a wrong quantity. Test them together when users or downstream code see both.
 - Exercise each side of a boundary, each input that can independently trigger refusal, and both the presence and absence of conditional output. In particular, an invalid input that is accidentally rejected downstream may leave the intended guard untested.
-- Start with one named guarantee and one plausible mutation. Widen only to find more worthwhile tests. Prioritise demonstrated changes to output, refusal or user-facing meaning. The sweep produced 831 title, description, reference or schema survivors; check meaningful metadata through shared contracts where possible, rather than freezing prose or treating every survivor as a bug. Equivalent changes, compile failures and timeouts are not evidence of a coverage gap.
+- Start with one named guarantee and one plausible mutation. Prioritise demonstrated changes to output, refusal or user-facing meaning. Check shared metadata contracts across the registry. Equivalent changes, compile failures and timeouts are not evidence of a coverage gap.
 - For an overnight sweep, pin the revision, split the inventory into independent batches, retain the diffs, and check the baseline and outcome count before marking a batch complete. A scheduler exit of zero means the runner finished, not that every mutant was caught. Leave margin before the cutoff and rerun only incomplete batches. Keep the sweep out of routine PR CI; keep the resulting fast regression tests in it.
 
 ### Neonatal calculations

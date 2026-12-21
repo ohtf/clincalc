@@ -301,6 +301,66 @@ mod registry_tests {
     use super::*;
     use std::collections::BTreeMap;
 
+    #[test]
+    fn catalogue_entries_identify_and_explain_the_calculation() {
+        let mut titles = BTreeMap::new();
+        for calc in all() {
+            let name = calc.name();
+            let title = calc.title().trim();
+            assert!(!title.is_empty(), "{name}: missing catalogue title");
+            if let Some(other) = titles.insert(title, name) {
+                panic!("{name} and {other} share a catalogue title: {title}");
+            }
+            assert!(
+                calc.description().split_whitespace().count() >= 2,
+                "{name}: describe the purpose of the calculation"
+            );
+            let reference = calc.reference().trim();
+            assert!(
+                reference.starts_with("https://")
+                    || reference.starts_with("http://")
+                    || reference.split_whitespace().count() >= 2,
+                "{name}: supply a citation or source URL"
+            );
+        }
+    }
+
+    #[test]
+    fn input_schemas_describe_the_fields_exposed_to_callers() {
+        for calc in all() {
+            let name = calc.name();
+            let schema = calc.input_schema();
+            assert_eq!(schema["type"], "object", "{name}: input type");
+            let properties = schema["properties"]
+                .as_object()
+                .unwrap_or_else(|| panic!("{name}: missing input properties"));
+            assert_eq!(
+                properties.is_empty(),
+                calc.tags().contains(&"unavailable"),
+                "{name}: only unavailable calculators should have no input fields"
+            );
+            for (field, definition) in properties {
+                assert!(
+                    definition.as_object().is_some_and(|d| !d.is_empty()),
+                    "{name}: missing schema for {field}"
+                );
+            }
+            if let Some(required) = schema.get("required") {
+                for field in required
+                    .as_array()
+                    .unwrap_or_else(|| panic!("{name}: invalid required list"))
+                {
+                    assert!(
+                        field
+                            .as_str()
+                            .is_some_and(|key| properties.contains_key(key)),
+                        "{name}: undefined required field {field}"
+                    );
+                }
+            }
+        }
+    }
+
     /// Policy: every calculator must declare a non-empty distribution licence
     /// with a reverifiable source URL. This guards the requirement at CI time,
     /// so a new calculator cannot ship without recording the basis on which we
@@ -524,7 +584,12 @@ mod registry_tests {
             .expect("docs/calculators.md has a `## Catalogue` section");
         let mut remaining: BTreeMap<_, _> = all()
             .into_iter()
-            .map(|calc| (calc.name(), calc.tags().contains(&"unavailable")))
+            .map(|calc| {
+                (
+                    calc.name(),
+                    (calc.tags().contains(&"unavailable"), calc.title()),
+                )
+            })
             .collect();
 
         for row in lines.take_while(|line| !line.starts_with("## ")) {
@@ -539,7 +604,7 @@ mod registry_tests {
             else {
                 continue; // The table header and separator are not calculator rows.
             };
-            let unavailable = remaining.remove(name).unwrap_or_else(|| {
+            let (unavailable, title) = remaining.remove(name).unwrap_or_else(|| {
                 panic!("{name}: unknown or duplicate row in docs/calculators.md")
             });
             let expected = if unavailable {
@@ -551,6 +616,11 @@ mod registry_tests {
                 cells.next(),
                 Some(expected.as_str()),
                 "{name}: docs/calculators.md's Try cell is missing or stale"
+            );
+            // The catalogue can expand a short title with clinical context.
+            assert!(
+                cells.next().is_some_and(|cell| cell.starts_with(title)),
+                "{name}: catalogue title should start with {title:?}"
             );
         }
         assert!(

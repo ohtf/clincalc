@@ -983,6 +983,140 @@ mod tests {
         (x * 10.0).round() / 10.0
     }
 
+    #[test]
+    fn single_predictors_match_clinrisk_across_all_six_equations() {
+        // ClinRisk QDiabetes-2018 C (archived src.php in LICENSE), surv=10.
+        // Each row changes just one predictor. Columns are models A, B and C
+        // for women, then men. Female-only terms leave the men's risks unchanged.
+        for (field, value, female, male) in [
+            (
+                "atypical_antipsychotic",
+                json!(true),
+                [6.2, 12.2, 8.1],
+                [6.9, 11.3, 9.8],
+            ),
+            (
+                "regular_steroids",
+                json!(true),
+                [5.9, 13.6, 7.1],
+                [7.9, 13.7, 9.7],
+            ),
+            (
+                "cardiovascular_disease",
+                json!(true),
+                [5.4, 11.5, 7.0],
+                [7.8, 12.2, 9.7],
+            ),
+            (
+                "gestational_diabetes",
+                json!(true),
+                [19.4, 25.3, 17.3],
+                [6.4, 9.9, 8.5],
+            ),
+            (
+                "learning_disability",
+                json!(true),
+                [4.8, 11.4, 6.4],
+                [6.5, 12.1, 9.0],
+            ),
+            (
+                "bipolar_or_schizophrenia",
+                json!(true),
+                [5.9, 11.1, 8.2],
+                [8.0, 12.2, 11.1],
+            ),
+            (
+                "polycystic_ovary_syndrome",
+                json!(true),
+                [6.4, 13.3, 8.3],
+                [6.4, 9.9, 8.5],
+            ),
+            ("statin", json!(true), [6.0, 11.9, 6.6], [7.7, 11.5, 9.0]),
+            (
+                "treated_hypertension",
+                json!(true),
+                [7.0, 12.5, 8.8],
+                [8.8, 12.5, 11.6],
+            ),
+            (
+                "family_history_diabetes",
+                json!(true),
+                [7.4, 14.0, 8.9],
+                [10.5, 15.0, 12.8],
+            ),
+            (
+                "ethnicity",
+                json!("pakistani"),
+                [16.4, 29.5, 12.7],
+                [21.3, 32.8, 18.4],
+            ),
+            (
+                "ethnicity",
+                json!("black_african"),
+                [6.0, 14.9, 6.1],
+                [12.4, 21.8, 12.2],
+            ),
+            (
+                "smoking",
+                json!("ex_smoker"),
+                [4.9, 9.9, 6.4],
+                [7.5, 11.0, 9.5],
+            ),
+            (
+                "smoking",
+                json!("light_smoker"),
+                [6.0, 11.8, 6.9],
+                [8.7, 13.3, 9.7],
+            ),
+            (
+                "smoking",
+                json!("moderate_smoker"),
+                [6.5, 12.8, 7.0],
+                [8.7, 13.6, 9.4],
+            ),
+            (
+                "smoking",
+                json!("heavy_smoker"),
+                [7.7, 14.4, 8.1],
+                [9.8, 14.8, 10.2],
+            ),
+        ] {
+            for (sex, [a, b, c]) in [(Sex::Female, female), (Sex::Male, male)] {
+                let mut input = base(63, sex, 165.0, 74.0);
+                input.townsend = 2.5;
+                let mut request = json!(input);
+                request[field] = value.clone();
+                for (model, glucose, hba1c, expected) in [
+                    ("A", None, None, a),
+                    ("B", Some(5.7), None, b),
+                    ("C", None, Some(40.0), c),
+                ] {
+                    request["fasting_glucose_mmol_l"] = json!(glucose);
+                    request["hba1c_mmol_mol"] = json!(hba1c);
+                    let response = Qdiabetes.calculate(&request).unwrap();
+                    assert_eq!(response.working["model"], model);
+                    assert_eq!(
+                        response.result, expected,
+                        "{sex:?} {model}: {field}={value}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn male_model_c_antipsychotic_age_interaction_matches_clinrisk() {
+        // ClinRisk C: 9.2463464%. At age 63 the same interaction can
+        // change without moving the rounded result.
+        let mut input = base(67, Sex::Male, 165.0, 74.0);
+        input.townsend = 2.5;
+        input.atypical_antipsychotic = true;
+        input.hba1c_mmol_mol = Some(40.0);
+        let outcome = compute(&input).unwrap();
+        assert_eq!(outcome.model, Model::C);
+        assert_eq!(outcome.risk_percent, 9.2);
+    }
+
     // --- Validation against an independent from-source re-implementation ----
     //
     // The reference scores below come from a standalone Python transcription

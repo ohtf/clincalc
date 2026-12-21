@@ -757,6 +757,87 @@ mod tests {
         (x * 10.0).round() / 10.0
     }
 
+    #[test]
+    fn individual_predictors_match_clinrisk_for_both_sexes() {
+        // ClinRisk QRISK3-2017 C (archived src.php in LICENSE), surv=10.
+        // Change one predictor at a time from the same 64-year-old profile.
+        for (field, value, female, male) in [
+            ("atrial_fibrillation", json!(true), 31.2, 35.5),
+            ("atypical_antipsychotic", json!(true), 18.5, 25.2),
+            ("regular_steroids", json!(true), 20.6, 29.5),
+            ("erectile_dysfunction", json!(true), 14.7, 25.3),
+            ("migraine", json!(true), 16.3, 24.7),
+            ("rheumatoid_arthritis", json!(true), 17.8, 26.9),
+            ("ckd_stage_3_5", json!(true), 19.0, 32.1),
+            ("severe_mental_illness", json!(true), 16.5, 25.0),
+            ("sle", json!(true), 20.2, 32.6),
+            ("treated_hypertension", json!(true), 17.1, 25.0),
+            ("type1_diabetes", json!(true), 40.0, 47.6),
+            ("type2_diabetes", json!(true), 26.6, 35.0),
+            ("family_history_chd", json!(true), 18.7, 28.5),
+            ("ethnicity", json!("indian"), 18.9, 28.5),
+            ("ethnicity", json!("pakistani"), 24.3, 33.5),
+            ("ethnicity", json!("bangladeshi"), 19.2, 35.1),
+            ("ethnicity", json!("other_asian"), 15.7, 23.2),
+            ("ethnicity", json!("black_caribbean"), 12.5, 16.3),
+            ("ethnicity", json!("black_african"), 10.1, 15.7),
+            ("ethnicity", json!("chinese"), 10.8, 15.5),
+            ("ethnicity", json!("other_ethnic_group"), 12.5, 17.8),
+            ("smoking", json!("ex_smoker"), 16.3, 24.8),
+            ("smoking", json!("light_smoker"), 21.0, 30.2),
+            ("smoking", json!("moderate_smoker"), 22.6, 31.7),
+            ("smoking", json!("heavy_smoker"), 23.7, 33.6),
+        ] {
+            for (sex, expected) in [(Sex::Female, female), (Sex::Male, male)] {
+                let mut input = base(64, sex);
+                input.townsend = 2.5;
+                let mut request = json!(input);
+                request[field] = value.clone();
+                let response = Qrisk3.calculate(&request).unwrap();
+                assert_eq!(response.result, expected, "{sex:?}: {field}={value}");
+                assert_eq!(response.working["risk_percent"], expected);
+            }
+        }
+    }
+
+    #[test]
+    fn age_interactions_match_clinrisk_at_display_precision() {
+        // The same predictors at age 64 can conceal a changed interaction
+        // after rounding. These C examples distinguish it at one decimal.
+        let mut steroids = base(72, Sex::Female);
+        steroids.regular_steroids = true;
+        let mut family = base(78, Sex::Female);
+        family.family_history_chd = true;
+        let mut smoker = base(56, Sex::Male);
+        smoker.smoking = Smoking::ModerateSmoker;
+        for (mut input, expected) in [(steroids, 30.8), (family, 38.6), (smoker, 22.3)] {
+            input.townsend = 2.5;
+            assert_eq!(compute(&input).unwrap().risk_percent, expected, "{input:?}");
+        }
+    }
+
+    #[test]
+    fn risk_and_interpretation_agree_at_band_changes() {
+        // Risks from the same C source. The labels are ClinCalc's display bands.
+        for (age, sbp, expected, band) in [
+            (64, 163.0, 9.9, "low"),
+            (64, 164.0, 10.0, "moderate"),
+            (77, 123.0, 19.9, "moderate"),
+            (77, 124.0, 20.0, "high"),
+        ] {
+            let mut input = base(age, Sex::Female);
+            input.systolic_bp = sbp;
+            input.systolic_bp_sd = 0.0;
+            let outcome = compute(&input).unwrap();
+            assert_eq!(outcome.risk_percent, expected);
+            assert!(
+                outcome
+                    .interpretation
+                    .contains(&format!("{expected}% ({band} "))
+            );
+        }
+    }
+
     // --- Validation against ClinRisk's original C algorithm -----------------
     //
     // The reference scores below are the `QRISK_C_algorithm_score` values from
@@ -878,8 +959,10 @@ mod tests {
     }
 
     #[test]
-    fn rejects_out_of_range_age() {
+    fn accepts_only_ages_25_through_84() {
         assert!(compute(&base(24, Sex::Male)).is_err());
+        assert!(compute(&base(25, Sex::Male)).is_ok());
+        assert!(compute(&base(84, Sex::Male)).is_ok());
         assert!(compute(&base(85, Sex::Male)).is_err());
     }
 
@@ -889,6 +972,8 @@ mod tests {
         i.height_cm = 0.0;
         assert!(compute(&i).is_err());
         let mut j = base(50, Sex::Male);
+        j.weight_kg = 0.0;
+        assert!(compute(&j).is_err());
         j.weight_kg = -1.0;
         assert!(compute(&j).is_err());
     }

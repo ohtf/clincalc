@@ -638,6 +638,7 @@ mod tests {
         // 5-9 years: anterior_trunk 13.0 + half of right_thigh 8.0 = 17.0
         assert_eq!(dynamic.result, json!(17.0));
         assert_eq!(dynamic.working["age_band"], json!("5_to_9_years"));
+        assert!(dynamic.interpretation.contains("5-9 years"));
     }
 
     #[test]
