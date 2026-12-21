@@ -8,6 +8,21 @@
 //! unit struct implementing [`crate::Calculator`]. Register new calculators in
 //! [`crate::all`].
 
+/// Keep a displayed number on the same side of a cut-off as the value
+/// used for classification. Try hundredths before exposing full precision.
+fn within_band<T: PartialEq>(value: f64, rounded: f64, classify: impl Fn(f64) -> T) -> f64 {
+    let band = classify(value);
+    if classify(rounded) == band {
+        return rounded;
+    }
+    let hundredths = (value * 100.0).round() / 100.0;
+    if classify(hundredths) == band {
+        hundredths
+    } else {
+        value
+    }
+}
+
 pub mod aa_gradient;
 pub mod abcd2;
 pub mod abpi;

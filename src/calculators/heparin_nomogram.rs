@@ -178,6 +178,9 @@ fn action_text(action: AdjustmentAction) -> String {
 
 pub fn build_response(input: &HeparinNomogramInput) -> Result<CalculationResponse, CalcError> {
     let o = compute(input)?;
+    let initial = round0(o.initial_infusion_rate_units_hr);
+    let adjusted = o.adjusted_infusion_rate_units_hr.map(round0);
+    let result = adjusted.unwrap_or(initial);
     let mut working = Map::new();
     if o.adjustment.is_none() {
         working.insert(
@@ -216,38 +219,28 @@ pub fn build_response(input: &HeparinNomogramInput) -> Result<CalculationRespons
         };
         working.insert("adjustment".into(), fields);
     }
-    working.insert(
-        "initial_infusion_rate_units_hr".into(),
-        json!(round0(o.initial_infusion_rate_units_hr)),
-    );
-    if let Some(adjusted) = o.adjusted_infusion_rate_units_hr {
-        working.insert(
-            "adjusted_infusion_rate_units_hr".into(),
-            json!(round0(adjusted)),
-        );
+    working.insert("initial_infusion_rate_units_hr".into(), json!(initial));
+    if let Some(rate) = adjusted {
+        working.insert("adjusted_infusion_rate_units_hr".into(), json!(rate));
     }
 
     let interpretation = match o.adjustment {
         None => format!(
             "Initial dose: bolus {:.0} units, then infuse at {:.0} units/hr ({} units/kg/hr). Check the first aPTT 6 hours after starting and apply the nomogram adjustment from that result. This is a calculation aid reflecting the Raschke nomogram; verify target range and adjustment steps against local protocol.",
             round0(o.initial_bolus_units),
-            round0(o.initial_infusion_rate_units_hr),
+            initial,
             INITIAL_INFUSION_UNITS_PER_KG_PER_HR
         ),
         Some(action) => format!(
-            "aPTT ratio {:.1}x control: {}. New infusion rate approximately {:.0} units/hr. Recheck aPTT 6 hours after any dose change; once two consecutive therapeutic results are obtained, local protocol typically allows less frequent monitoring (e.g. daily). This is a calculation aid; verify against local protocol.",
+            "aPTT ratio {}x control: {}. New infusion rate approximately {result:.0} units/hr. Recheck aPTT 6 hours after any dose change; once two consecutive therapeutic results are obtained, local protocol typically allows less frequent monitoring (e.g. daily). This is a calculation aid; verify against local protocol.",
             input.aptt_ratio.unwrap(),
-            action_text(action),
-            o.adjusted_infusion_rate_units_hr.unwrap_or(0.0)
+            action_text(action)
         ),
     };
 
     Ok(CalculationResponse {
         calculator: NAME.to_string(),
-        result: json!(round0(
-            o.adjusted_infusion_rate_units_hr
-                .unwrap_or(o.initial_infusion_rate_units_hr)
-        )),
+        result: json!(result),
         interpretation,
         working,
         reference: REFERENCE.to_string(),
@@ -308,6 +301,81 @@ mod tests {
         assert_eq!(out.initial_bolus_units, 6400.0);
         assert_eq!(out.initial_infusion_rate_units_hr, 1440.0);
         assert!(out.adjustment.is_none());
+    }
+
+    #[test]
+    fn ratio_action_bolus_and_adjusted_rate_agree_at_cutoffs() {
+        // Raschke et al. (1993); Hirsh et al. (2001), table 5. Use the
+        // trial's therapeutic interval of 1.5-2.3 times control, inclusive.
+        for (ratio, bolus, rate, action, wording) in [
+            (
+                1.19,
+                Some(6400.0),
+                1760.0,
+                "rebolus_and_increase",
+                "rebolus 80",
+            ),
+            (
+                1.2,
+                Some(3200.0),
+                1600.0,
+                "rebolus_and_increase",
+                "rebolus 40",
+            ),
+            (
+                1.49,
+                Some(3200.0),
+                1600.0,
+                "rebolus_and_increase",
+                "rebolus 40",
+            ),
+            (1.5, None, 1440.0, "no_change", "no change"),
+            (2.3, None, 1440.0, "no_change", "no change"),
+            (2.31, None, 1280.0, "decrease", "decrease"),
+            (3.0, None, 1280.0, "decrease", "decrease"),
+            (3.01, None, 1200.0, "hold_then_decrease", "60 minutes"),
+        ] {
+            let r = build_response(&HeparinNomogramInput {
+                weight_kg: 80.0,
+                aptt_ratio: Some(ratio),
+                current_infusion_rate_units_kg_hr: Some(18.0),
+            })
+            .unwrap();
+            let adjustment = &r.working["adjustment"];
+            assert_eq!(adjustment["kind"], action, "{ratio}");
+            assert_eq!(adjustment["bolus_units"].as_f64(), bolus, "{ratio}");
+            assert_eq!(r.result, rate, "{ratio}");
+            assert!(r.interpretation.contains(&format!("{ratio}x control")));
+            assert!(r.interpretation.contains(wording), "{ratio}");
+        }
+    }
+
+    #[test]
+    fn adjusted_rate_is_rounded_once_for_the_result_and_explanation() {
+        let r = build_response(&HeparinNomogramInput {
+            weight_kg: 70.25,
+            aptt_ratio: Some(2.0),
+            current_infusion_rate_units_kg_hr: Some(18.0),
+        })
+        .unwrap();
+        // 70.25 × 18 = 1264.5 units/h. The numeric response rounds up.
+        assert_eq!(r.result, 1265.0);
+        assert_eq!(r.working["adjusted_infusion_rate_units_hr"], r.result);
+        assert!(r.interpretation.contains("1265 units/hr"));
+    }
+
+    #[test]
+    fn rejects_out_of_range_weight_ratio_or_current_rate() {
+        for (weight_kg, ratio, rate) in [(19.9, 2.0, 18.0), (80.0, 0.29, 18.0), (80.0, 2.0, 50.1)] {
+            assert!(
+                compute(&HeparinNomogramInput {
+                    weight_kg,
+                    aptt_ratio: Some(ratio),
+                    current_infusion_rate_units_kg_hr: Some(rate)
+                })
+                .is_err()
+            );
+        }
     }
 
     #[test]

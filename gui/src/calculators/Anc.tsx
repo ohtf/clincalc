@@ -14,7 +14,6 @@ import {
   asNumber,
   asText,
   compact,
-  fmt,
   summaryText,
   useCalculation,
   type CalculatorModule,
@@ -27,8 +26,7 @@ const NEUTROPHILS = { min: 0, max: 100 };
 const BANDS = { min: 0, max: 50 };
 
 const GRADE_COLOUR: Array<[prefix: string, colour: string]> = [
-  ["normal", "teal"],
-  ["CTCAE grade 1", "yellow"],
+  ["Check reference range", "yellow"],
   ["CTCAE grade 2", "orange"],
   ["CTCAE grade 3", "red"],
   ["CTCAE grade 4", "red"],
@@ -38,7 +36,7 @@ const colourOf = (band: string) =>
 
 const siText = (v: unknown) => {
   const perUl = asNumber(v);
-  return perUl === null ? "" : ` (${(perUl / 1000).toFixed(2)} x10⁹/L)`;
+  return perUl === null ? "" : `${perUl / 1000} x10⁹/L`;
 };
 
 function AncCalculator() {
@@ -64,7 +62,7 @@ function AncCalculator() {
       icon={IconMicroscope}
       title="Absolute neutrophil count"
       badge="Neutropenia"
-      description="Absolute neutrophil count from the white cell count and differential (neutrophils plus band forms), graded with CTCAE v5.0. Fever with a low count may be febrile neutropenia, a medical emergency."
+      description="CTCAE v5.0 grades 2-4 use the absolute count. Grade 1 requires the laboratory reference range. Fever with a low count may be febrile neutropenia, a medical emergency."
       onReset={() => {
         setWbc(null);
         setNeutrophils(null);
@@ -110,24 +108,17 @@ function AncCalculator() {
         const band = asText(r.working.band);
         return (
           <ScoreTile
-            value={fmt(r.result, 0)}
+            value={asText(r.result)}
             unit="cells/µL"
             colour={colourOf(band)}
             badge={band.split(" (")[0]}
           />
         );
       }}
-      details={(r) => {
-        const perUl = asNumber(r.result);
-        return (
-          perUl !== null && (
-            <Facts items={[["In SI units", `${(perUl / 1000).toFixed(2)} x10⁹/L`]]} />
-          )
-        );
-      }}
+      details={(r) => <Facts items={[["In SI units", siText(r.result)]]} />}
       summary={(r) =>
         summaryText({
-          heading: `ANC ${fmt(r.result, 0)} cells/µL${siText(r.result)} - ${asText(r.working.band)}`,
+          heading: `ANC ${asText(r.result)} cells/µL (${siText(r.result)}) - ${asText(r.working.band)}`,
           interpretation: r.interpretation,
           findingsTitle: "Full blood count",
           findings: [
