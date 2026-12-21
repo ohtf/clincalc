@@ -7,6 +7,10 @@ SPDX-License-Identifier: CC-BY-SA-4.0
 
 This distribution contains third-party-derived clinical modules and runtime dependencies. The complete corresponding source is available from the [clincalc repository](https://github.com/ohtf/clincalc). Full licence texts are distributed in `LICENSES/`.
 
+## Atkinson Hyperlegible
+
+The desktop GUI and web playground bundle Atkinson Hyperlegible Next and Atkinson Hyperlegible Mono under the SIL Open Font License 1.1. Copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors and The Atkinson Hyperlegible Mono Project Authors, respectively. The builds include each family's copyright and licence in `fonts/<family>/OFL.txt`. The source files and notices are in [docs/assets/fonts](docs/assets/fonts/).
+
 ## ClinRisk algorithms
 
 The QRISK3 and QFracture modules are derivative ports of source released by ClinRisk Ltd. under LGPL-3.0-or-later. Those modules retain that licence rather than the AGPL-3.0-or-later licence used by original clincalc code.
