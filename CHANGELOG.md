@@ -214,6 +214,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 
 ### Fixed
 
+- **gui**: Keep the Tauri API compatible with the desktop runtime and check both locks in CI ([7e4a184](https://github.com/ohtf/clincalc/commit/7e4a1846906bac2e1e6f40d9a287ee4973eca99b))
+
 - **release**: Preserve reviewed dependency versions when bumping ClinCalc ([701eb0a](https://github.com/ohtf/clincalc/commit/701eb0a7028f442563f31abbc73e10621019fa9c))
 
 - **python**: Sync the bundled third-party notices with the repository ([e089f21](https://github.com/ohtf/clincalc/commit/e089f21aaf0a2a6f309e03fc4f6a2fbe95341fd6))
