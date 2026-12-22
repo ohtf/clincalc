@@ -4,6 +4,16 @@ All notable changes to `calc` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [SemVer](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.1] - 2026-12-22
+
+### Fixed
+
+- **calc**: Score Rockall at 100 bpm and correct osmolar gap and NPI reporting ([97e8436](https://github.com/ohtf/clincalc/commit/97e8436e29516f2d233a2f2fe5afc6e531a3836f))
+
+- **calc**: Restrict PSI to adults, remove unsupported Charlson survival estimates and correct QTc reporting ([32a4a3a](https://github.com/ohtf/clincalc/commit/32a4a3a9a87c50668220db6c276c8f210063b4fd))
+
+- **calc**: Correct ANC grading, reject overlapping Caprini ages and align reported results ([598fa6b](https://github.com/ohtf/clincalc/commit/598fa6becee32cb7597ad9d9310fda5cbfbf429f))
+
 ## [0.6.0] - 2026-12-21
 
 ### Added
