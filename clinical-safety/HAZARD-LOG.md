@@ -1,4 +1,5 @@
 ---
+risk-scheme: "./SAFETY-PLAN.md#risk-scheme"
 hazards:
   - id: H001
     description: "Incorrect scoring logic - a calculator's compute() diverges from its cited primary-source algorithm and returns a wrong score"
@@ -55,15 +56,16 @@ hazards:
     date-raised: "2026-07-03"
     date-closed:
   - id: H004
-    description: "Optional predicate silently defaulted - an omitted clinician-asserted input is treated as false/zero and changes the score"
-    cause: "An optional boolean/enum predicate defaults on deserialization when the caller intended 'unknown', not 'absent'; the difference between 'not asserted' and 'asserted false' is collapsed"
-    effect: "The score is computed as if a risk factor were confirmed absent when it was merely not entered, biasing the result low"
+    description: "An unassessed finding is treated as absent or zero"
+    cause: "Deserialisation defaults or an untouched form supplies false for unknown findings, even when the JSON key is required"
+    effect: "A plausible result or recommendation prompts inappropriate reassurance, imaging or treatment"
     severity: 2
     likelihood: 3
     risk: high
     controls:
       - C009
       - C010
+      - C025
     residual-severity: 2
     residual-likelihood: 4
     residual-risk: medium
@@ -213,26 +215,60 @@ hazards:
     cso-reviewed: false
     date-raised: "2026-09-12"
     date-closed:
+  - id: H013
+    description: "A correct score carries an unsupported clinical interpretation or action"
+    cause: "A cohort estimate becomes an individual prognosis, or an incomplete rule is presented as a current pathway. A badge or edited summary can lose important qualifications."
+    effect: "False reassurance, missed urgent assessment, inappropriate discharge, unnecessary imaging or inappropriate treatment may cause serious harm or death"
+    severity: null
+    likelihood: null
+    risk: null
+    controls: [C013, C016, C017, C024]
+    residual-severity: null
+    residual-likelihood: null
+    residual-risk: null
+    status: open
+    cso-reviewed: false
+    date-raised: "2026-12-22"
+    date-closed:
+    owner: "Maintainer (engineering); CSO appointment pending"
+    evidence: "./interpretation-review.md"
+  - id: H014
+    description: "A dose or rate is applied in the wrong treatment phase"
+    cause: "Incomplete adjustment inputs trigger an initial dose, or a copied rate loses the required hold, timing or prior treatment context"
+    effect: "Repeat heparin bolus, premature restart or excess fluid administration could cause major bleeding, fluid overload or death"
+    severity: null
+    likelihood: null
+    risk: null
+    controls: [C007, C013, C024, C026]
+    residual-severity: null
+    residual-likelihood: null
+    residual-risk: null
+    status: open
+    cso-reviewed: false
+    date-raised: "2026-12-22"
+    date-closed:
+    owner: "Maintainer (engineering); CSO appointment pending"
+    evidence: "./interpretation-review.md"
 
 controls:
   - id: C001
-    description: "Scoring is verified against the primary source and implemented from the cited publication, never reverse-engineered from a competitor's implementation (AGENTS.md mandate). Adding a calculator requires the algorithm to be traced to its publication."
+    description: "Authoring rules require primary-source implementation and verification. Complete independent verification remains outstanding."
   - id: C002
-    description: "Every calculator carries literature-vector unit tests: published worked examples run through compute() and asserted against the source's own stated result. CI (cargo test) must be green before merge."
+    description: "Regression tests use published examples where available, independently derived expectations and synthetic cases. Complete coverage by published examples has not been established."
   - id: C003
-    description: "license() is a required trait method returning a licence with an http(s) evidence URL; a registry test rejects any calculator that omits it. The provenance of every shipped algorithm is always on record and re-checkable from the cited source."
+    description: "A registry test checks for a licence and HTTP(S) evidence URL. Reviewers must verify the destination, rights and applicability separately."
   - id: C004
-    description: "input_schema() (JSON Schema) declares each input's type, units, and permitted values, exposed via `clincalc calc <name> --schema` and to any MCP/GUI host, so the expected unit is machine-discoverable rather than assumed."
+    description: "The CLI and hosts expose JSON Schema types, descriptions and constraints. Units may be encoded in names or prose."
   - id: C005
     description: "Strongly-typed Input structs (serde::Deserialize with deny_unknown_fields) reject wrong-shape and unknown input at the boundary; malformed, misspelled, or wrong-type input returns CalcError::InvalidInput rather than being silently ignored or coerced. A registry test enforces this for every closed schema."
   - id: C006
-    description: "Per-calculator documentation states the expected unit for every numeric input. The governed input-definition system (spec/calculator-input-definitions.md) is the planned single source of truth for what each input means and the unit it carries."
+    description: "Review the units stated in documentation and forms against primary sources. Complete coverage has yet to be checked."
   - id: C007
-    description: "Range, eligibility, and administration-context validation at typed deserialization and compute() boundaries returns CalcError::InvalidInput for physiologically implausible or out-of-population inputs rather than scoring them. Each calculator's valid domain is derived from its primary source; for example, ASRS requires confirmation of adult age and its six-month recall period, CURB-65 rejects ages below 18, PERC requires confirmation of clinician gestalt below 15%, and NYHA requires attestation of defined or presumed cardiac disease."
+    description: "Range and eligibility checks vary by calculator. Examples include age limits, PERC pretest probability and NYHA cardiac disease. Check schema limits against runtime behaviour."
   - id: C008
-    description: "Enumerated and boolean predicates constrain the input domain by construction; free numeric inputs are bounded by schema minimum/maximum so out-of-range values are rejectable at the schema layer."
+    description: "Enumerations and booleans constrain values. Numeric bounds vary by schema and need separate runtime enforcement."
   - id: C009
-    description: "The governed input-definition system centralises the meaning of each clinician-asserted predicate, so 'not asserted' and 'asserted false' are defined explicitly and not collapsed by accident."
+    description: "Governed definitions document selected predicates. A required boolean alone cannot distinguish an unreviewed default from a confirmed negative."
   - id: C010
     description: "Required inputs are marked required in the schema and in the typed Input; a missing required input fails deserialization (CalcError::InvalidInput) rather than defaulting to a scored value."
   - id: C011
@@ -240,19 +276,19 @@ controls:
   - id: C012
     description: "The docs catalogue (docs/calculators.md) and per-calculator reference disambiguate similarly-named scores, each stating its distinct indication and primary source."
   - id: C013
-    description: "CalculationResponse returns a human-readable interpretation alongside every numeric result, plus a working map giving the step-by-step breakdown - the number never travels alone within the engine's own output."
+    description: "CalculationResponse carries an interpretation and calculator-specific working. Hosts can still discard these or display the result in isolation."
   - id: C014
     description: "reference (the primary citation), the entered inputs, and a clincalc version stamp are all carried in the clipboard summary (to_summary_text) and the CLI's text/Markdown output, so a pasted result names the guideline, engine version, and inputs it came from, not just the reference (ENG-006.6)."
   - id: C015
-    description: "Documentation (README, docs/how-it-works.md) states that calc outputs are decision aids, not autonomous clinical decisions; the responsible clinician remains accountable for interpretation and action."
+    description: "The README limits use to development, research, education and evaluation and warns against sole reliance for individual care."
   - id: C016
-    description: "Each calculator's reference() cites its primary source/guideline and license() evidences it with a URL, so the exact algorithm version in force is identifiable and re-checkable against the current publication."
+    description: "Check algorithm references against primary publications. A licence evidence URL does not establish the accuracy or currency of clinical claims."
   - id: C017
-    description: "CHANGELOG.md, SemVer, and a single-sourced workspace version track changes; a review cadence (owned by the CSO) periodically re-checks each calculator against its current published guideline."
+    description: "Version history tracks changes. Periodic CSO-led guideline review is proposed and not yet operating."
   - id: C018
-    description: "Literature-vector tests include boundary cases that exercise each banding cutoff, so a threshold flip is caught by a failing test."
+    description: "Boundary tests exercise selected cutoffs, including cases where display rounding could change the apparent band."
   - id: C019
-    description: "Integer arithmetic is used for integer scores; explicit banding/threshold tests assert the correct band on both sides of each cutoff."
+    description: "Use integer points where appropriate and test both sides of thresholds. Complete cutoff coverage remains unverified."
   - id: C020
     description: "Regression-derived estimates with poor individual agreement are labelled as estimates rather than measurements, retain later validation evidence in every interpretation, exclude unsupported diagnostic cut-points, and constrain inputs to an evidence-supported validation envelope. Jackson-Pollock additionally requires exactly the sex-specific measurement sites and rejects three-site sums above the later-validated 120 mm boundary."
   - id: C021
@@ -261,6 +297,12 @@ controls:
     description: "Skeletal Muscle Mass Index requires age of at least 65 years and whole-body DXA-derived appendicular lean mass with contemporaneous measured height and weight; reports EWGSOP2 and FNIH threshold classifications separately without a normal or overall diagnostic label; and states that muscle quantity alone cannot diagnose or exclude sarcopenia."
   - id: C023
     description: "Resistance-training protein intake requires an adult healthy, non-energy-restricted source-context attestation; reports the authors' prudent 2.2 g/kg/day amount separately from the exploratory 1.62 g/kg/day breakpoint and full confidence interval; retains p value, R-squared, studied intake range, and population limits; and states that the confidence interval is not a target range and 2.2 g/kg/day is not a safety ceiling."
+  - id: C024
+    description: "Check interpretation, working, form, summary and catalogue against source population, endpoint, time horizon, exceptions and guideline version. Partial evidence in interpretation-review.md. Independent clinical review outstanding."
+  - id: C025
+    description: "Withhold results and copyable text until explicit review on affected forms. Invalidate review on edits and reset. Other hosts and partially completed forms still need assessment."
+  - id: C026
+    description: "Require paired heparin adjustment observations, distinguish hold and bolus context, and label historical burn estimates from injury. Hosts must separately establish phase, prior treatment and local protocol. Workflow review outstanding."
 ---
 
 # Hazard Log - clincalc
@@ -276,24 +318,24 @@ controls:
 | **Project** | clincalc - open library of clinical calculators |
 | **Classification** | PUBLIC (open-source project) |
 | **Status** | DRAFT |
-| **Version** | 0.1.6 |
+| **Version** | 0.1.7 |
 | **Created Date** | 2026-07-03 |
-| **Last Modified** | 2026-09-13 |
+| **Last Modified** | 2026-12-22 (engineering) |
 | **Review Cycle** | Monthly (hazard logs are *living* documents) |
-| **Next Review Date** | 2026-09-30 |
-| **Owner** | Marcus Baw, Maintainer / Product Owner (Baw Medical Ltd) |
+| **Next Review Date** | 2026-09-30 (overdue) |
+| **Owner** | Marcus Baw, maintainer (engineering follow-up for all hazards); clinical ownership pending |
 | **Reviewed By** | [PENDING - CSO] |
 | **Approved By** | [PENDING - CSO] |
 | **Distribution** | Public (repository) |
 
-## Risk scoring scales (DCB0129 convention)
+## Local risk scoring scales
 
 - **Severity**: `1` Catastrophic | `2` Major | `3` Considerable | `4` Significant | `5` Minor
 - **Likelihood**: `1` Very High | `2` High | `3` Medium | `4` Low | `5` Very Low
 - **Risk level**: `unacceptable` | `high` | `medium` | `low`
 - **Status**: `open` | `mitigated` | `accepted` | `closed`
 
-> ⚠️ **Numbering direction.** These severity/likelihood numbers follow the *SAFETY.md spec's* ordinal labels (`severity:1` = Catastrophic … `severity:5` = Minor; `likelihood:1` = Very High … `likelihood:5` = Very Low) - so here **1 = most severe / most likely, 5 = least**. That is the reverse of a typical 5×5 risk register (including ArcKit's own Orange Book-based `/arckit:risk`, where higher = worse), so take care when cross-referencing. Note that DCB0129 *itself* does **not** number these axes - the standard uses the word categories above and reserves 1-5 for the resulting **risk rating**, where 5 = unacceptable. Do not read a severity/likelihood number here as a DCB0129 risk-rating number.
+**1 is worst on both axes.** See the [local scheme](SAFETY-PLAN.md#risk-scheme). H001-H012 retain the original draft ratings, including H004 whose scope has expanded. All require reassessment. Null ratings for H013 and H014 mean pending clinical assessment. No rating has been accepted. Controls include proposed and partial measures. See [engineering evidence](engine-findings-review.md) and [interpretation review](interpretation-review.md).
 
 ---
 
@@ -306,7 +348,7 @@ controls:
 | H001 | Incorrect scoring logic vs cited primary source | 2 | 3 | HIGH | C001, C002, C003 | LOW | Open |
 | H002 | Input unit / scale mismatch scored on raw number | 2 | 3 | HIGH | C004, C005, C006 | MEDIUM | Open |
 | H003 | Out-of-range / implausible / out-of-population input accepted and scored | 3 | 3 | MEDIUM | C005, C007, C008 | LOW | Open |
-| H004 | Optional predicate silently defaulted, biasing score | 2 | 3 | HIGH | C009, C010 | MEDIUM | Open |
+| H004 | Unassessed finding treated as absent or zero | 2 | 3 | HIGH | C009, C010, C025 | MEDIUM | Open |
 | H005 | Wrong calculator selected (identity confusion) | 2 | 4 | MEDIUM | C011, C012 | LOW | Open |
 | H006 | Naked result copied without interpretation / inputs | 3 | 3 | MEDIUM | C013, C014, C015 | MEDIUM | Open |
 | H007 | Guideline drift - engine computes superseded algorithm | 2 | 4 | MEDIUM | C016, C017 | LOW | Open |
@@ -315,38 +357,43 @@ controls:
 | H010 | Preliminary cohort maximum mistaken for a diagnostic or biological threshold | 3 | 3 | MEDIUM | C013, C015, C021 | MEDIUM | Open |
 | H011 | Muscle-quantity threshold classification mistaken for a standalone sarcopenia diagnosis or exclusion | 3 | 3 | MEDIUM | C013, C015, C022 | MEDIUM | Open |
 | H012 | Exploratory protein-intake breakpoint mistaken for a validated target range, individual requirement, or safety ceiling | 3 | 3 | MEDIUM | C003, C007, C013, C023 | MEDIUM | Open |
+| H013 | Correct score with unsupported interpretation or action | Pending | Pending | Pending | C013, C016, C017, C024 | Pending | Open |
+| H014 | Dose or rate applied in the wrong treatment phase | Pending | Pending | Pending | C007, C013, C024, C026 | Pending | Open |
 
 ## Controls
 
 | ID | Description |
 |---|---|
-| C001 | Scoring verified against primary source; implemented from the cited publication, never reverse-engineered (AGENTS.md mandate) |
-| C002 | Literature-vector unit tests per calculator; CI (`cargo test`) green before merge |
+| C001 | Primary-source implementation and verification required; independent coverage incomplete |
+| C002 | Published, independently derived and synthetic cases; coverage by published examples unverified |
 | C003 | `license()` mandatory with http(s) evidence URL; registry test rejects calculators lacking it |
-| C004 | `input_schema()` declares type, units, permitted values; exposed via `--schema` and to MCP/GUI hosts |
+| C004 | JSON Schema types, descriptions and constraints; units may be in names or prose |
 | C005 | Typed `Input` structs reject wrong-shape and unknown input; a registry test enforces closed schemas; `CalcError::InvalidInput` surfaced, no silent ignore/coercion |
-| C006 | Per-calculator documentation of expected units; governed input-definition system as planned single source of truth |
-| C007 | Range, eligibility, and administration-context validation at typed deserialization and `compute()` boundaries rejects implausible or out-of-population inputs, including explicit assessment-context attestations for PERC and NYHA |
-| C008 | Enum/boolean predicates constrain domain; numeric inputs bounded by schema `minimum`/`maximum` |
-| C009 | Governed input-definition system defines each clinician-asserted predicate; 'not asserted' ≠ 'asserted false' |
+| C006 | Review expected units in documentation and forms against sources; coverage unverified |
+| C007 | Calculator-specific limits and context checks, including PERC and NYHA; verify schema and runtime behaviour |
+| C008 | Enum and boolean constraints; numeric bounds vary and need runtime checks |
+| C009 | Definitions for selected predicates; booleans cannot establish that a finding was assessed |
 | C010 | Required schema fields; missing required input fails deserialization rather than defaulting |
 | C011 | Unique stable `name()`/`title()`/`description()`; central tag taxonomy (`tags.rs`); `clincalc list --tag` |
 | C012 | Docs catalogue (`docs/calculators.md`) + per-calculator reference disambiguate similar scores |
 | C013 | `CalculationResponse.interpretation` + `working` returned with every numeric `result` |
 | C014 | `reference`, entered inputs, and a version stamp all carried in the clipboard summary (`to_summary_text`) and CLI text/Markdown output |
-| C015 | Documentation states outputs are decision aids, not autonomous decisions; clinician remains responsible |
-| C016 | Per-calculator `reference()` cites primary source; `license()` evidence URL identifies the algorithm version |
-| C017 | CHANGELOG + SemVer + single-sourced version; CSO-owned review cadence against current guidelines |
-| C018 | Boundary-case literature vectors exercise banding cutoffs; a threshold flip fails a test |
-| C019 | Integer arithmetic for integer scores; explicit banding tests on both sides of each cutoff |
+| C015 | README limits use to development, research, education and evaluation |
+| C016 | Check algorithm references independently of licence evidence |
+| C017 | Version history; periodic CSO-led guideline review pending |
+| C018 | Selected boundary and display rounding tests |
+| C019 | Integer points where appropriate; coverage of both sides of every cutoff unverified |
 | C020 | Poor-agreement regression outputs are labelled as estimates, carry later validation limitations, omit unsupported diagnostic cut-points, and use evidence-supported input envelopes; Jackson-Pollock requires exact sex-specific sites and a three-site sum <=120 mm |
 | C021 | FFMI retains the Kouri male-athlete subgroup's observed maximum only as preliminary study context, emits no threshold classification or natural-limit flag, and states that it is not diagnostic, a biological limit, or proof of steroid use |
 | C022 | SMI requires age >=65, whole-body DXA ALM, and contemporaneous measured height/weight; reports EWGSOP2 and FNIH classifications separately without a normal or overall diagnostic label; states that muscle quantity alone cannot diagnose or exclude sarcopenia |
 | C023 | Protein intake requires an adult healthy, non-energy-restricted source-context attestation; separates the prudent 2.2 g/kg/day amount from the uncertain breakpoint; retains model and population limits; states that the CI is not a target range and 2.2 is not a safety ceiling |
+| C024 | Review claims and exceptions across engine and surfaces against sources; partial coverage |
+| C025 | Require explicit review on affected forms and invalidate confirmation after changes or reset |
+| C026 | Check heparin adjustment pairs and display treatment context; distinguish historical burn estimates from current rates |
 
 ---
 
-## Hazards deliberately assessed as not applicable
+## Hazards outside the pure engine
 
 The `clincalc` engine (with `default-features = false`) is a **strict leaf** - pure, stateless, no I/O, no clocks, no randomness, no global state, no persistence, no network. Several hazards common to NHS digital-health products therefore do **not** arise in the manufacturer scope of this engine and are recorded here so their absence is a documented judgement, not an omission:
 
@@ -356,7 +403,7 @@ The `clincalc` engine (with `default-features = false`) is a **strict leaf** - p
 - **Missing audit trail** - `to_summary_text()` is deliberately timestamp-free and the engine keeps no log; audit is the responsibility of the recording host (e.g. GitEHR).
 - **Data-integrity loss on write** - the engine performs no writes.
 
-These hazards **re-enter scope at the deployment / host boundary** - i.e. whichever application embeds the engine (GitEHR, the Tauri GUI, an MCP host) and stores or transmits the result. They belong in the **DCB0160 deployer** safety case for that host, not in this manufacturer log. See `SAFETY-CASE.md` §2 (Scope) and the deployment assumptions.
+These hazards require assessment for first-party interfaces as well as downstream applications that collect, display, store or transmit results. A deployment assessment cannot substitute for review of the supplied software. See [case scope](SAFETY-CASE.md#2-scope).
 
 ---
 
@@ -367,19 +414,14 @@ These hazards **re-enter scope at the deployment / host boundary** - i.e. whiche
 - Re-render the Markdown tables below the frontmatter
 - Have the CSO review each new hazard before flipping `cso-reviewed: true`
 - Move hazards through statuses (`open` → `mitigated` → `closed`) as controls are evidenced
-- For accepted residual risks above `low`, capture the acceptance rationale in `SAFETY-CASE.md` §5
+- Record every acceptance and its rationale in `SAFETY-CASE.md` §5
 
 ---
 
 ## Important
 
-These twelve hazards are a **starter set** adapted to a stateless clinical-calculator engine. They are not a substitute for project-specific hazard identification by a qualified CSO and clinical SMEs, and they should be revisited per calculator - a high-stakes score (e.g. one that drives anticoagulation, sepsis escalation, or triage) may warrant its own hazards beyond the engine-wide set here. **A short hazard log is more often a sign of insufficient analysis than of a safe product.**
+This initial register needs clinical review by calculator and surface, especially for anticoagulation, triage, sepsis and dosing. Record additional hazards separately where a shared entry would conceal different harms or controls.
 
 ---
 
-**Generated by**: ArcKit `/arckit:uk-nhs-dcb0129` command
-**Generated on**: 2026-07-03
-**ArcKit Version**: arckit-uk-nhs 5.0.3
-**Project**: calc
-**Model**: Claude Opus 4.8
-**Spec lineage**: [Marcus Baw SAFETY.md v2.0.0-draft](https://github.com/pacharanero/SAFETY.md)
+See the [root overview](../SAFETY.md) for the current specification reference and missing assurance work.

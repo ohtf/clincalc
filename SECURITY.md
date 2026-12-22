@@ -24,7 +24,7 @@ This policy covers the code in this repository: the `clincalc` Rust engine and C
 
 ## Clinical-safety note
 
-`clincalc` computes clinical scores. A vulnerability that could cause a wrong result to be returned silently, or that could let an attacker alter scoring logic, input validation, or licence/schema metadata, has clinical-safety implications as well as security ones - flag this explicitly in your report. See `clinical-safety/SAFETY.md` for how `clincalc` documents its clinical safety position; a safety-relevant security report will be cross-linked from the hazard log once triaged.
+`clincalc` computes clinical scores. A vulnerability that could cause a wrong result to be returned silently, or that could let an attacker alter scoring logic, input validation, or licence/schema metadata, has clinical-safety implications as well as security ones - flag this explicitly in your report. See the [clinical safety file](SAFETY.md). Record relevant hazards without exposing confidential report details.
 
 ## Disclosure
 

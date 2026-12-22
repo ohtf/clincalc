@@ -2,7 +2,7 @@
 
 Open source, community-auditable clinical calculators. One Rust crate is the scoring engine; every surface - CLI, Python package, MCP tool, REST API, desktop GUI, web UI, and embeddable Rust library - is driven from that single source of truth.
 
-A score is computed once, in the core library, and the result is identical wherever it appears. Every calculator cites primary literature, is tested against published vectors, and records the licence it is distributed under.
+The interfaces share one scoring engine. Calculators include references and licence information. Tests cover published and synthetic cases. The [clinical safety file](SAFETY.md) records known hazards and outstanding reviews.
 
 > **Development status:** `clincalc` is published for software development, research, education, and evaluation. It is not a finished medical device and must not be used on its own to make decisions about an individual patient's care. Anyone incorporating it into a product or deploying it for clinical use is responsible for that product or deployment's clinical-safety and regulatory obligations.
 

@@ -26,6 +26,8 @@ Use a decimal point for measurements. The form rejects entries such as `<10`, `1
 
 FeverPAIN starts without a score. Review all five criteria and tick those that apply. If none do, select **None apply** to calculate 0/5. Clearing the last tick leaves the form incomplete.
 
+Where a checklist asks you to confirm review, check every criterion first. Leave the form incomplete if a required finding is unknown. Editing the inputs or resetting the form clears confirmation. A separate JSON request does not confirm a form. See the [interpretation review](../clinical-safety/interpretation-review.md) for affected forms and limitations.
+
 **Copy form summary** copies the editable preview, including the reference and engine version unless you edit them out. Changing the form keeps your previous edits in a read-only comparison until you discard them. Reset asks before clearing changed fields or an edited summary. Switching calculators asks before deleting an edited summary. Leaving the page clears local drafts.
 
 **Template** shows the required JSON shape. Replace the quoted placeholders with values or complete the form. **Following form** shows the current request and response. Editing the request switches to **Independent JSON**. Run it with Ctrl+Enter or Command+Enter. **Restore from form** discards the experiment and shows the latest form request or the empty template. The form and its clipboard summary never use a manual JSON result.
