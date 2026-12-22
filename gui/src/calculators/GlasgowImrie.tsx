@@ -12,7 +12,7 @@ import {
   YesNoField,
   fmt,
   summaryText,
-  useCalculation,
+  useReviewedCalculation,
   type CalculatorModule,
 } from "../kit";
 
@@ -48,7 +48,7 @@ const noneTicked = (): Criteria => Object.fromEntries(ALL.map((c) => [c.key, fal
 
 function GlasgowImrieCalculator() {
   const [criteria, setCriteria] = useState<Criteria>(noneTicked);
-  const calc = useCalculation("glasgow_imrie", criteria);
+  const calc = useReviewedCalculation("glasgow_imrie", criteria);
 
   const field = (c: { key: Key; label: string; hint?: string }) => (
     <YesNoField

@@ -10,7 +10,7 @@ import {
   Facts,
   YesNoField,
   summaryText,
-  useCalculation,
+  useReviewedCalculation,
   type CalculatorModule,
 } from "../kit";
 
@@ -67,7 +67,7 @@ const indicated = (v: unknown) => (v === true ? "indicated" : "not indicated");
 
 function OttawaAnkleCalculator() {
   const [criteria, setCriteria] = useState<Criteria>(noneTicked);
-  const calc = useCalculation("ottawa_ankle", criteria);
+  const calc = useReviewedCalculation("ottawa_ankle", criteria);
 
   const field = (c: Criterion) => (
     <YesNoField

@@ -149,11 +149,6 @@ function oneDecimal(v: unknown): string {
   return n === null ? "" : n.toFixed(1);
 }
 
-function riskColour(risk: number): string {
-  if (risk >= 20) return "red";
-  if (risk >= 10) return "yellow";
-  return "teal";
-}
 
 export function Qrisk3Calculator() {
   const [age, setAge] = useState<number | null>(null);
@@ -180,8 +175,8 @@ export function Qrisk3Calculator() {
     ["smoking", "smoking", !smoking],
     ["height", "height", !positive(height)],
     ["weight", "weight", !positive(weight)],
-    ["ratio", "cholesterol / HDL ratio", !inRange(ratio, 0)],
-    ["sbp", "systolic BP", !inRange(systolic, 0)],
+    ["ratio", "cholesterol / HDL ratio", !inRange(ratio, 1)],
+    ["sbp", "systolic BP", !positive(systolic)],
     ["sd", "systolic BP SD", !inRange(systolicSd, 0)],
     [townsendMode === "known" ? "townsend" : "known", "Townsend score", townsendValue === null],
     ["diabetes", "diabetes status", !diabetes],
@@ -317,7 +312,7 @@ export function Qrisk3Calculator() {
               hint="Use the ratio, not separate lipids"
               value={ratio}
               onChange={setRatio}
-              min={0}
+              min={1}
               step={0.1}
               decimals={1}
             />
@@ -327,12 +322,13 @@ export function Qrisk3Calculator() {
               unit="mmHg"
               value={systolic}
               onChange={setSystolic}
+              positive
               min={0}
             />
             <NumberField
               id="qrisk-sd"
               label="Systolic BP SD"
-              hint="0 if unknown - not the BP itself"
+              hint="Use at least two readings. Zero means identical readings. Leave blank if unknown."
               unit="mmHg"
               value={systolicSd}
               onChange={setSystolicSd}
@@ -384,13 +380,13 @@ export function Qrisk3Calculator() {
         </>
       }
       result={(r) => {
-        const risk = asNumber(r.result) ?? 0;
+        const excluded = r.working.known_ng238_exclusion === true;
         return (
           <ScoreTile
-            value={oneDecimal(r.result)}
+            value={asText(r.result)}
             unit="%"
-            colour={riskColour(risk)}
-            badge={risk >= 10 ? "NICE threshold met" : "Below 10%"}
+            colour={excluded ? "yellow" : "blue"}
+            badge={excluded ? "Outside NICE risk scoring" : "Check NICE eligibility"}
           />
         );
       }}
@@ -405,7 +401,7 @@ export function Qrisk3Calculator() {
       summary={(r) => {
         const selected = CONDITIONS.filter((c) => conditions[c.key]).map((c) => `- ${c.label}`);
         return summaryText({
-          heading: `QRISK3 10-year CVD risk: ${oneDecimal(r.result)}%`,
+          heading: `QRISK3 10-year CVD risk: ${asText(r.result)}%`,
           interpretation: r.interpretation,
           extra: [
             `Age/sex: ${age} years, ${sex}`,

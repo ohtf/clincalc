@@ -9,6 +9,7 @@ import {
   Box,
   Button,
   Card,
+  Checkbox,
   Divider,
   Group,
   Loader,
@@ -124,6 +125,7 @@ export function CalculatorPage({
   }, []);
 
   function reset() {
+    calc.review?.setChecked(false);
     setConfirmReset(false);
     setDraft(null);
     setResetCount((n) => n + 1);
@@ -211,6 +213,14 @@ export function CalculatorPage({
               </>
             )}
             {form}
+            {calc.review && (
+              <Checkbox
+                size="md"
+                label={calc.review.label}
+                checked={calc.review.checked}
+                onChange={(event) => calc.review?.setChecked(event.currentTarget.checked)}
+              />
+            )}
             {!bookmark?.linked && bookmark?.controls}
           </Stack>
         </Card>
@@ -235,7 +245,10 @@ export function CalculatorPage({
             </Text>
             <Box aria-live="polite" aria-atomic="true" aria-label={`${title} result`}>
               {input === null && (
-                <Text c="dimmed" size="sm">{invalid ? "Check the highlighted values before calculating." : incomplete}</Text>
+                <Text c="dimmed" size="sm">
+                  {invalid ? "Check the highlighted values before calculating."
+                    : calc.review ? "Review the entries and tick the confirmation to calculate." : incomplete}
+                </Text>
               )}
               {response && !error && result(response)}
             </Box>

@@ -11,7 +11,7 @@ import {
   YesNoField,
   fmt,
   summaryText,
-  useCalculation,
+  useReviewedCalculation,
   type CalculatorModule,
 } from "../kit";
 
@@ -47,7 +47,7 @@ const noneTicked = (): Criteria =>
 function KocherCriteriaCalculator() {
   const [criteria, setCriteria] = useState<Criteria>(noneTicked);
 
-  const calc = useCalculation("kocher_criteria", criteria);
+  const calc = useReviewedCalculation("kocher_criteria", criteria);
 
   return (
     <CalculatorPage

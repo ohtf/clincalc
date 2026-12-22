@@ -11,7 +11,7 @@ import {
   YesNoField,
   asText,
   summaryText,
-  useCalculation,
+  useReviewedCalculation,
   type CalculatorModule,
   type Choice,
 } from "../kit";
@@ -93,7 +93,7 @@ function CanadianCspineCalculator() {
   const step3 = !anyHigh && anyLow;
 
   const complete = !step3 || rotation !== null;
-  const calc = useCalculation(
+  const calc = useReviewedCalculation(
     "canadian_cspine",
     complete
       ? {
@@ -103,8 +103,10 @@ function CanadianCspineCalculator() {
       : null,
   );
 
-  const toggle = (key: Key) => (checked: boolean) =>
+  const toggle = (key: Key) => (checked: boolean) => {
+    setRotation(null);
     setCriteria((prev) => ({ ...prev, [key]: checked }));
+  };
 
   return (
     <CalculatorPage

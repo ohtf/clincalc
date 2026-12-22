@@ -13,12 +13,8 @@
 //!  - Age 15-44: 0
 //!  - Age 45+: -1
 //!
-//! Score interpretation (McIsaac):
-//!  - ≤0: No antibiotic; throat culture not needed (strep probability ~2%)
-//!  - 1:  No antibiotic; throat culture not needed (~6%)
-//!  - 2:  Throat culture or RADT; treat if positive (~17%)
-//!  - 3:  Throat culture or RADT; empiric antibiotics reasonable (~32%)
-//!  - ≥4: Empiric antibiotic treatment reasonable (~56%)
+//! NICE NG84 uses unmodified Centor criteria. Do not apply those thresholds
+//! or isolation rates to the age-adjusted McIsaac score.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -31,12 +27,12 @@ pub const NAME: &str = "centor";
 
 pub const LICENSE: CalculatorLicense = CalculatorLicense::new(
     "Public-domain method - implemented from the primary literature",
-    "https://doi.org/10.1001/archinte.1998.00380200109013",
+    "https://pubmed.ncbi.nlm.nih.gov/9475915/",
 );
 
 pub const REFERENCE: &str = "McIsaac WJ, White D, Tannenbaum D, Low DE. A clinical score to reduce unnecessary antibiotic use \
-in patients with sore throat. CMAJ. 1998;158(1):75-83. | Centor RM et al. Ann Intern Med. 1981;94(1):31-35. \
-doi:10.7326/0003-4819-94-1-31";
+in patients with sore throat. CMAJ. 1998;158(1):75-83. | Centor RM et al. Med Decis Making. \
+1981;1(3):239-246. doi:10.1177/0272989X8100100304. See NICE NG84.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -71,9 +67,9 @@ pub fn compute(input: &CentorInput) -> Result<CentorOutcome, CalcError> {
     .map(|&b| if b { 1i8 } else { 0i8 })
     .sum();
 
-    let age_modifier: i8 = if input.age < 3 {
+    let age_modifier: i8 = if !(3..=120).contains(&input.age) {
         return Err(CalcError::InvalidInput(
-            "Centor/McIsaac is validated in patients aged 3+".into(),
+            "This implementation requires age 3-120 years".into(),
         ));
     } else if input.age <= 14 {
         1
@@ -85,17 +81,11 @@ pub fn compute(input: &CentorInput) -> Result<CentorOutcome, CalcError> {
 
     let mcisaac_score = centor_score + age_modifier;
 
-    let recommendation = match mcisaac_score {
-        s if s <= 0 => "No antibiotic; throat culture not needed (strep probability ~2%)",
-        1 => "No antibiotic; throat culture not needed (strep probability ~6%)",
-        2 => "Throat swab or RADT; treat only if positive (strep probability ~17%)",
-        3 => "Throat swab or RADT; empiric antibiotics may be reasonable (strep probability ~32%)",
-        _ => "Empiric antibiotic treatment is reasonable (strep probability ~56%)",
-    };
-
     let interpretation = format!(
         "Centor score {centor_score}/4; McIsaac score {mcisaac_score} (age modifier {age_modifier:+}). \
-{recommendation}."
+Higher scores suggest a greater likelihood of group A streptococcal pharyngitis. Neither score \
+confirms infection or determines antibiotic need. Follow local testing guidance. NICE NG84 uses \
+the unmodified Centor score; assess systemic illness and complications separately."
     );
 
     Ok(CentorOutcome {
@@ -133,7 +123,7 @@ impl Calculator for Centor {
     }
 
     fn description(&self) -> &'static str {
-        "Predicts probability of group-A streptococcal pharyngitis to guide antibiotic use and throat swab decisions."
+        "Centor and age-adjusted McIsaac scores for the likelihood of group A streptococcal pharyngitis."
     }
 
     fn reference(&self) -> &'static str {
@@ -200,14 +190,12 @@ mod tests {
     }
 
     #[test]
-    fn first_eligible_birthday_changes_the_mcisaac_advice() {
-        for (exudate, nodes, score, advice) in [
-            (false, false, 1, "No antibiotic"),
-            (true, true, 3, "Throat swab"),
-        ] {
+    fn first_eligible_birthday_changes_the_score_only() {
+        for (exudate, nodes, score) in [(false, false, 1), (true, true, 3)] {
             let o = compute(&inp(3, exudate, nodes, false, false)).unwrap();
             assert_eq!(o.mcisaac_score, score);
-            assert!(o.interpretation.contains(advice));
+            assert!(o.interpretation.contains("unmodified Centor"));
+            assert!(!o.interpretation.contains('%'));
         }
     }
 
@@ -217,7 +205,7 @@ mod tests {
         let o = compute(&inp(25, true, true, true, true)).unwrap();
         assert_eq!(o.centor_score, 4);
         assert_eq!(o.mcisaac_score, 4);
-        assert!(o.interpretation.contains("Empiric antibiotic"));
+        assert!(!o.interpretation.contains("Empiric antibiotic"));
     }
 
     #[test]
@@ -234,7 +222,7 @@ mod tests {
         let o = compute(&inp(50, true, true, false, true)).unwrap();
         assert_eq!(o.centor_score, 3);
         assert_eq!(o.mcisaac_score, 2);
-        assert!(o.interpretation.contains("RADT"));
+        assert!(o.interpretation.contains("local testing"));
     }
 
     #[test]
@@ -242,12 +230,13 @@ mod tests {
         let o = compute(&inp(30, false, false, false, false)).unwrap();
         assert_eq!(o.centor_score, 0);
         assert_eq!(o.mcisaac_score, 0);
-        assert!(o.interpretation.contains("No antibiotic"));
+        assert!(!o.interpretation.contains("throat culture not needed"));
     }
 
     #[test]
-    fn rejects_age_below_3() {
+    fn enforces_declared_age_range() {
         assert!(compute(&inp(2, true, true, true, true)).is_err());
+        assert!(compute(&inp(121, true, true, true, true)).is_err());
     }
 
     #[test]

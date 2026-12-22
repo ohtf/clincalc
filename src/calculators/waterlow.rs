@@ -49,7 +49,7 @@ pub const NAME: &str = "waterlow";
 
 /// Primary citation.
 pub const REFERENCE: &str = "Waterlow J. Pressure sores: a risk assessment card. Nurs Times. 1985;81(48):49-55. \
-Revised 2005 card per judy-waterlow.co.uk. Risk bands: 10+ at risk, 15+ high, 20+ very high.";
+Revised 2005 card per judy-waterlow.co.uk. Risk bands: 10+ at risk, 15+ high, 20+ very high. Prevention: NICE CG179.";
 
 /// Distribution licence: the Waterlow card is made freely available by the
 /// author for clinical use and download. It is implemented here from the
@@ -426,6 +426,11 @@ fn nutrition_points(i: &WaterlowInput) -> u8 {
 
 /// Pure scoring.
 pub fn compute(input: &WaterlowInput) -> Result<WaterlowOutcome, CalcError> {
+    if !(14..=120).contains(&input.age) {
+        return Err(CalcError::InvalidInput(
+            "Waterlow requires age 14-120 years".into(),
+        ));
+    }
     let build_points = input.build.points();
     let continence_points = input.continence.points();
     let skin_points = skin_points(input);
@@ -452,24 +457,17 @@ pub fn compute(input: &WaterlowInput) -> Result<WaterlowOutcome, CalcError> {
 
     let band = RiskBand::from_score(score);
 
-    let interpretation = match band {
-        RiskBand::NotAtRisk => format!(
-            "Score {score}: below the at-risk threshold of 10. Continue routine skin care and \
-reassess if the patient's condition changes."
-        ),
-        RiskBand::AtRisk => format!(
-            "Score {score}: AT RISK (10+). Institute pressure-relief measures, a repositioning \
-schedule, and regular skin inspection per local pressure-ulcer prevention policy."
-        ),
-        RiskBand::HighRisk => format!(
-            "Score {score}: HIGH RISK (15+). Use a pressure-redistributing surface, frequent \
-repositioning, and document a prevention plan; consider tissue-viability review."
-        ),
-        RiskBand::VeryHighRisk => format!(
-            "Score {score}: VERY HIGH RISK (20+). High-specification support surface and \
-intensive repositioning; refer to tissue viability and review nutrition and all special risks."
-        ),
+    let category = match band {
+        RiskBand::NotAtRisk => "below the at-risk threshold of 10",
+        RiskBand::AtRisk => "at risk (10+)",
+        RiskBand::HighRisk => "high risk (15+)",
+        RiskBand::VeryHighRisk => "very high risk (20+)",
     };
+    let interpretation = format!(
+        "Waterlow score {score}: {category}. The score alone cannot exclude pressure ulcer risk \
+or determine prevention or referral. Check that the scale is appropriate for the person's age. \
+Assess skin and mobility and individualise prevention (NICE CG179)."
+    );
 
     Ok(WaterlowOutcome {
         score,
@@ -682,6 +680,14 @@ mod tests {
     }
 
     #[test]
+    fn enforces_declared_age_range() {
+        for age in [13, 14, 120, 121] {
+            let input = WaterlowInput { age, ..base() };
+            assert_eq!(compute(&input).is_ok(), (14..=120).contains(&age));
+        }
+    }
+
+    #[test]
     fn clammy_skin_adds_one_point() {
         let mut i = base();
         i.skin_clammy = true;
@@ -787,7 +793,9 @@ mod tests {
         let o = compute(&i).unwrap();
         assert_eq!(o.score, 25);
         assert_eq!(o.band, RiskBand::VeryHighRisk);
-        assert!(o.interpretation.contains("VERY HIGH RISK"));
+        assert!(o.interpretation.contains("very high risk"));
+        assert!(o.interpretation.contains("individualise prevention"));
+        assert!(!o.interpretation.contains("refer to tissue viability"));
     }
 
     #[test]

@@ -15,7 +15,7 @@ import {
   asText,
   fmt,
   summaryText,
-  useCalculation,
+  useReviewedCalculation,
   type CalculatorModule,
 } from "../kit";
 
@@ -81,14 +81,14 @@ function PaduaCalculator() {
   const [criteria, setCriteria] = useState<Criteria>(noneTicked);
 
   const complete = inRange(age, AGE.min, AGE.max) && Number.isInteger(age);
-  const calc = useCalculation("padua", complete ? { age, ...criteria } : null);
+  const calc = useReviewedCalculation("padua", complete ? { age, ...criteria } : null);
 
   return (
     <CalculatorPage
       icon={IconDroplet}
       title="Padua Prediction Score"
       badge="Medical inpatient VTE"
-      description="Risk of venous thromboembolism in hospitalised medical (non-surgical) patients; 4 or more is high risk (Barbar 2010; NICE NG89)."
+      description="Risk of venous thromboembolism in hospitalised medical patients. A score of 4 or more is high risk (Barbar 2010). Assess bleeding risk separately."
       onReset={() => {
         setAge(null);
         setCriteria(noneTicked());

@@ -48,12 +48,12 @@ pub struct WellsPeInput {
     /// Clinical signs and symptoms of DVT (minimum leg swelling and pain with
     /// palpation of the deep veins). Weighted 3.
     pub clinical_signs_of_dvt: bool,
-    /// PE is the most likely diagnosis, or at least as likely as any alternative.
+    /// Alternative diagnosis less likely than PE (NICE NG158 Table 2).
     /// Weighted 3.
     pub pe_most_likely_diagnosis: bool,
     /// Heart rate greater than 100 beats per minute. Weighted 1.5.
     pub heart_rate_over_100: bool,
-    /// Immobilisation for 3 days or more, or surgery in the previous 4 weeks.
+    /// Immobilisation for more than 3 days, or surgery in the previous 4 weeks.
     /// Weighted 1.5.
     pub immobilisation_or_surgery: bool,
     /// Previous objectively diagnosed DVT or PE. Weighted 1.5.
@@ -146,19 +146,16 @@ pub fn compute(input: &WellsPeInput) -> Result<WellsPeOutcome, CalcError> {
         ThreeTier::High
     };
 
-    let interpretation = match two_tier {
-        TwoTier::Unlikely => format!(
-            "Score {score}: PE unlikely (2-level Wells, 4 or fewer points). Offer a D-dimer; if \
-positive, proceed to CT pulmonary angiogram (NICE NG158). Three-tier band: {}.",
-            three_tier.slug()
-        ),
-        TwoTier::Likely => format!(
-            "Score {score}: PE likely (2-level Wells, more than 4 points). Offer an immediate CT \
-pulmonary angiogram, with interim anticoagulation if imaging is delayed (NICE NG158). Three-tier \
-band: {}.",
-            three_tier.slug()
-        ),
+    let pathway = match two_tier {
+        TwoTier::Unlikely => "PE unlikely (4 or fewer points): D-dimer pathway",
+        TwoTier::Likely => "PE likely (more than 4 points): urgent imaging pathway",
     };
+    let interpretation = format!(
+        "Score {score}: {pathway} (NICE NG158, non-pregnant adults). This score cannot diagnose \
+or exclude PE. Follow the full pathway for test timing, alternatives to CTPA and suitability for \
+interim anticoagulation. Separate three-tier band: {}.",
+        three_tier.slug()
+    );
 
     Ok(WellsPeOutcome {
         score,
@@ -227,7 +224,7 @@ impl Calculator for WellsPe {
     }
 
     fn description(&self) -> &'static str {
-        "Pretest probability of pulmonary embolism, guiding D-dimer vs CTPA (NICE NG158)."
+        "Pretest probability of pulmonary embolism in non-pregnant adults (NICE NG158)."
     }
 
     fn reference(&self) -> &'static str {
@@ -264,14 +261,14 @@ impl Calculator for WellsPe {
                 },
                 "pe_most_likely_diagnosis": {
                     "type": "boolean",
-                    "description": "PE is the most likely diagnosis, or at least as likely as any alternative (3 points)",
+                    "description": "Alternative diagnosis less likely than PE (3 points)",
                     "definition": {
                         "concept": "Alternative diagnosis less likely than PE",
-                        "statement": "On the treating clinician's judgement, PE is the most likely diagnosis, or no alternative diagnosis is more likely than PE.",
-                        "includes": ["PE judged the single most likely cause", "PE judged at least as likely as any competing diagnosis"],
-                        "excludes": ["A clear alternative diagnosis (e.g. pneumonia, ACS) judged more likely than PE"],
+                        "statement": "The clinician judges alternative diagnoses less likely than PE.",
+                        "includes": ["PE judged the single most likely cause"],
+                        "excludes": ["An alternative judged equally or more likely than PE"],
                         "caveats": "This is a deliberately subjective gestalt item carrying heavy weight (3 points); it depends on the assessing clinician's judgement.",
-                        "source": { "citation": "Wells PS et al. Thromb Haemost. 2000;83(3):416-420.", "url": "https://doi.org/10.1055/s-0037-1613830" },
+                        "source": { "citation": "NICE NG158 Table 2.", "url": "https://www.nice.org.uk/guidance/ng158/chapter/Recommendations" },
                         "status": "draft"
                     }
                 },
@@ -290,14 +287,13 @@ impl Calculator for WellsPe {
                 },
                 "immobilisation_or_surgery": {
                     "type": "boolean",
-                    "description": "Immobilisation for 3 days or more, OR surgery in the previous 4 weeks (1.5 points)",
+                    "description": "Immobilisation for more than 3 days, OR surgery in the previous 4 weeks (1.5 points)",
                     "definition": {
                         "concept": "Recent immobilisation or surgery",
-                        "statement": "Bedrest (except to access the bathroom) for 3 or more consecutive days, or major surgery within the previous 4 weeks.",
-                        "includes": ["Bedrest >=3 days", "Major surgery within the last 4 weeks", "Recent immobilisation of a limb in plaster"],
-                        "excludes": ["Long-haul travel without bedrest", "Surgery more than 4 weeks ago"],
-                        "snomedEcl": "<< 40631008 |Surgical procedure (procedure)|",
-                        "source": { "citation": "Wells PS et al. Thromb Haemost. 2000;83(3):416-420.", "url": "https://doi.org/10.1055/s-0037-1613830" },
+                        "statement": "Immobilisation for more than 3 days or surgery within the previous 4 weeks.",
+                        "includes": ["Immobilisation longer than 3 days", "Surgery within the last 4 weeks"],
+                        "excludes": ["Exactly 3 days of immobilisation alone", "Surgery more than 4 weeks ago"],
+                        "source": { "citation": "NICE NG158 Table 2.", "url": "https://www.nice.org.uk/guidance/ng158/chapter/Recommendations" },
                         "status": "draft"
                     }
                 },
@@ -499,6 +495,24 @@ mod tests {
 
     #[test]
     fn schema_lists_all_seven_criteria() {
+        let properties = &WellsPe.input_schema()["properties"];
+        for (key, exclusion) in [
+            ("immobilisation_or_surgery", "Exactly 3 days"),
+            ("pe_most_likely_diagnosis", "equally"),
+        ] {
+            assert!(
+                properties[key]["definition"]["excludes"][0]
+                    .as_str()
+                    .unwrap()
+                    .contains(exclusion)
+            );
+        }
+        assert!(
+            compute(&none())
+                .unwrap()
+                .interpretation
+                .contains("cannot diagnose or exclude PE")
+        );
         let schema = WellsPe.input_schema();
         let required = schema["required"].as_array().unwrap();
         assert_eq!(required.len(), 7);

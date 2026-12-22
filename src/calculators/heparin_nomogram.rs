@@ -18,7 +18,7 @@ use crate::license::CalculatorLicense;
 use crate::response::CalculationResponse;
 
 pub const NAME: &str = "heparin_nomogram";
-pub const REFERENCE: &str = "Raschke RA, Reilly BM, Guidry JR, Fontana JR, Srinivas S. The weight-based heparin dosing nomogram compared with a \"standard care\" nomogram. A randomized controlled trial. Ann Intern Med. 1993;119(9):874-881.";
+pub const REFERENCE: &str = "Raschke RA et al. Ann Intern Med. 1993;119:874-881. Adjustments: Hirsh et al. 2001, Table 5, PMID 11451763. Assay limitations: Smythe et al. 2016, PMID 26780745.";
 pub const LICENSE: CalculatorLicense = CalculatorLicense::new(
     "Public-domain nomogram - implemented from the primary literature",
     "https://doi.org/10.7326/0003-4819-119-9-199311010-00002",
@@ -33,12 +33,25 @@ pub struct HeparinNomogramInput {
     pub weight_kg: f64,
     /// aPTT expressed as a ratio to the laboratory's control value. Omit for
     /// the initial (pre-first-aPTT) dose.
-    #[serde(default)]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present_number"
+    )]
     pub aptt_ratio: Option<f64>,
     /// Current infusion rate, units/kg/hr. Required when aptt_ratio is
     /// supplied, since the adjustment is a delta from the current rate.
-    #[serde(default)]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present_number"
+    )]
     pub current_infusion_rate_units_kg_hr: Option<f64>,
+}
+
+// Only omission means initial calculation. Nulls can be missing observations.
+fn present_number<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<f64>, D::Error> {
+    f64::deserialize(d).map(Some)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -70,26 +83,18 @@ pub struct HeparinNomogramOutcome {
 
 pub fn compute(input: &HeparinNomogramInput) -> Result<HeparinNomogramOutcome, CalcError> {
     validate(input.weight_kg, "weight_kg", 20.0, 300.0)?;
-    if let Some(ratio) = input.aptt_ratio {
-        validate(ratio, "aptt_ratio", 0.3, 10.0)?;
-        if input.current_infusion_rate_units_kg_hr.is_none() {
-            return Err(CalcError::InvalidInput(
-                "current_infusion_rate_units_kg_hr is required when aptt_ratio is supplied"
-                    .to_string(),
-            ));
-        }
-    }
-    if let Some(rate) = input.current_infusion_rate_units_kg_hr {
-        validate(rate, "current_infusion_rate_units_kg_hr", 0.0, 50.0)?;
-    }
 
     let initial_bolus_units = INITIAL_BOLUS_UNITS_PER_KG * input.weight_kg;
     let initial_infusion_rate_units_hr = INITIAL_INFUSION_UNITS_PER_KG_PER_HR * input.weight_kg;
 
-    let (adjustment, adjusted_infusion_rate_units_hr) = match input.aptt_ratio {
-        None => (None, None),
-        Some(ratio) => {
-            let current_rate_units_kg_hr = input.current_infusion_rate_units_kg_hr.unwrap();
+    let (adjustment, adjusted_infusion_rate_units_hr) = match (input.aptt_ratio, input.current_infusion_rate_units_kg_hr) {
+        (None, None) => (None, None),
+        (Some(ratio), Some(current_rate_units_kg_hr)) => {
+            validate(ratio, "aptt_ratio", 0.3, 10.0)?;
+            validate(current_rate_units_kg_hr, "current_infusion_rate_units_kg_hr", 0.0, 50.0)?;
+            if current_rate_units_kg_hr == 0.0 {
+                return Err(CalcError::InvalidInput("Adjustment requires an ongoing infusion with a positive rate.".into()));
+            }
             let action = if ratio < 1.2 {
                 AdjustmentAction::ReboluAndIncrease {
                     bolus_units_kg: 80.0,
@@ -123,14 +128,18 @@ pub fn compute(input: &HeparinNomogramInput) -> Result<HeparinNomogramOutcome, C
                 AdjustmentAction::NoChange => current_rate_units_kg_hr,
                 AdjustmentAction::DecreaseOnly {
                     decrease_units_kg_hr,
-                } => (current_rate_units_kg_hr - decrease_units_kg_hr).max(0.0),
-                AdjustmentAction::HoldThenDecrease {
+                } | AdjustmentAction::HoldThenDecrease {
                     decrease_units_kg_hr,
                     ..
-                } => (current_rate_units_kg_hr - decrease_units_kg_hr).max(0.0),
+                } => current_rate_units_kg_hr - decrease_units_kg_hr,
             };
-            (Some(action), Some(new_rate_units_kg_hr * input.weight_kg))
+            let rate = new_rate_units_kg_hr * input.weight_kg;
+            if round0(rate) <= 0.0 {
+                return Err(CalcError::InvalidInput("The nomogram gives no positive rate at the displayed precision. Check the inputs and local protocol.".into()));
+            }
+            (Some(action), Some(rate))
         }
+        _ => return Err(CalcError::InvalidInput("Adjustment requires both aptt_ratio and current_infusion_rate_units_kg_hr. Omit both only for an initial calculation.".into())),
     };
 
     Ok(HeparinNomogramOutcome {
@@ -156,22 +165,20 @@ fn action_text(action: AdjustmentAction) -> String {
             bolus_units_kg,
             increase_units_kg_hr,
         } => format!(
-            "sub-therapeutic: rebolus {bolus_units_kg:.0} units/kg and increase the infusion by {increase_units_kg_hr:.0} units/kg/hr"
+            "rebolus {bolus_units_kg:.0} units/kg and infusion increase of {increase_units_kg_hr:.0} units/kg/hr"
         ),
         AdjustmentAction::IncreaseOnly {
             increase_units_kg_hr,
-        } => format!("increase the infusion by {increase_units_kg_hr:.0} units/kg/hr"),
-        AdjustmentAction::NoChange => "therapeutic range: no change".to_string(),
+        } => format!("infusion increase of {increase_units_kg_hr:.0} units/kg/hr"),
+        AdjustmentAction::NoChange => "no change".to_string(),
         AdjustmentAction::DecreaseOnly {
             decrease_units_kg_hr,
-        } => format!(
-            "supra-therapeutic: decrease the infusion by {decrease_units_kg_hr:.0} units/kg/hr"
-        ),
+        } => format!("infusion decrease of {decrease_units_kg_hr:.0} units/kg/hr"),
         AdjustmentAction::HoldThenDecrease {
             hold_minutes,
             decrease_units_kg_hr,
         } => format!(
-            "markedly supra-therapeutic: hold the infusion for {hold_minutes} minutes, then decrease by {decrease_units_kg_hr:.0} units/kg/hr"
+            "hold for {hold_minutes} minutes before a decrease of {decrease_units_kg_hr:.0} units/kg/hr"
         ),
     }
 }
@@ -219,20 +226,22 @@ pub fn build_response(input: &HeparinNomogramInput) -> Result<CalculationRespons
         };
         working.insert("adjustment".into(), fields);
     }
-    working.insert("initial_infusion_rate_units_hr".into(), json!(initial));
     if let Some(rate) = adjusted {
         working.insert("adjusted_infusion_rate_units_hr".into(), json!(rate));
+    } else {
+        working.insert("initial_infusion_rate_units_hr".into(), json!(initial));
     }
 
+    let warning = "Historical Raschke nomogram for evaluation only. Fixed aPTT ratios do not transfer reliably between assays. Check the indication, local laboratory range and anticoagulation protocol.";
     let interpretation = match o.adjustment {
         None => format!(
-            "Initial dose: bolus {:.0} units, then infuse at {:.0} units/hr ({} units/kg/hr). Check the first aPTT 6 hours after starting and apply the nomogram adjustment from that result. This is a calculation aid reflecting the Raschke nomogram; verify target range and adjustment steps against local protocol.",
+            "{warning} Initial calculation: bolus {:.0} units and infusion {:.0} units/hr ({} units/kg/hr).",
             round0(o.initial_bolus_units),
             initial,
             INITIAL_INFUSION_UNITS_PER_KG_PER_HR
         ),
         Some(action) => format!(
-            "aPTT ratio {}x control: {}. New infusion rate approximately {result:.0} units/hr. Recheck aPTT 6 hours after any dose change; once two consecutive therapeutic results are obtained, local protocol typically allows less frequent monitoring (e.g. daily). This is a calculation aid; verify against local protocol.",
+            "{warning} At aPTT ratio {}x control the nomogram specifies: {}. Rate after adjustment: approximately {result:.0} units/hr.",
             input.aptt_ratio.unwrap(),
             action_text(action)
         ),
@@ -260,7 +269,7 @@ impl Calculator for HeparinNomogram {
         "Weight-Based Heparin Nomogram"
     }
     fn description(&self) -> &'static str {
-        "Weight-based unfractionated-heparin initial dosing and aPTT-ratio-guided adjustment (Raschke nomogram)."
+        "Historical Raschke unfractionated-heparin nomogram. Fixed aPTT ratios depend on the assay."
     }
     fn reference(&self) -> &'static str {
         REFERENCE
@@ -272,10 +281,14 @@ impl Calculator for HeparinNomogram {
         json!({
             "$schema": "https://json-schema.org/draft/2020-12/schema", "title": "HeparinNomogramInput", "type": "object", "additionalProperties": false,
             "required": ["weight_kg"],
+            "dependentRequired": {
+                "aptt_ratio": ["current_infusion_rate_units_kg_hr"],
+                "current_infusion_rate_units_kg_hr": ["aptt_ratio"]
+            },
             "properties": {
                 "weight_kg": { "type": "number", "minimum": 20, "maximum": 300 },
                 "aptt_ratio": { "type": "number", "minimum": 0.3, "maximum": 10, "description": "aPTT as a ratio to the laboratory's control; omit for the initial (pre-first-aPTT) dose" },
-                "current_infusion_rate_units_kg_hr": { "type": "number", "minimum": 0, "maximum": 50, "description": "Required when aptt_ratio is supplied" }
+                "current_infusion_rate_units_kg_hr": { "type": "number", "exclusiveMinimum": 0, "maximum": 50, "description": "Ongoing infusion in units/kg/hr. Supply with aptt_ratio for adjustment; omit both for the initial calculation." }
             }
         })
     }
@@ -342,6 +355,8 @@ mod tests {
             })
             .unwrap();
             let adjustment = &r.working["adjustment"];
+            assert!(!r.working.contains_key("initial_infusion_rate_units_hr"));
+            assert!(r.interpretation.contains("between assays"));
             assert_eq!(adjustment["kind"], action, "{ratio}");
             assert_eq!(adjustment["bolus_units"].as_f64(), bolus, "{ratio}");
             assert_eq!(r.result, rate, "{ratio}");
@@ -444,6 +459,31 @@ mod tests {
         ));
         // (18 - 3) * 80 = 1200
         assert_eq!(out.adjusted_infusion_rate_units_hr, Some(1200.0));
+    }
+
+    #[test]
+    fn an_incomplete_adjustment_cannot_trigger_an_initial_bolus() {
+        for value in [
+            json!({"weight_kg":80,"current_infusion_rate_units_kg_hr":18}),
+            json!({"weight_kg":80,"aptt_ratio":null}),
+            json!({"weight_kg":80,"current_infusion_rate_units_kg_hr":null,"aptt_ratio":null}),
+        ] {
+            assert!(HeparinNomogram.calculate(&value).is_err());
+        }
+    }
+
+    #[test]
+    fn rejects_stopped_infusions_and_unrepresentable_adjustments() {
+        for (ratio, rate) in [(1.0, 0.0), (2.6, 1.0), (3.5, 3.0), (3.5, 3.001)] {
+            assert!(
+                compute(&HeparinNomogramInput {
+                    weight_kg: 80.0,
+                    aptt_ratio: Some(ratio),
+                    current_infusion_rate_units_kg_hr: Some(rate)
+                })
+                .is_err()
+            );
+        }
     }
 
     #[test]

@@ -2,7 +2,7 @@
 
 Open source, community-auditable clinical calculators for the command line, Python, and MCP, on top of a fast Rust core engine.
 
-A clinical calculation score is computed in the core Rust library, so the result is identical wherever it appears. Every calculator cites primary literature, is tested against published vectors, and records the licence it is distributed under.
+The interfaces share one Rust scoring engine. Calculators include references and licence information. Tests cover published and synthetic cases. Clinical review is incomplete.
 
 !!! tip "New here? Start with the Walkthrough"
     The **[Walkthrough](walkthrough.md)** runs four real calculators end to end - with copy-paste commands and ready-made example files, so you never have to invent your own inputs.
@@ -82,7 +82,7 @@ Example output:
 ``` { .text .no-copy }
 feverpain = 3
 
-A score of 3 is associated with 34–40% isolation of streptococcus. A delayed prescribing strategy is appropriate after discussion with the patient.
+A score of 3 is associated with 34–40% isolation of streptococcus. For uncomplicated sore throat: Consider no antibiotic or a back-up prescription (NICE NG84). Systemic illness, serious complications or high risk of complications require separate assessment regardless of score.
 ```
 
 That clean, paste-able block - result, interpretation, working, and the citation - is the whole point. The [Walkthrough](walkthrough.md) builds it up step by step.
@@ -100,6 +100,6 @@ That clean, paste-able block - result, interpretation, working, and the citation
 Clinicians need good digital tools to provide good care, but the incentives to build them into EHRs are weak and the compliance barriers high. The result is a patchwork of calculators scattered across the web, often behind paywalls or implemented inconsistently. `clincalc` makes them **open source, free to use, evidence-based, and auditable**.
 
 !!! quote "Soft interoperability"
-    Copy-and-paste is derided as a kludge, but it is what clinicians actually use. Every calculator produces a clean, editable text summary as a first-class output - so you can drop a result into any record, letter, or message - while also dispatching structured results when embedded in a host.
+    Use synthetic examples to evaluate the editable summaries. Check the inputs, version and interpretation before copying. A host can also use structured results.
 
 Tools that cannot be shipped because they are proprietary or licence-locked (FRAX, MMSE, and a handful of others) are **named, not hidden**: each returns a structured explanation and points to an open alternative. See the [catalogue](calculators.md).

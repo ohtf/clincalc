@@ -10,8 +10,8 @@
 //! H  Hypertension (1 point)
 //! A₂ Age ≥ 75 years (2 points)
 //! D  Diabetes mellitus (1 point)
-//! S₂ Prior stroke, TIA, or thromboembolism (2 points)
-//! V  Vascular disease (MI, peripheral artery disease, or aortic plaque) (1 point)
+//! S₂ Prior stroke, TIA, or arterial thromboembolism (2 points)
+//! V  Vascular disease (ESC Table 10) (1 point)
 //! A  Age 65-74 years (1 point)
 //!
 //! Age ≥ 75 and age 65-74 are mutually exclusive; age ≥ 75 takes priority.
@@ -38,15 +38,15 @@ fibrillation. Eur Heart J. 2024;45(36):3314-3414. doi:10.1093/eurheartj/ehae176"
 pub struct Cha2ds2VaInput {
     /// Patient age in years
     pub age: u8,
-    /// Congestive heart failure or LVEF < 40%
+    /// Clinical heart failure or LVEF <= 40%
     pub congestive_heart_failure: bool,
     /// Hypertension (treated or untreated, resting BP > 140/90 on two occasions)
     pub hypertension: bool,
     /// Diabetes mellitus
     pub diabetes: bool,
-    /// Prior stroke, TIA, or thromboembolism
+    /// Prior stroke, TIA, or arterial thromboembolism
     pub stroke_tia_thromboembolism: bool,
-    /// Vascular disease: MI, peripheral artery disease, or aortic plaque
+    /// Coronary or peripheral vascular disease as defined in ESC Table 10
     pub vascular_disease: bool,
 }
 
@@ -57,6 +57,7 @@ pub struct Cha2ds2VaOutcome {
 }
 
 pub fn compute(input: &Cha2ds2VaInput) -> Result<Cha2ds2VaOutcome, CalcError> {
+    super::check_adult_age(input.age)?;
     let mut score: u8 = 0;
 
     if input.congestive_heart_failure {
@@ -81,14 +82,15 @@ pub fn compute(input: &Cha2ds2VaInput) -> Result<Cha2ds2VaOutcome, CalcError> {
     }
 
     let recommendation = match score {
-        0 => "Low risk. Anticoagulation is not recommended.",
-        1 => "Low-to-moderate risk. Anticoagulation may be considered; reassess at next review.",
-        _ => "Moderate-to-high risk. Oral anticoagulation is recommended (if no contraindication).",
+        0 => "No score-based indication. Check for independent indications.",
+        1 => "Oral anticoagulation should be considered.",
+        _ => "Oral anticoagulation is recommended for elevated thromboembolic risk.",
     };
 
     let interpretation = format!(
-        "CHA\u{2082}DS\u{2082}-VA score {score}/8. {recommendation} \
-(2024 ESC Guidelines: sex is no longer a risk-modifier in this updated score.)"
+        "CHA\u{2082}DS\u{2082}-VA score {score}/8 in clinical AF (ESC 2024). {recommendation} \
+With hypertrophic cardiomyopathy or cardiac amyloidosis, ESC recommends oral anticoagulation \
+regardless of score. Assess bleeding risk, contraindications and patient preferences."
     );
 
     Ok(Cha2ds2VaOutcome {
@@ -152,7 +154,7 @@ impl Calculator for Cha2ds2Va {
                 },
                 "congestive_heart_failure": {
                     "type": "boolean",
-                    "description": "Congestive heart failure or LVEF < 40% (1 point)"
+                    "description": "Clinical heart failure at any LVEF, or asymptomatic LVEF <=40% (1 point)"
                 },
                 "hypertension": {
                     "type": "boolean",
@@ -164,11 +166,11 @@ impl Calculator for Cha2ds2Va {
                 },
                 "stroke_tia_thromboembolism": {
                     "type": "boolean",
-                    "description": "Prior stroke, TIA, or systemic thromboembolism (2 points)"
+                    "description": "Prior stroke, TIA, or arterial thromboembolism (2 points)"
                 },
                 "vascular_disease": {
                     "type": "boolean",
-                    "description": "Vascular disease: prior MI, peripheral artery disease, or aortic plaque (1 point)"
+                    "description": "Coronary or peripheral vascular disease per ESC 2024 Table 10, including prior coronary revascularisation or complex aortic plaque (1 point)"
                 }
             }
         })
@@ -200,13 +202,17 @@ mod tests {
     fn zero_score_young_no_risk() {
         let o = compute(&inp(50, false, false, false, false, false)).unwrap();
         assert_eq!(o.score, 0);
-        assert!(o.interpretation.contains("not recommended"));
+        assert!(o.interpretation.contains("regardless of score"));
+        assert!(o.interpretation.contains("hypertrophic cardiomyopathy"));
+        assert!(o.interpretation.contains("cardiac amyloidosis"));
+        assert!(!o.interpretation.contains("not recommended"));
+        assert!(compute(&inp(17, false, false, false, false, false)).is_err());
     }
 
     #[test]
     fn age_65_74_scores_one() {
         let o = compute(&inp(70, false, false, false, false, false)).unwrap();
-        assert!(o.interpretation.contains("may be considered"));
+        assert!(o.interpretation.contains("should be considered"));
         assert_eq!(o.score, 1);
     }
 

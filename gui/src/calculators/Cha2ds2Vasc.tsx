@@ -16,7 +16,7 @@ import {
   asNumber,
   asText,
   summaryText,
-  useCalculation,
+  useReviewedCalculation,
   type CalculatorModule,
   type Choice,
 } from "../kit";
@@ -71,8 +71,6 @@ const AGE = { min: 18, max: 120 };
 const noneTicked = (): Criteria =>
   Object.fromEntries(CRITERIA.map((c) => [c.key, false])) as Criteria;
 
-const RECOMMENDATION_COLOUR: Record<string, string> = { offer: "red", consider: "yellow" };
-
 const points = (n: string) => `${n || "0"} point${n === "1" ? "" : "s"}`;
 
 export function Cha2ds2VascCalculator() {
@@ -81,7 +79,7 @@ export function Cha2ds2VascCalculator() {
   const [criteria, setCriteria] = useState<Criteria>(noneTicked);
 
   const complete = inRange(age, AGE.min, AGE.max) && Number.isInteger(age) && sex !== null;
-  const calc = useCalculation("cha2ds2vasc", complete ? { age, sex, ...criteria } : null);
+  const calc = useReviewedCalculation("cha2ds2vasc", complete ? { age, sex, ...criteria } : null);
 
   return (
     <CalculatorPage
@@ -133,17 +131,7 @@ export function Cha2ds2VascCalculator() {
           </Stack>
         </>
       }
-      result={(r) => {
-        const recommendation = asText(r.working.recommendation);
-        return (
-          <ScoreTile
-            value={asText(r.result)}
-            outOf={9}
-            colour={RECOMMENDATION_COLOUR[recommendation] ?? "teal"}
-            badge={recommendation || "—"}
-          />
-        );
-      }}
+      result={(r) => <ScoreTile value={asText(r.result)} outOf={9} badge="Stroke risk score" />}
       details={(r) => (
         <Facts
           items={[
@@ -168,10 +156,7 @@ export function Cha2ds2VascCalculator() {
             `Sex: ${sex}${sexPoint ? ` (${points(sexPoint)})` : ""}`,
             ...ticked.map((c) => `${c.label} (${c.points})`),
           ],
-          extra: [
-            ticked.length === 0 && "No non-age/sex criteria selected.\n",
-            `Recommendation band: ${asText(r.working.recommendation) || "not stated"}`,
-          ],
+          extra: [ticked.length === 0 && "No non-age/sex criteria selected."],
         });
       }}
     />

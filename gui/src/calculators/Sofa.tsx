@@ -141,7 +141,7 @@ function SofaCalculator() {
       icon={IconActivityHeartbeat}
       title="SOFA score"
       badge="Organ dysfunction"
-      description="Sequential Organ Failure Assessment: six organ systems each scored 0-4, total 0-24 (Vincent 1996). In suspected infection, an acute rise of 2 or more from baseline indicates sepsis (Sepsis-3)."
+      description="Sequential Organ Failure Assessment: six organ systems each scored 0-4, total 0-24 (Vincent 1996). Sepsis-3 uses an acute rise of 2 or more from baseline attributable to infection. Renal scoring here uses creatinine only."
       onReset={() => {
         setPf(null);
         setSupport(null);

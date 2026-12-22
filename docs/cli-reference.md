@@ -217,7 +217,7 @@ Every computed result, regardless of calculator, has the same JSON shape:
     "level": "delayed",
     "...": "..."
   },
-  "reference": "Little P, Stuart B, Hobbs FDR, et al. Lancet Infect Dis. 2014. ..."
+  "reference": "Little P et al. PRISM. BMJ. 2013;347:f5806. doi:10.1136/bmj.f5806. NICE NG84, 1.1.6-1.1.13."
 }
 ```
 

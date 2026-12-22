@@ -71,7 +71,7 @@ const BAND_COLOUR: Record<string, string> = {
   "High risk": "orange",
   "Moderate risk": "yellow",
   "Mild risk": "lime",
-  "Low / no risk": "teal",
+  "Lower risk": "teal",
 };
 
 const labelOf = <T extends string>(options: Choice<T>[], value: T | null) =>
@@ -111,7 +111,7 @@ function BradenCalculator() {
       icon={IconBed}
       title="Braden Scale"
       badge="Pressure ulcer risk"
-      description="Pressure ulcer risk from six subscales, totalling 6-23; a lower score means higher risk (Bergstrom 1987)."
+      description="Adult pressure ulcer risk from six subscales, totalling 6-23. A lower score means higher risk (Bergstrom 1987). Thresholds vary by setting."
       onReset={() => {
         setSensory(null);
         setMoisture(null);

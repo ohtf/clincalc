@@ -83,11 +83,7 @@ pub struct CockcroftGaultOutcome {
 }
 
 pub fn compute(input: &CockcroftGaultInput) -> Result<CockcroftGaultOutcome, CalcError> {
-    if input.age < 18 {
-        return Err(CalcError::InvalidInput(
-            "Cockcroft-Gault is validated in adults (age 18+)".into(),
-        ));
-    }
+    super::check_adult_age(input.age)?;
     if !input.weight_kg.is_finite() || input.weight_kg <= 0.0 {
         return Err(CalcError::InvalidInput(
             "weight_kg must be a positive number".into(),

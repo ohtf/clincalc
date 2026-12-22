@@ -275,7 +275,7 @@ def feverpain_review(page, base):
         expect(form.locator("[data-result-state]")).to_have_attribute("data-result-state", "incomplete")
         expect(score).to_have_count(0)
         expect(form.locator(".clipboard-preview")).to_have_count(0)
-        expect(form.get_by_text("No antibiotic prescribing")).to_have_count(0)
+        expect(form.get_by_text("Usually no antibiotic", exact=False)).to_have_count(0)
         expect(page.get_by_text("Template", exact=True)).to_be_visible()
         expect(none).not_to_be_checked()
 
@@ -538,9 +538,211 @@ def diabetes_status(page, base):
             assert form.locator(".score-value").bounding_box()["y"] >= page.locator("header").first.bounding_box()["height"]
             page.set_viewport_size({"width": 1600, "height": 1000})
             data = json.loads(request.input_value())
+        else:
+            age = form.get_by_role("textbox", name="Age", exact=True)
+            age.fill("95")
+            expect(age).to_have_attribute("aria-invalid", "true")
+            expect(form.get_by_label("Paste-ready summary")).to_have_count(0)
+            age.fill("90")
+            expect(form.get_by_label("Paste-ready summary")).to_have_value(re.compile("consider DXA"))
+            data = json.loads(request.input_value())
         request.fill(json.dumps(dict(data, type1_diabetes=True)))
         request.press("Control+Enter")
         expect(page.locator(".engine-io [role=alert]")).to_contain_text("Choose one diabetes status")
+
+
+def interpretation_safety(page, base):
+    form = page.locator(".calc-layout-form")
+    state = form.locator("[data-result-state]")
+    summary = form.get_by_label("Paste-ready summary")
+    review = form.get_by_role("checkbox", name=re.compile("^I have reviewed"))
+
+    def fill(values):
+        for field, value in values.items():
+            form.get_by_role("textbox", name=field, exact=True).fill(str(value))
+
+    def choose(group, label):
+        form.get_by_role("radiogroup", name=group, exact=True).get_by_text(label, exact=True).click()
+
+    def unreviewed():
+        expect(review).not_to_be_checked()
+        expect(state).to_have_attribute("data-result-state", "incomplete")
+        expect(summary).to_have_count(0)
+        expect(page.get_by_text("Template", exact=True)).to_be_visible()
+
+    # H004: every one of these previously generated a summary on opening.
+    for name in ("acmi", "alvarado", "canadian_cspine", "canadian_ct_head", "glasgow_imrie",
+                 "hasbled", "kocher_criteria", "ottawa_ankle", "ottawa_knee", "ranson",
+                 "rosier", "wells_dvt", "wells_pe", "nexus"):
+        page.goto(f"{base}/#{name}")
+        unreviewed()
+        review.check()
+        expect(summary).to_be_visible()
+        if name == "acmi":
+            assert json.loads(page.get_by_label("Request JSON").input_value()) == {"medications": []}
+            form.get_by_placeholder("Search by drug name…").click()
+            page.get_by_role("option", name="Alverine", exact=True).click()
+            page.keyboard.press("Escape")
+            unreviewed()
+            review.check()
+            expect(summary).to_have_value(re.compile("Alverine", re.I))
+        if name == "canadian_cspine":
+            form.get_by_text("Simple rear-end motor vehicle collision", exact=True).click()
+            expect(review).to_have_count(0)
+            expect(summary).to_have_count(0)
+            form.get_by_text("Able to rotate 45 degrees left and right", exact=True).click()
+            unreviewed()
+            review.check()
+            expect(summary).to_be_visible()
+            danger = form.get_by_text("Dangerous mechanism", exact=True)
+            danger.click()
+            unreviewed()
+            danger.click()
+            expect(review).to_have_count(0)
+            expect(form.get_by_role("radio", checked=True)).to_have_count(0)
+        if name == "hasbled":
+            expect(summary).to_have_value(re.compile("recommends ORBIT"))
+        if name == "wells_pe":
+            expect(form).to_contain_text("A tie does not count")
+            expect(form).to_contain_text("more than 3 days")
+        if name == "wells_dvt":
+            expect(form).to_contain_text("at least 3 cm")
+    expect(summary).to_have_value(re.compile("Injuries were missed"))
+    review.uncheck()
+    unreviewed()
+    review.check()
+    tenderness = form.get_by_role("checkbox", name=re.compile("Posterior midline"))
+    tenderness.check()
+    unreviewed()
+    tenderness.uncheck()
+    unreviewed()
+    review.focus()
+    page.keyboard.press("Space")
+    expect(summary).to_be_visible()
+    form.get_by_role("button", name="Reset the form").click()
+    page.get_by_role("button", name="Reset and discard edits").click()
+    unreviewed()
+
+    for name in ("caprini", "centor", "timi", "padua", "cha2ds2_va", "cha2ds2vasc"):
+        page.goto(f"{base}/#{name}")
+        if name == "caprini":
+            choose("Age", "40 or under (0)")
+        else:
+            fill({"Age": 65})
+        if name == "cha2ds2vasc":
+            choose("Sex", "Male")
+        unreviewed()
+        review.check()
+        expect(summary).to_be_visible()
+        if name == "cha2ds2vasc":
+            expect(summary).to_have_value(re.compile("NICE recommends ORBIT"))
+        if name == "cha2ds2_va":
+            form.get_by_text("Congestive heart failure (+1)", exact=True).click()
+            unreviewed()
+            review.check()
+            expect(summary).to_have_value(re.compile("LVEF of 40% or less"))
+        if name == "timi":
+            fill({"Age": 60})
+            unreviewed()
+
+    page.goto(f"{base}/#chalice")
+    fill({"Age": 8})
+    choose("Glasgow Coma Scale", "15")
+    form.get_by_text("3 or more discrete episodes of vomiting after the injury", exact=True).click()
+    unreviewed()
+    review.check()
+    expect(summary).to_have_value(re.compile("CHALICE positive.*observation", re.S))
+
+    # H013: check the text that can be copied, as well as the headline.
+    page.goto(f"{base}/#heart")
+    fill({"Age": 40})
+    choose("History", "Slightly suspicious (0)")
+    choose("ECG", "Normal (0)")
+    choose("Risk factors", "None known (0)")
+    choose("Initial troponin", "More than 3 times the normal limit (2)")
+    expect(summary).to_have_value(re.compile(r"^HEART score 2 .*cannot establish safe discharge", re.S))
+    expect(state).not_to_contain_text("Supports discharge")
+    page.goto(f"{base}/#fib4")
+    fill({"Age": 25, "AST": 40, "ALT": 25, "Platelets": 200})
+    expect(summary).to_have_value(re.compile("low under age 35"))
+    expect(state).not_to_contain_text("Cut-offs applied")
+    fill({"Age": 50, "AST": 26, "Platelets": 201})
+    expect(state.locator(".score-value")).to_have_text("1.29")
+    fill({"Platelets": 200})
+    expect(summary).to_have_value(re.compile(r"1\.3 \(indeterminate"))
+    page.goto(f"{base}/#gleason")
+    for group in ("Primary pattern", "Secondary pattern"):
+        choose(group, "3")
+    expect(summary).to_have_value(re.compile("PSA and clinical stage"))
+    expect(summary).not_to_have_value(re.compile("low risk"))
+    page.goto(f"{base}/#bode")
+    fill({"BMI (B)": 19, "FEV1 (O)": 25, "Six-minute walk distance (E)": 120})
+    form.get_by_text("mMRC 4", exact=False).first.click()
+    expect(summary).to_have_value(re.compile("quartile 7-10"))
+    expect(summary).not_to_have_value(re.compile(r"% 4-year survival"))
+    page.goto(f"{base}/#qrisk3")
+    fill({"Age": 63, "Height": 178, "Weight": 80, "Systolic BP": 172,
+          "Systolic BP SD": 0, "Cholesterol / HDL ratio": 4})
+    for field, option in (("Ethnicity", "White or not stated"), ("Smoking", "Non-smoker")):
+        form.get_by_role("combobox", name=field).click()
+        page.get_by_role("option", name=option, exact=True).click()
+    choose("Townsend score known?", "Not known")
+    choose("Sex", "Female")
+    choose("Diabetes status", "None")
+    expect(summary).to_have_value(re.compile(r"^QRISK3 10-year CVD risk: 9\.96%"))
+    expect(state.locator(".score-value")).to_have_text("9.96")
+    expect(summary).to_have_value(re.compile("Zero BP SD assumes identical readings"))
+    fill({"Systolic BP SD": 9})
+    expect(state.locator(".score-value")).to_have_text("10.7")
+    fill({"Systolic BP": 0})
+    expect(summary).to_have_count(0)
+    fill({"Systolic BP": 172, "Cholesterol / HDL ratio": 0.9})
+    expect(summary).to_have_count(0)
+    fill({"Cholesterol / HDL ratio": 4})
+    choose("Diabetes status", "Type 1")
+    expect(summary).to_have_value(re.compile("advises against risk scoring"))
+    expect(state).to_contain_text("Outside NICE risk scoring")
+
+    page.goto(f"{base}/#lund_browder")
+    fill({"Age": 2, "Head": 1})
+    form.get_by_role("button", name="Mark empty regions unburned (0)").click()
+    expect(summary).to_have_value(re.compile("paediatric burns protocol"))
+    expect(summary).not_to_have_value(re.compile("Parkland"))
+
+    page.goto(f"{base}/#parkland")
+    fill({"Age": 35, "Weight": 70, "Burn area": 40})
+    expect(summary).to_have_value(re.compile(r"^Parkland historical estimate: 11200 mL in 24 hours from injury"))
+    expect(summary).not_to_have_value(re.compile("mL/h"))
+    expect(state).to_contain_text("elapsed time, fluid already given")
+
+    page.goto(f"{base}/#heparin_nomogram")
+    choose("Calculation", "Adjust from an aPTT result")
+    fill({"Weight": 80, "aPTT ratio": 3.5, "Current infusion rate": 18})
+    expect(state).to_contain_text("Rate after 60-minute hold")
+    expect(summary).to_have_value(re.compile(r"^Historical heparin nomogram: Rate after 60-minute hold"))
+    expect(summary).to_have_value(re.compile(r"hold for 60 minutes.*1200 units/hr"))
+    fill({"Current infusion rate": 1})
+    expect(state).to_have_attribute("data-result-state", "error")
+    expect(state).to_contain_text("no positive rate")
+    expect(summary).to_have_count(0)
+    fill({"Current infusion rate": 18, "aPTT ratio": 1.1})
+    expect(summary).to_have_value(re.compile(r"^Historical heparin nomogram: Rate with rebolus"))
+
+    for name in ("braden", "findrisc", "cage"):
+        page.goto(f"{base}/#{name}")
+        groups = form.get_by_role("radiogroup")
+        expect(groups).to_have_count({"braden": 6, "findrisc": 6, "cage": 4}[name])
+        for group in groups.all():
+            group.get_by_role("radio").nth(1 if name == "cage" else 0).check()
+        if name == "findrisc":
+            fill({"Age": 40, "BMI": 24, "Waist circumference": 90})
+            expect(summary).to_have_value(re.compile(r"^FINDRISC 7 / 26 \(Slightly elevated risk; approximately 1 in 25"))
+            expect(summary).to_have_value(re.compile("Current or past regular medication"))
+        elif name == "braden":
+            expect(summary).to_have_value(re.compile("individualise prevention"))
+            expect(summary).not_to_have_value(re.compile("q1-2h"))
+        else:
+            expect(summary).to_have_value(re.compile("Performance varies by setting"))
 
 
 def run(page, base):
@@ -553,6 +755,7 @@ def run(page, base):
     independent_json_and_summary(page, base)
     numeric_entry(page, base)
     diabetes_status(page, base)
+    interpretation_safety(page, base)
     form = page.locator(".calc-layout-form")
     state = form.locator("[data-result-state]")
     request = page.get_by_label("Request JSON")
@@ -593,6 +796,8 @@ def run(page, base):
     goto("charlson")
     fill({"Age": "70"})
     choose("Include the age adjustment", "Yes")
+    expect(summary).to_have_count(0)
+    form.get_by_role("checkbox", name=re.compile("^I have reviewed")).check()
     expect(state.locator(".score-value")).to_have_text("3")
     expect(summary).not_to_have_value(re.compile(r"\d+%"))
 
@@ -602,7 +807,10 @@ def run(page, base):
     expect(state.locator(".score-value")).to_have_count(0)
     fill({"Age": "50"})
     form.get_by_text("Nursing-home resident", exact=False).first.click()
+    expect(summary).to_have_count(0)
+    form.get_by_role("checkbox", name=re.compile("^I have reviewed")).check()
     expect(summary).to_have_value(re.compile(r"^PSI/PORT class I \(step 1\)"))
+    expect(summary).to_have_value(re.compile("cannot determine admission"))
     expect(form.get_by_text("Yes", exact=True)).to_have_count(0)
     fill({"Age": "51"})
     expect(form.get_by_text("Yes", exact=True)).to_have_count(7)
@@ -619,6 +827,15 @@ def run(page, base):
     expect(state.locator(".score-value")).to_have_text("1")
     expect(summary).to_have_value(re.compile(r"^Rockall 1 \(pre-endoscopy\)"))
     expect(summary).not_to_have_value(re.compile("early discharge"))
+    fill({"Age": "15"})
+    expect(summary).to_have_count(0)
+    fill({"Age": "16"})
+    form.get_by_role("switch", name="Endoscopy performed").check()
+    choose("Endoscopic diagnosis", "All other diagnoses (1)")
+    expect(summary).to_have_count(0)
+    choose("Major stigmata of recent haemorrhage", "No")
+    expect(summary).to_have_value(re.compile("poor performance for predicting rebleeding"))
+    expect(summary).to_have_value(re.compile("Major stigmata of recent haemorrhage: no"))
 
     goto("serum_osmolality")
     fill({"Sodium": "140", "Glucose": "5", "Urea": "5", "Measured osmolality": "300"})

@@ -37,7 +37,14 @@ const MODES: Choice<Mode>[] = [
 
 const WEIGHT = { min: 20, max: 300 };
 const APTT_RATIO = { min: 0.3, max: 10 };
-const RATE = { min: 0, max: 50 };
+const RATE = { min: 0.01, max: 50 };
+
+function rateLabel(adjustment: unknown): string {
+  if (!adjustment || typeof adjustment !== "object") return "Initial rate with bolus";
+  if ("hold_minutes" in adjustment) return `Rate after ${fmt(adjustment.hold_minutes)}-minute hold`;
+  if ("bolus_units" in adjustment) return "Rate with rebolus";
+  return "Adjusted rate";
+}
 
 function HeparinNomogramCalculator() {
   const [mode, setMode] = useState<Mode | null>(null);
@@ -64,7 +71,7 @@ function HeparinNomogramCalculator() {
       icon={IconVaccine}
       title="Heparin nomogram"
       badge="Unfractionated heparin"
-      description="Weight-based unfractionated heparin dosing: initial bolus and infusion, and aPTT-ratio-guided adjustment (Raschke 1993). A calculation aid for one published nomogram; many hospitals use a local nomogram or anti-Xa monitoring, so check local protocol."
+      description="Historical unfractionated heparin nomogram (Raschke 1993) for evaluation only. Fixed aPTT ratios depend on the assay. Check the indication, local laboratory range and anticoagulation protocol."
       onReset={() => {
         setMode(null);
         setWeight(null);
@@ -113,6 +120,7 @@ function HeparinNomogramCalculator() {
                 onChange={setRate}
                 min={RATE.min}
                 max={RATE.max}
+                decimals={2}
               />
             </SimpleGrid>
           )}
@@ -122,19 +130,12 @@ function HeparinNomogramCalculator() {
         <ScoreTile
           value={fmt(r.result, 0)}
           unit="units/hr"
-          badge={
-            r.working.adjusted_infusion_rate_units_hr !== undefined
-              ? "New infusion rate"
-              : "Initial infusion rate"
-          }
+          badge={rateLabel(r.working.adjustment)}
         />
       )}
       summary={(r) =>
         summaryText({
-          heading:
-            r.working.adjusted_infusion_rate_units_hr !== undefined
-              ? `Heparin nomogram adjustment: new infusion rate about ${fmt(r.result, 0)} units/hr`
-              : `Heparin nomogram initial dose: infusion ${fmt(r.result, 0)} units/hr`,
+          heading: `Historical heparin nomogram: ${rateLabel(r.working.adjustment)}`,
           interpretation: r.interpretation,
           findingsTitle: "Inputs",
           findings: [

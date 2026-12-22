@@ -14,7 +14,7 @@ import {
   YesNoField,
   fmt,
   summaryText,
-  useCalculation,
+  useReviewedCalculation,
   type CalculatorModule,
 } from "../kit";
 
@@ -59,7 +59,7 @@ function CentorCalculator() {
   const [age, setAge] = useState<number | null>(null);
 
   const complete = inRange(age, AGE.min, AGE.max) && Number.isInteger(age);
-  const calc = useCalculation("centor", complete ? { ...criteria, age } : null);
+  const calc = useReviewedCalculation("centor", complete ? { ...criteria, age } : null);
 
   return (
     <CalculatorPage

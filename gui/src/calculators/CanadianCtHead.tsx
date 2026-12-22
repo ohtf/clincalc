@@ -10,7 +10,7 @@ import {
   YesNoField,
   asText,
   summaryText,
-  useCalculation,
+  useReviewedCalculation,
   type CalculatorModule,
 } from "../kit";
 
@@ -63,7 +63,7 @@ const decisionText = (result: unknown) =>
 
 function CanadianCtHeadCalculator() {
   const [criteria, setCriteria] = useState<Criteria>(noneTicked);
-  const calc = useCalculation("canadian_ct_head", criteria);
+  const calc = useReviewedCalculation("canadian_ct_head", criteria);
 
   const field = (c: Criterion) => (
     <YesNoField

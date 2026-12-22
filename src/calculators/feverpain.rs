@@ -3,10 +3,7 @@
 
 //! FeverPAIN score for acute sore throat.
 //!
-//! Five-item validated score guiding antibiotic prescribing. Ported verbatim
-//! from the web calculator (`clincalc-web/calculators/feverpain.html`); the band
-//! thresholds, streptococcus isolation rates, and interpretation strings match
-//! it exactly so results are identical across surfaces.
+//! Five-item score. Isolation rates and prescribing options follow NICE NG84.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -25,9 +22,9 @@ pub const LICENSE: CalculatorLicense = CalculatorLicense::new(
     "https://www.ncbi.nlm.nih.gov/books/NBK261544/",
 );
 
-/// Primary citation (matches the payload dispatched by the web calculator).
-pub const REFERENCE: &str = "Little P, Stuart B, Hobbs FDR, et al. Lancet Infect Dis. 2014. \
-Little P, Hobbs FR, Moore M, et al. Health Technol Assess. 2014;18(6):1-102.";
+/// Score and prescribing guidance.
+pub const REFERENCE: &str =
+    "Little P et al. PRISM. BMJ. 2013;347:f5806. doi:10.1136/bmj.f5806. NICE NG84, 1.1.6-1.1.13.";
 
 /// The five FeverPAIN criteria, each worth one point.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -45,7 +42,7 @@ pub struct FeverPainInput {
     pub absence_of_cough: bool,
 }
 
-/// Prescribing band implied by the score.
+/// Historical score band names. These are not prescribing instructions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Band {
     NoAntibiotic,
@@ -87,38 +84,25 @@ pub fn compute(input: FeverPainInput) -> FeverPainOutcome {
     ];
     let score = criteria.iter().filter(|met| **met).count() as u8;
 
-    let (band, streptococcus_rate, recommendation, interpretation) = match score {
-        0 | 1 => (
-            Band::NoAntibiotic,
-            "13–18%",
-            "No antibiotic prescribing",
-            format!(
-                "A score of {score} is associated with 13–18% isolation of streptococcus — \
-close to background carriage rates. A no-prescribing strategy is appropriate \
-after discussion with the patient."
-            ),
-        ),
+    let (band, streptococcus_rate, recommendation) = match score {
+        0 | 1 => (Band::NoAntibiotic, "13–18%", "Usually no antibiotic"),
         2 | 3 => (
             Band::DelayedAntibiotic,
             "34–40%",
-            "Delayed antibiotic prescribing",
-            format!(
-                "A score of {score} is associated with 34–40% isolation of streptococcus. \
-A delayed prescribing strategy is appropriate after discussion with the patient."
-            ),
+            "Consider no antibiotic or a back-up prescription",
         ),
         _ => (
             Band::ImmediateAntibiotic,
             "62–65%",
-            "Consider immediate antibiotic prescription",
-            format!(
-                "A score of {score} is associated with 62–65% isolation of streptococcus. \
-Consider an immediate prescribing strategy if symptoms are severe, \
-or a short delayed prescribing strategy (48 hours) may be appropriate."
-            ),
+            "Consider an immediate or back-up antibiotic prescription",
         ),
     };
 
+    let interpretation = format!(
+        "A score of {score} is associated with {streptococcus_rate} isolation of streptococcus. \
+For uncomplicated sore throat: {recommendation} (NICE NG84). Systemic illness, serious complications \
+or high risk of complications require separate assessment regardless of score."
+    );
     FeverPainOutcome {
         score,
         band,
@@ -263,6 +247,13 @@ mod tests {
         assert_eq!(r.calculator, "feverpain");
         assert_eq!(r.result, json!(3));
         assert_eq!(r.working["level"], json!("delayed"));
+        assert!(r.interpretation.contains("no antibiotic or a back-up"));
+        for high in [false, true] {
+            let r = build_response(input(high, high, high, high, high));
+            assert!(r.interpretation.contains("regardless of score"));
+            assert!(!r.interpretation.contains("48 hours"));
+            assert_eq!(r.interpretation.contains("back-up"), high);
+        }
         assert_eq!(r.working["fever_criterion"], json!(true));
         assert_eq!(r.working["purulence_criterion"], json!(false));
         assert!(r.reference.contains("Little P"));

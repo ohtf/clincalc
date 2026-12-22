@@ -9,7 +9,7 @@ import {
   CalculatorPage,
   YesNoField,
   summaryText,
-  useCalculation,
+  useReviewedCalculation,
   type CalculatorModule,
 } from "../kit";
 
@@ -46,18 +46,18 @@ const noneTicked = (): Criteria =>
   Object.fromEntries(CRITERIA.map((c) => [c.key, false])) as Criteria;
 
 const decisionText = (lowProbability: unknown) =>
-  lowProbability === true ? "Imaging can be deferred" : "Cervical-spine imaging indicated";
+  lowProbability === true ? "NEXUS low-risk criteria met" : "NEXUS low-risk criteria not met";
 
 function NexusCalculator() {
   const [criteria, setCriteria] = useState<Criteria>(noneTicked);
-  const calc = useCalculation("nexus", criteria);
+  const calc = useReviewedCalculation("nexus", criteria);
 
   return (
     <CalculatorPage
       icon={IconBone}
       title="NEXUS criteria"
       badge="Blunt neck trauma"
-      description="Five criteria for selective cervical-spine imaging after blunt trauma: imaging can be deferred only when all five are absent (Hoffman 2000)."
+      description="Five findings used to identify low risk of cervical-spine injury after blunt trauma (Hoffman 2000)."
       onReset={() => setCriteria(noneTicked())}
       formTitle="Tick each finding that is present"
       calc={calc}
@@ -80,7 +80,7 @@ function NexusCalculator() {
             {decisionText(r.result)}
           </Title>
           <Badge color="teal" variant="light" size="lg">
-            {r.working.imaging_required === false ? "All five absent" : "Criterion present"}
+            {r.result === true ? "All five absent" : "Criterion present"}
           </Badge>
         </Group>
       )}

@@ -64,7 +64,7 @@ const TROPONIN: Choice<Troponin>[] = [
 
 const AGE = { min: 18, max: 120 };
 
-const BAND_COLOUR: Record<string, string> = { low: "teal", moderate: "yellow", high: "red" };
+const BAND_COLOUR: Record<string, string> = { low: "blue", moderate: "yellow", high: "red" };
 
 const labelOf = <T extends string>(options: Choice<T>[], value: T | null) =>
   options.find((o) => o.value === value)?.label ?? "";
@@ -140,7 +140,7 @@ function HeartCalculator() {
             value={fmt(r.result)}
             outOf={10}
             colour={BAND_COLOUR[band] ?? "teal"}
-            badge={band && `${band} risk`}
+            badge={band && `${band} score band`}
           />
         );
       }}
@@ -158,7 +158,7 @@ function HeartCalculator() {
       )}
       summary={(r) =>
         summaryText({
-          heading: `HEART score ${fmt(r.result)} / 10 (${asText(r.working.risk_band)} risk)`,
+          heading: `HEART score ${fmt(r.result)} / 10 (${asText(r.working.risk_band)} score band)`,
           interpretation: r.interpretation,
           findingsTitle: "Components",
           findings: [

@@ -16,7 +16,7 @@ import {
   asText,
   fmt,
   summaryText,
-  useCalculation,
+  useReviewedCalculation,
   type CalculatorModule,
   type Choice,
 } from "../kit";
@@ -124,7 +124,7 @@ function PsiPortCalculator() {
   const labsAnswered = LABS.every((l) => labs[l.key] !== null);
 
   const complete = ageOk && sex !== null && (step1ClassI || labsAnswered);
-  const calc = useCalculation(
+  const calc = useReviewedCalculation(
     "psi_port",
     complete
       ? {

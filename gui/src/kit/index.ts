@@ -8,7 +8,7 @@ export { CalculatorPage } from "./CalculatorPage";
 export { ChoiceField, DIABETES, inRange, NumberField, YesNoField, type Choice, type DiabetesStatus } from "./fields";
 export { asNumber, asText, compact, fmt, summaryText } from "./format";
 export { Facts, ScoreTile } from "./result";
-export { useCalculation, type Calculation } from "./useCalculation";
+export { useCalculation, useReviewedCalculation, type Calculation } from "./useCalculation";
 export { useSetting } from "./settings";
 export { BLOOD_GAS_UNITS, CREATININE_UNITS, pressureInUnit, type BloodGasUnit, type CreatinineUnit } from "./units";
 

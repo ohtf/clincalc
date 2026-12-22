@@ -32,7 +32,7 @@ pub const NAME: &str = "padua";
 /// Primary citation.
 pub const REFERENCE: &str = "Barbar S, Noventa F, Rossetto V, et al. A risk assessment model for the identification of \
 hospitalized medical patients at risk for venous thromboembolism: the Padua Prediction Score. \
-J Thromb Haemost. 2010;8(11):2450-2457. Threshold and prophylaxis guidance per NICE NG89.";
+J Thromb Haemost. 2010;8(11):2450-2457. Bleeding risk assessment: NICE NG89, 1.1.2 and 1.4.6.";
 
 /// Distribution licence: the score is a published clinical method, implemented
 /// here from the primary literature.
@@ -108,6 +108,7 @@ fn age_points(age: u8) -> u8 {
 
 /// Pure scoring.
 pub fn compute(input: &PaduaInput) -> Result<PaduaOutcome, CalcError> {
+    super::check_adult_age(input.age)?;
     let age_points = age_points(input.age);
 
     let score = 3 * u8::from(input.active_cancer)
@@ -128,16 +129,12 @@ pub fn compute(input: &PaduaInput) -> Result<PaduaOutcome, CalcError> {
         RiskBand::Low
     };
 
-    let interpretation = match risk_band {
-        RiskBand::High => format!(
-            "Score {score}: high risk of VTE (score >=4). Consider pharmacological \
-thromboprophylaxis unless contraindicated, weighing bleeding risk (NICE NG89)."
-        ),
-        RiskBand::Low => format!(
-            "Score {score}: low risk of VTE (score <4). Pharmacological thromboprophylaxis is not \
-routinely indicated on this score alone (NICE NG89)."
-        ),
-    };
+    let interpretation = format!(
+        "Padua {score}: {} risk of VTE in medical inpatients (Barbar 2010, high at 4 or more). \
+Assess VTE risk against bleeding risk before deciding on prophylaxis (NICE NG89). \
+This score does not assess bleeding risk or contraindications.",
+        risk_band.slug()
+    );
 
     Ok(PaduaOutcome {
         score,
@@ -215,7 +212,7 @@ impl Calculator for Padua {
     }
 
     fn description(&self) -> &'static str {
-        "VTE risk in hospitalised medical inpatients, guiding thromboprophylaxis (NICE NG89)."
+        "VTE risk in medical inpatients (Barbar 2010). Assess bleeding risk separately."
     }
 
     fn reference(&self) -> &'static str {
@@ -375,6 +372,7 @@ mod tests {
         assert_eq!(o.age_points, 1);
         assert_eq!(o.risk_band, RiskBand::High);
         assert!(o.interpretation.contains("high risk"));
+        assert!(o.interpretation.contains("bleeding risk"));
     }
 
     #[test]

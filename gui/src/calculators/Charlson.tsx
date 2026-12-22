@@ -14,7 +14,7 @@ import {
   YesNoField,
   fmt,
   summaryText,
-  useCalculation,
+  useReviewedCalculation,
   useSetting,
   type CalculatorModule,
   type Choice,
@@ -117,7 +117,7 @@ function CharlsonCalculator() {
   const [adjust, setAdjust] = useSetting(settings, "include_age_adjustment");
 
   const complete = inRange(age, AGE.min, AGE.max) && Number.isInteger(age) && adjust !== null;
-  const calc = useCalculation(
+  const calc = useReviewedCalculation(
     "charlson",
     complete ? { age, include_age_adjustment: adjust === "yes", ...conditions } : null,
   );

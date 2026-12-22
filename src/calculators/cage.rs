@@ -11,8 +11,7 @@ use crate::license::CalculatorLicense;
 use crate::response::CalculationResponse;
 
 pub const NAME: &str = "cage";
-pub const REFERENCE: &str =
-    "Ewing JA. Detecting alcoholism: the CAGE questionnaire. JAMA. 1984;252(14):1905-1907.";
+pub const REFERENCE: &str = "Ewing JA. Detecting alcoholism: the CAGE questionnaire. JAMA. 1984;252(14):1905-1907. Performance by setting: Aertgeerts et al. 2004, PMID 15019008.";
 pub const LICENSE: CalculatorLicense = CalculatorLicense::new(
     "Public-domain instrument - implemented from the primary literature",
     "https://doi.org/10.1001/jama.1984.03350140051025",
@@ -64,7 +63,7 @@ pub fn build_response(input: &CageInput) -> Result<CalculationResponse, CalcErro
 
     let interpretation = if o.likely_problem_drinking {
         format!(
-            "CAGE {}/4. A score of 2 or more is a positive screen, commonly cited at roughly 70-80% sensitivity and specificity for alcohol misuse/dependence; a positive screen warrants a fuller history, not a diagnosis.",
+            "CAGE {}/4. A score of 2 or more is a positive screen. Performance varies by setting. Take a fuller alcohol history before drawing diagnostic conclusions.",
             o.score
         )
     } else {
@@ -137,12 +136,16 @@ mod tests {
 
     #[test]
     fn two_positive_crosses_threshold() {
-        let o = compute(&CageInput {
+        let input = CageInput {
             cut_down: true,
             annoyed: true,
             guilty: false,
             eye_opener: false,
-        });
+        };
+        let o = compute(&input);
+        let r = build_response(&input).unwrap();
+        assert!(r.interpretation.contains("varies by setting"));
+        assert!(!r.interpretation.contains('%'));
         assert_eq!(o.score, 2);
         assert!(o.likely_problem_drinking);
     }

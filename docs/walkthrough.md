@@ -79,7 +79,7 @@ FeverPAIN is a five-criterion score for acute sore throat that guides antibiotic
     ``` { .text .no-copy }
     feverpain = 3
 
-    A score of 3 is associated with 34–40% isolation of streptococcus. A delayed prescribing strategy is appropriate after discussion with the patient.
+    A score of 3 is associated with 34–40% isolation of streptococcus. For uncomplicated sore throat: Consider no antibiotic or a back-up prescription (NICE NG84). Systemic illness, serious complications or high risk of complications require separate assessment regardless of score.
 
     Working:
       attend_rapidly_criterion: true
@@ -87,15 +87,15 @@ FeverPAIN is a five-criterion score for acute sore throat that guides antibiotic
       inflamed_criterion: false
       level: delayed
       no_cough_criterion: false
-      prescribing_recommendation: Delayed antibiotic prescribing
+      prescribing_recommendation: Consider no antibiotic or a back-up prescription
       purulence_criterion: true
       score: 3
       streptococcus_rate: 34–40%
 
-    Reference: Little P, Stuart B, Hobbs FDR, et al. Lancet Infect Dis. 2014. Little P, Hobbs FR, Moore M, et al. Health Technol Assess. 2014;18(6):1-102.
+    Reference: Little P et al. PRISM. BMJ. 2013;347:f5806. doi:10.1136/bmj.f5806. NICE NG84, 1.1.6-1.1.13.
     ```
 
-That text block is the headline. It is a clean, paste-able clinical summary - the result, the interpretation, every intermediate value as `working`, and the primary citation. Drop it straight into a letter, a record, or a message.
+The summary includes the result, interpretation, `working` and reference. `level` is a historical score band identifier. For example, `delayed` covers scores 2 and 3 and does not mandate prescribing. Keep the interpretation with the result when evaluating the example.
 
 !!! note "Soft interoperability"
     Copy-and-paste is often derided as a kludge, but it is what clinicians actually use. `clincalc` treats this textual summary as a **first-class output**, not an afterthought.

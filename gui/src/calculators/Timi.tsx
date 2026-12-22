@@ -15,7 +15,7 @@ import {
   asText,
   fmt,
   summaryText,
-  useCalculation,
+  useReviewedCalculation,
   type CalculatorModule,
 } from "../kit";
 
@@ -73,7 +73,7 @@ function TimiCalculator() {
   const [age, setAge] = useState<number | null>(null);
 
   const complete = inRange(age, AGE.min, AGE.max) && Number.isInteger(age);
-  const calc = useCalculation("timi", complete ? { age, ...criteria } : null);
+  const calc = useReviewedCalculation("timi", complete ? { age, ...criteria } : null);
 
   return (
     <CalculatorPage
@@ -127,7 +127,7 @@ function TimiCalculator() {
         <Facts
           items={[
             ["Age point", fmt(r.working.age_point)],
-            ["14-day event rate", `about ${fmt(r.working.approximate_event_rate_percent)}%`],
+            ["TIMI 11B 14-day event rate", `${fmt(r.working.approximate_event_rate_percent)}%`],
           ]}
         />
       )}

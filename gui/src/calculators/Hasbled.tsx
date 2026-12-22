@@ -11,7 +11,7 @@ import {
   asText,
   fmt,
   summaryText,
-  useCalculation,
+  useReviewedCalculation,
   type CalculatorModule,
 } from "../kit";
 
@@ -85,14 +85,14 @@ const BAND_COLOUR: Record<string, string> = { low: "teal", high: "red" };
 function HasbledCalculator() {
   const [criteria, setCriteria] = useState<Criteria>(noneTicked);
 
-  const calc = useCalculation("hasbled", criteria);
+  const calc = useReviewedCalculation("hasbled", criteria);
 
   return (
     <CalculatorPage
       icon={IconDroplet}
       title="HAS-BLED"
       badge="Atrial fibrillation"
-      description="One-year major bleeding risk in atrial fibrillation on anticoagulation (Pisters 2010), weighed against stroke risk per NICE NG196. A high score flags modifiable risk factors; it does not by itself contraindicate anticoagulation."
+      description="One-year major bleeding risk in atrial fibrillation (Pisters 2010). NICE NG196 recommends ORBIT for bleeding risk assessment."
       onReset={() => setCriteria(noneTicked())}
       formTitle="Tick each criterion that applies"
       calc={calc}
@@ -116,14 +116,14 @@ function HasbledCalculator() {
             value={fmt(r.result)}
             outOf={9}
             colour={BAND_COLOUR[band] ?? "teal"}
-            badge={band && `${band} risk`}
+            badge={band === "high" ? "High risk" : "Below high-risk threshold"}
           />
         );
       }}
       summary={(r) => {
         const present = CRITERIA.filter((c) => criteria[c.key]).map((c) => c.summary);
         return summaryText({
-          heading: `HAS-BLED score ${fmt(r.result)} / 9 (${asText(r.working.risk)} bleeding risk)`,
+          heading: `HAS-BLED score ${fmt(r.result)} / 9`,
           interpretation: r.interpretation,
           findingsTitle: "Criteria present",
           findings: present,

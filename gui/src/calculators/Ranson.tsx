@@ -11,7 +11,7 @@ import {
   YesNoField,
   fmt,
   summaryText,
-  useCalculation,
+  useReviewedCalculation,
   type CalculatorModule,
 } from "../kit";
 
@@ -62,7 +62,7 @@ const noneTicked = (): Criteria => Object.fromEntries(ALL.map((c) => [c.key, fal
 
 function RansonCalculator() {
   const [criteria, setCriteria] = useState<Criteria>(noneTicked);
-  const calc = useCalculation("ranson", criteria);
+  const calc = useReviewedCalculation("ranson", criteria);
 
   return (
     <CalculatorPage

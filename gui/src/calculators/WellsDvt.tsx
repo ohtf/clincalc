@@ -12,7 +12,7 @@ import {
   asText,
   fmt,
   summaryText,
-  useCalculation,
+  useReviewedCalculation,
   type CalculatorModule,
 } from "../kit";
 
@@ -53,7 +53,7 @@ const CRITERIA: Criterion[] = [
   { key: "entire_leg_swollen", label: "Entire leg swollen (+1)" },
   {
     key: "calf_swelling_over_3cm",
-    label: "Calf swelling more than 3 cm compared with the asymptomatic leg (+1)",
+    label: "Calf swelling at least 3 cm compared with the asymptomatic leg (+1)",
     hint: "Both calves measured 10 cm below the tibial tuberosity.",
   },
   { key: "pitting_oedema", label: "Pitting oedema confined to the symptomatic leg (+1)" },
@@ -86,7 +86,7 @@ const PROBABILITY_COLOUR: Record<string, string> = { likely: "yellow", unlikely:
 
 function WellsDvtCalculator() {
   const [criteria, setCriteria] = useState<Criteria>(noneTicked);
-  const calc = useCalculation("wells_dvt", criteria);
+  const calc = useReviewedCalculation("wells_dvt", criteria);
 
   const field = (c: Criterion) => (
     <YesNoField

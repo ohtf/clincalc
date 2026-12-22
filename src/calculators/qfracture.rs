@@ -68,7 +68,7 @@ pub const NAME: &str = "qfracture";
 /// Primary citation.
 pub const REFERENCE: &str = "Hippisley-Cox J, Coupland C. Derivation and validation of updated QFracture algorithm to \
 predict risk of osteoporotic fracture in primary care in the United Kingdom: prospective open \
-cohort study. BMJ. 2012;344:e3427. doi:10.1136/bmj.e3427. Open UK alternative to FRAX (NICE CG146/NG6).";
+cohort study. BMJ. 2012;344:e3427. doi:10.1136/bmj.e3427. Risk assessment: NICE NG259, 1.3-1.4.";
 
 /// Distribution licence: ClinRisk Ltd. released the QFracture-2012 algorithm
 /// source under the LGPL v3+ specifically to enable faithful reimplementation;
@@ -201,7 +201,7 @@ impl Alcohol {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct QfractureInput {
-    /// Age in years. QFracture-2012 is validated for ages 30-100.
+    /// Age in years. This fixed ten-year implementation stops at age 90.
     pub age: u8,
     pub sex: Sex,
     pub ethnicity: Ethnicity,
@@ -607,9 +607,9 @@ pub fn compute(input: &QfractureInput) -> Result<QfractureOutcome, CalcError> {
             "Choose one diabetes status: type 1, type 2 or neither".into(),
         ));
     }
-    if input.age < 30 || input.age > 100 {
+    if !(30..=90).contains(&input.age) {
         return Err(CalcError::InvalidInput(
-            "QFracture-2012 is validated for ages 30-100".into(),
+            "This 10-year QFracture calculation requires age 30-90. It cannot calculate a shorter horizon up to age 100.".into(),
         ));
     }
     if !HEIGHT_CM.contains(&input.height_cm) {
@@ -634,14 +634,19 @@ pub fn compute(input: &QfractureInput) -> Result<QfractureOutcome, CalcError> {
         Sex::Male => (osteoporotic_male_raw(input, bmi), hip_male_raw(input, bmi)),
     };
 
-    let osteoporotic_percent = r1(osteoporotic);
+    let osteoporotic_percent = super::within_band(osteoporotic, r1(osteoporotic), |p| p >= 10.0);
     let hip_percent = r1(hip);
+    let discordance = if hip > osteoporotic {
+        " The separate hip estimate exceeds the broader fracture estimate. These model outputs are inconsistent; do not combine them."
+    } else {
+        ""
+    };
 
     let interpretation = format!(
         "10-year QFracture-2012 risk: major osteoporotic fracture {osteoporotic_percent}%, hip \
-fracture {hip_percent}%. NICE (CG146/NG6) suggests considering treatment to reduce fracture risk \
-when the 10-year risk is around 10% or more, alongside clinical judgement and, where indicated, a \
-DXA bone-density scan. BMI used: {bmi:.1} kg/m2. {DISCLAIMER}"
+fracture {hip_percent}%.{discordance} Interpret with a full clinical risk assessment. NICE NG259 \
+uses 10% or more major osteoporotic fracture risk as one reason to consider DXA. \
+This score alone does not determine treatment. BMI used: {bmi:.1} kg/m2. {DISCLAIMER}"
     );
 
     Ok(QfractureOutcome {
@@ -690,7 +695,7 @@ impl Calculator for Qfracture {
     }
 
     fn description(&self) -> &'static str {
-        "10-year risk of major osteoporotic and hip fracture (QFracture-2012), the open UK alternative to FRAX (NICE CG146/NG6)."
+        "Ten-year major osteoporotic and hip fracture risk (QFracture-2012, ages 30-90)."
     }
 
     fn reference(&self) -> &'static str {
@@ -721,8 +726,8 @@ impl Calculator for Qfracture {
             json!({
                 "type": "integer",
                 "minimum": 30,
-                "maximum": 100,
-                "description": "Age in years (QFracture-2012 is validated for 30-100)"
+                "maximum": 90,
+                "description": "Age in years (30-90 for the fixed ten-year horizon)"
             }),
         );
         props.insert(
@@ -1195,6 +1200,9 @@ mod tests {
         let o = compute(&i).unwrap();
         assert_eq!(o.osteoporotic_percent, 47.9);
         assert_eq!(o.hip_percent, 80.2);
+        assert!(o.interpretation.contains("inconsistent"));
+        assert!(o.interpretation.contains("consider DXA"));
+        assert!(!o.interpretation.contains("considering treatment"));
     }
 
     /// Profile 5: 60F, Indian, 158 cm / 60 kg (BMI ~24.03), on HRT and an
@@ -1308,11 +1316,12 @@ mod tests {
     }
 
     #[test]
-    fn accepts_only_ages_30_through_100() {
-        for age in [30, 100] {
+    fn ten_year_horizon_must_end_by_age_100() {
+        for age in [30, 90] {
             assert!(compute(&base(age, Sex::Female)).is_ok());
         }
         assert!(compute(&base(29, Sex::Male)).is_err());
+        assert!(compute(&base(91, Sex::Male)).is_err());
         assert!(compute(&base(101, Sex::Male)).is_err());
     }
 

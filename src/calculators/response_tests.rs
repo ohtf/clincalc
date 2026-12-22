@@ -40,6 +40,50 @@ fn checklist(name: &str, present: &[&str]) -> Value {
 }
 
 #[test]
+fn declared_adult_limits_also_apply_outside_the_gui() {
+    // H003: serde accepts out-of-schema ages that fit into a u8.
+    for name in [
+        "fib4",
+        "heart",
+        "cha2ds2_va",
+        "cha2ds2vasc",
+        "findrisc",
+        "charlson",
+        "padua",
+        "timi",
+        "egfr",
+        "cockcroft_gault",
+    ] {
+        let mut request = checklist(name, &[]);
+        let extra = match name {
+            "fib4" => json!({"alt":25,"ast":20,"platelets":200}),
+            "heart" => {
+                json!({"ecg":"normal","history":"slightly_suspicious","risk_factors":"none","troponin":"normal"})
+            }
+            "cha2ds2vasc" => json!({"sex":"male"}),
+            "findrisc" => json!({"bmi":25,"family_history":"none","sex":"male","waist_cm":90}),
+            "egfr" => json!({"creatinine":1,"creatinine_unit":"mg/dL","sex":"male"}),
+            "cockcroft_gault" => {
+                json!({"creatinine":1,"creatinine_unit":"mg/dL","sex":"male","weight_kg":70})
+            }
+            _ => json!({}),
+        };
+        request
+            .as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        for age in [17, 18, 120, 121] {
+            request["age"] = json!(age);
+            if (18..=120).contains(&age) {
+                run(name, request.clone());
+            } else {
+                rejects(name, request.clone());
+            }
+        }
+    }
+}
+
+#[test]
 fn canadian_ct_head_high_risk_criteria_act_independently() {
     let name = "canadian_ct_head";
     for field in [

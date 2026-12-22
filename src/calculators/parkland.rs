@@ -11,7 +11,7 @@ use crate::license::CalculatorLicense;
 use crate::response::CalculationResponse;
 
 pub const NAME: &str = "parkland";
-pub const REFERENCE: &str = "Baxter CR, Shires T. Physiological response to crystalloid resuscitation of severe burns. Ann N Y Acad Sci. 1968;150(3):874-894.";
+pub const REFERENCE: &str = "Baxter CR, Shires T. Physiological response to crystalloid resuscitation of severe burns. Ann N Y Acad Sci. 1968;150(3):874-894. Current comparison: American Burn Association Clinical Practice Guidelines on Burn Shock Resuscitation, PMID 38051821.";
 pub const LICENSE: CalculatorLicense = CalculatorLicense::new(
     "Public-domain method - implemented from the primary literature",
     "https://pubmed.ncbi.nlm.nih.gov/4973463/",
@@ -46,14 +46,13 @@ pub fn compute(input: &ParklandInput) -> Result<ParklandOutcome, CalcError> {
     let total = ML_PER_KG_PER_PERCENT * input.weight_kg * input.burn_tbsa_percent;
     let half = total / 2.0;
     let interpretation = format!(
-        "Parkland formula (4 mL x {:.1} kg x {:.1}% TBSA): {:.0} mL crystalloid over the first 24 hours from the time of burn - {:.0} mL in the first 8 hours ({:.0} mL/h) and {:.0} mL over the following 16 hours ({:.0} mL/h). The formula gives a starting estimate only: titrate to clinical response (for example urine output) and follow local burns-service protocol, as some current guidance starts at lower volumes. Excludes maintenance fluid and fluid already given.",
+        "Historical Parkland estimate (4 mL x {} kg x {}% TBSA): {} mL crystalloid in the 24 hours from injury, half in the first 8 hours. \
+This does not establish a need for IV fluids. The American Burn Association recommends a lower starting estimate for adults with burns of at least 20% TBSA. \
+The calculation ignores elapsed time, fluid already given, maintenance needs and clinical response. The averages are unsuitable as current infusion settings. \
+Check age eligibility and the local burns service protocol.",
         input.weight_kg,
         input.burn_tbsa_percent,
-        total,
-        half,
-        half / 8.0,
-        half,
-        half / 16.0,
+        round1(total),
     );
     Ok(ParklandOutcome {
         total_24h_ml: total,
@@ -115,7 +114,7 @@ impl Calculator for Parkland {
         "Parkland Formula (burns fluid resuscitation)"
     }
     fn description(&self) -> &'static str {
-        "Adult first-24-hour crystalloid volume after a major burn (4 mL x kg x % TBSA, half in the first 8 hours from time of burn), from the Baxter-Shires formula. A starting estimate to be titrated to response; not for children, and excludes maintenance fluid."
+        "Historical adult burn fluid estimate over 24 hours from injury. Cannot determine the current infusion rate."
     }
     fn reference(&self) -> &'static str {
         REFERENCE
@@ -184,7 +183,9 @@ mod tests {
 
     #[test]
     fn minimum_burn() {
-        assert_eq!(compute(&input(100.0, 1.0)).unwrap().total_24h_ml, 400.0);
+        let o = compute(&input(100.0, 1.0)).unwrap();
+        assert_eq!(o.total_24h_ml, 400.0);
+        assert!(o.interpretation.contains("does not establish a need"));
     }
 
     #[test]
@@ -203,6 +204,13 @@ mod tests {
         let dynamic = Parkland.calculate(&value).unwrap();
         assert_eq!(dynamic, build_response(&input(70.0, 40.0)).unwrap());
         assert_eq!(dynamic.result, json!(11_200.0));
+        assert!(dynamic.interpretation.contains("lower starting estimate"));
+        assert!(
+            dynamic
+                .interpretation
+                .contains("elapsed time, fluid already given")
+        );
+        assert!(!dynamic.interpretation.contains("mL/h"));
     }
 
     #[test]

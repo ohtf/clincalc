@@ -11,6 +11,7 @@ export interface Calculation {
   response: CalculationResponse | null;
   error: string | null;
   pending: boolean;
+  review?: { label: string; checked: boolean; setChecked: (value: boolean) => void };
 }
 
 export interface FormResult {
@@ -27,6 +28,27 @@ export const NumericErrors = createContext<{
   invalid: boolean;
   report: (id: string, invalid: boolean) => void;
 } | null>(null);
+
+/** An untouched checklist must not assert clinical negatives (H004).
+ * Confirmation belongs only to this exact set of findings, never to JSON experiments. */
+export function useReviewedCalculation(
+  name: string,
+  input: Record<string, unknown> | null,
+  label = "I have reviewed all criteria. Unticked findings are absent.",
+): Calculation {
+  const key = input === null ? null : JSON.stringify(input);
+  const [reviewed, setReviewed] = useState<string | null>(null);
+  const checked = key !== null && reviewed === key;
+  const calc = useCalculation(name, checked ? input : null);
+  useLayoutEffect(() => {
+    if (!checked) setReviewed(null);
+  }, [checked]);
+  if (key === null) return calc;
+  return {
+    ...calc,
+    review: { label, checked, setChecked: (value) => setReviewed(value ? key : null) },
+  };
+}
 
 /**
  * Recompute on every change. `input` is null until the form is complete; the

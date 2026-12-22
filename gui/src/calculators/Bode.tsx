@@ -122,7 +122,7 @@ function BodeCalculator() {
         <ScoreTile
           value={fmt(r.result)}
           outOf={10}
-          badge={`About ${fmt(r.working.approx_four_year_survival_percent)}% 4-year survival`}
+          badge={`Score quartile ${asText(r.working.survival_quartile)}`}
         />
       )}
       details={(r) => (
@@ -139,7 +139,7 @@ function BodeCalculator() {
       )}
       summary={(r) =>
         summaryText({
-          heading: `BODE index ${fmt(r.result)} / 10 (quartile ${asText(r.working.survival_quartile)}; about ${fmt(r.working.approx_four_year_survival_percent)}% 4-year survival)`,
+          heading: `BODE index ${fmt(r.result)} / 10 (quartile ${asText(r.working.survival_quartile)})`,
           interpretation: r.interpretation,
           findingsTitle: "Components",
           findings: [

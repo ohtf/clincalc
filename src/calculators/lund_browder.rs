@@ -31,8 +31,7 @@
 //! burn from a localised one of the same area, so two differently-shaped
 //! burns of equal fraction report the same %TBSA.
 //!
-//! The result is designed to feed directly into [`crate::calculators::parkland`]'s
-//! `burn_tbsa_percent` input.
+//! The area alone does not establish eligibility for a fluid formula.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -49,7 +48,7 @@ original exists). The modern age-banded percentage table is as widely reproduced
 cross-checked here against independent institutional burn-protocol charts (University of South Alabama; \
 Vanderbilt University Medical Center paediatric burn fluid-resuscitation protocol), consistent with the \
 chart reproduced in Hettiaratchy S, Papini R. ABC of burns: initial management of a major burn: II - \
-assessment and resuscitation. BMJ. 2004;329(7457):101-103.";
+assessment and resuscitation. BMJ. 2004;329(7457):101-103. Burn depth: https://www.ameriburn.org/resources/burnreferral";
 
 pub const LICENSE: CalculatorLicense = CalculatorLicense::new(
     "Public-domain method - implemented from the primary literature and cross-checked against independent institutional burn-protocol charts",
@@ -391,8 +390,8 @@ pub fn build_response(input: &LundBrowderInput) -> Result<CalculationResponse, C
     }
 
     let interpretation = format!(
-        "Estimated {total:.1}% TBSA burned (Lund-Browder chart, {band} age band). Feeds directly into the \
-Parkland formula's burn_tbsa_percent input for first-24-hour fluid-resuscitation volume. Each region is scored \
+        "Estimated {total:.1}% TBSA burned (Lund-Browder chart, {band} age band). Include partial and full thickness burns only. \
+Burn area alone cannot determine fluid requirements. Children need separate assessment under a paediatric burns protocol. Each region is scored \
 as the fraction of that region's own allotted %TBSA actually burned (0.0 none to 1.0 the whole region); \
 within one region the chart cannot distinguish a circumferential burn from a localised one of the same \
 area, so clinical judgement remains essential alongside this estimate.",
@@ -421,7 +420,7 @@ impl Calculator for LundBrowder {
         "Lund and Browder Chart (%TBSA Burn Estimate)"
     }
     fn description(&self) -> &'static str {
-        "Age-adjusted total body surface area (%TBSA) burn estimate from 19 named body regions, feeding directly into the Parkland formula."
+        "Age-adjusted burn area estimate from 19 regions. Include partial and full thickness burns only."
     }
     fn reference(&self) -> &'static str {
         REFERENCE
@@ -639,6 +638,8 @@ mod tests {
         assert_eq!(dynamic.result, json!(17.0));
         assert_eq!(dynamic.working["age_band"], json!("5_to_9_years"));
         assert!(dynamic.interpretation.contains("5-9 years"));
+        assert!(dynamic.interpretation.contains("paediatric burns protocol"));
+        assert!(!dynamic.interpretation.contains("Parkland"));
     }
 
     #[test]

@@ -125,6 +125,7 @@ fn event_rate_percent(score: u8) -> f64 {
 
 /// Pure scoring.
 pub fn compute(input: &TimiInput) -> Result<TimiOutcome, CalcError> {
+    super::check_adult_age(input.age)?;
     let age_point = age_point(input.age);
 
     let score = age_point
@@ -139,10 +140,11 @@ pub fn compute(input: &TimiInput) -> Result<TimiOutcome, CalcError> {
     let event_rate_percent = event_rate_percent(score);
 
     let interpretation = format!(
-        "TIMI score {score}/7: {} risk. Approximately {event_rate_percent}% 14-day risk of the \
+        "TIMI score {score}/7: {} risk in UA/NSTEMI. In the TIMI 11B test cohort, the 14-day \
+event rate for this score group was {event_rate_percent}% for the \
 composite endpoint (all-cause death, new or recurrent MI, or severe recurrent ischaemia requiring \
-urgent revascularisation) (Antman et al, JAMA 2000). This is the UA/NSTEMI score, not the STEMI \
-score.",
+urgent revascularisation) (Antman et al, JAMA 2000). Scores 0-1 and 6-7 were each pooled. \
+This score cannot exclude acute coronary syndrome and does not apply to STEMI.",
         match band {
             RiskBand::Low => "low",
             RiskBand::Intermediate => "intermediate",
@@ -396,6 +398,12 @@ mod tests {
 
     #[test]
     fn event_rates_match_antman_table() {
+        let o = compute(&base(60)).unwrap();
+        assert!(o.interpretation.contains("TIMI 11B test cohort"));
+        assert!(
+            o.interpretation
+                .contains("cannot exclude acute coronary syndrome")
+        );
         assert_eq!(event_rate_percent(0), 4.7);
         assert_eq!(event_rate_percent(1), 4.7);
         assert_eq!(event_rate_percent(2), 8.3);

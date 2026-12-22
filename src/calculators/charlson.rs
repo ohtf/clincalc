@@ -90,6 +90,7 @@ pub struct CharlsonOutcome {
 }
 
 pub fn compute(input: &CharlsonInput) -> Result<CharlsonOutcome, CalcError> {
+    super::check_adult_age(input.age)?;
     let mut score: u8 = 0;
 
     // 1-point

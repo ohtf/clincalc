@@ -18,7 +18,7 @@ import {
   type CalculatorModule,
 } from "../kit";
 
-/** FIB-4 index for advanced liver fibrosis (Sterling 2006), with NICE NG49 thresholds. */
+/** FIB-4 index for advanced liver fibrosis (Sterling 2006). */
 
 const AGE = { min: 18, max: 120 };
 
@@ -45,7 +45,7 @@ function Fib4Calculator() {
       icon={IconMicroscope}
       title="FIB-4"
       badge="Liver fibrosis"
-      description="Non-invasive screen for advanced liver fibrosis from age, AST, ALT, and platelets (Sterling 2006), with the NICE NG49 cut-offs: low risk below 1.30 (2.0 at 65 or over), high risk above 2.67."
+      description="Advanced fibrosis risk in stable adults with suspected MASLD. Accuracy is low below age 35. Do not use during acute illness."
       onReset={() => {
         setAge(null);
         setAst(null);
@@ -83,13 +83,13 @@ function Fib4Calculator() {
         const risk = asText(r.working.risk);
         return (
           <ScoreTile
-            value={fmt(r.result, 2)}
+            value={asText(r.result)}
             colour={BAND_COLOUR[risk] ?? "teal"}
             badge={risk && `${risk} risk`}
           />
         );
       }}
-      details={(r) => (
+      details={(r) => r.working.low_risk_cutoff == null ? null : (
         <Facts
           title="Cut-offs applied"
           items={[
@@ -100,7 +100,7 @@ function Fib4Calculator() {
       )}
       summary={(r) =>
         summaryText({
-          heading: `FIB-4 ${fmt(r.result, 2)} (${asText(r.working.risk)} risk of advanced fibrosis)`,
+          heading: `FIB-4 ${asText(r.result)} (${asText(r.working.risk)} risk of advanced fibrosis)`,
           interpretation: r.interpretation,
           findingsTitle: "Inputs",
           findings: [

@@ -8,19 +8,35 @@
 //! unit struct implementing [`crate::Calculator`]. Register new calculators in
 //! [`crate::all`].
 
+/// Match the declared 18-120 input range where used. The upper bound is a
+/// software limit, not evidence of clinical validation at every age.
+fn check_adult_age(age: u8) -> Result<(), crate::calculator::CalcError> {
+    if !(18..=120).contains(&age) {
+        return Err(crate::calculator::CalcError::InvalidInput(
+            "Age must be between 18 and 120 years for this calculator".into(),
+        ));
+    }
+    Ok(())
+}
+
 /// Keep a displayed number on the same side of a cut-off as the value
 /// used for classification. Try hundredths before exposing full precision.
 fn within_band<T: PartialEq>(value: f64, rounded: f64, classify: impl Fn(f64) -> T) -> f64 {
     let band = classify(value);
-    if classify(rounded) == band {
+    if rounded.is_finite() && classify(rounded) == band {
         return rounded;
     }
     let hundredths = (value * 100.0).round() / 100.0;
-    if classify(hundredths) == band {
+    if hundredths.is_finite() && classify(hundredths) == band {
         hundredths
     } else {
         value
     }
+}
+
+#[test]
+fn rounding_does_not_replace_a_finite_value_with_infinity() {
+    assert_eq!(within_band(f64::MAX, f64::INFINITY, |v| v > 0.0), f64::MAX);
 }
 
 #[cfg(test)]

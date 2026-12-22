@@ -3,16 +3,13 @@
 
 //! Gleason score and ISUP/WHO Grade Group for prostate cancer.
 //!
-//! Prostate adenocarcinoma is graded from the two most prevalent architectural
-//! (Gleason) patterns seen in the specimen. The **primary** pattern is the most
-//! prevalent, the **secondary** the next most prevalent; each runs 1-5, and
+//! Use the two Gleason patterns as reported by pathology. Each runs 1-5, and
 //! their sum is the **Gleason score** (2-10). The 2014 International Society of
 //! Urological Pathology (ISUP) consensus, adopted by WHO in 2016, collapses the
 //! score into five prognostic **Grade Groups** (1-5).
 //!
 //! The key subtlety is that Gleason score 7 splits into two Grade Groups by
-//! which pattern is primary: 3+4 is Grade Group 2 (favourable intermediate
-//! risk) and 4+3 is Grade Group 3 (unfavourable intermediate risk). The sum
+//! which pattern is primary: 3+4 is Grade Group 2 and 4+3 is Grade Group 3. The sum
 //! alone cannot distinguish them, so the mapping is driven by the primary and
 //! secondary patterns rather than the score.
 //!
@@ -54,13 +51,13 @@ pub const PATTERN_MIN: u8 = 1;
 /// Highest accepted Gleason pattern.
 pub const PATTERN_MAX: u8 = 5;
 
-/// Inputs to the Gleason grading: the two most prevalent architectural patterns.
+/// The two patterns in the reported Gleason score.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GleasonInput {
     /// Primary (most prevalent) Gleason pattern, 1-5.
     pub primary_pattern: u8,
-    /// Secondary (next most prevalent) Gleason pattern, 1-5.
+    /// Secondary (second reported) Gleason pattern, 1-5.
     pub secondary_pattern: u8,
 }
 
@@ -108,17 +105,6 @@ impl GradeGroup {
             GradeGroup::G5 => 5,
         }
     }
-
-    /// Short risk descriptor for the Grade Group.
-    fn descriptor(self) -> &'static str {
-        match self {
-            GradeGroup::G1 => "low risk",
-            GradeGroup::G2 => "favourable intermediate risk",
-            GradeGroup::G3 => "unfavourable intermediate risk",
-            GradeGroup::G4 => "high risk",
-            GradeGroup::G5 => "very high risk",
-        }
-    }
 }
 
 /// The computed outcome.
@@ -154,13 +140,12 @@ generally not graded as carcinoma in needle biopsies); confirm the patterns are 
     };
 
     let interpretation = format!(
-        "Gleason {}+{} = {gleason_score}, ISUP/WHO Grade Group {} ({}).{unusual} Risk \
-descriptors follow the Grade Group; formal risk stratification (for example the Cambridge \
-Prognostic Group used by NICE NG131) also requires PSA and clinical/tumour stage.",
+        "Gleason {}+{} = {gleason_score}, ISUP/WHO Grade Group {}.{unusual} Histological grade \
+alone cannot establish clinical risk. The Cambridge Prognostic Group (NICE NG131) also requires \
+PSA and clinical stage.",
         input.primary_pattern,
         input.secondary_pattern,
         grade_group.number(),
-        grade_group.descriptor(),
     );
 
     Ok(GleasonOutcome {
@@ -177,7 +162,6 @@ pub fn build_response(input: &GleasonInput) -> Result<CalculationResponse, CalcE
     let mut working = Map::new();
     working.insert("gleason_score".into(), json!(o.gleason_score));
     working.insert("grade_group".into(), json!(o.grade_group.number()));
-    working.insert("risk".into(), json!(o.grade_group.descriptor()));
 
     Ok(CalculationResponse {
         calculator: NAME.to_string(),
@@ -243,10 +227,10 @@ impl Calculator for Gleason {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 5,
-                    "description": "Secondary (next most prevalent) Gleason pattern, 1-5",
+                    "description": "Secondary Gleason pattern as reported, 1-5",
                     "definition": {
                         "concept": "Secondary Gleason pattern",
-                        "statement": "The architectural Gleason pattern (1-5) that is the next most prevalent after the primary. It is written second in the Gleason score (the '4' in 3+4).",
+                        "statement": "The second pattern in the reported Gleason score (the '4' in 3+4). Use the pathology report rather than inferring this from prevalence.",
                         "caveats": "Patterns below 3 are rarely assigned to carcinoma in modern needle biopsies.",
                         "source": {
                             "citation": "Epstein JI et al. Am J Surg Pathol. 2016;40(2):244-252.",
@@ -345,14 +329,14 @@ mod tests {
     }
 
     #[test]
-    fn grade_group_numbers_and_descriptors() {
+    fn grade_group_is_not_a_clinical_risk_class() {
         assert_eq!(GradeGroup::G1.number(), 1);
         assert_eq!(GradeGroup::G5.number(), 5);
-        assert_eq!(GradeGroup::G2.descriptor(), "favourable intermediate risk");
-        assert_eq!(
-            GradeGroup::G3.descriptor(),
-            "unfavourable intermediate risk"
-        );
+        for (p, s) in [(3, 3), (3, 4), (4, 3), (4, 4), (5, 5)] {
+            let r = build_response(&input(p, s)).unwrap();
+            assert!(!r.working.contains_key("risk"));
+            assert!(r.interpretation.contains("PSA and clinical stage"));
+        }
     }
 
     #[test]

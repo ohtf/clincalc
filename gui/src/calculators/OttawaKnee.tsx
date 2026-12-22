@@ -9,7 +9,7 @@ import {
   CalculatorPage,
   YesNoField,
   summaryText,
-  useCalculation,
+  useReviewedCalculation,
   type CalculatorModule,
 } from "../kit";
 
@@ -47,7 +47,7 @@ const decisionText = (xrayIndicated: unknown) =>
 
 function OttawaKneeCalculator() {
   const [criteria, setCriteria] = useState<Criteria>(noneTicked);
-  const calc = useCalculation("ottawa_knee", criteria);
+  const calc = useReviewedCalculation("ottawa_knee", criteria);
 
   return (
     <CalculatorPage

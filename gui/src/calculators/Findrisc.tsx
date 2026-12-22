@@ -20,7 +20,7 @@ import {
   type Choice,
 } from "../kit";
 
-/** FINDRISC, the Finnish Diabetes Risk Score (Lindström & Tuomilehto 2003). */
+/** FINDRISC, the eight-item form by Tuomilehto and Lindström. */
 
 type Sex = "male" | "female";
 type YesNo = "yes" | "no";
@@ -35,20 +35,19 @@ const FAMILY: Choice<Family>[] = [
   { value: "none", label: "No (0)" },
   {
     value: "second_degree",
-    label: "Yes: second-degree relative only (3)",
-    hint: "Grandparent, aunt, uncle, or cousin.",
+    label: "Grandparent, aunt, uncle or first cousin only (3)",
   },
   {
     value: "first_degree",
     label: "Yes: first-degree relative (5)",
-    hint: "Parent, sibling, or child - with or without a second-degree relative.",
+    hint: "Parent, sibling or child, regardless of other relatives.",
   },
 ];
 
 const QUESTIONS = [
   {
     key: "physically_active",
-    label: "At least 30 minutes of moderate physical activity every day?",
+    label: "Usually active at least 30 minutes a day, including normal daily activity?",
     points: { yes: 0, no: 2 },
     summaryYes: "Physically active at least 30 minutes daily",
     summaryNo: "Not physically active 30 minutes daily",
@@ -62,10 +61,10 @@ const QUESTIONS = [
   },
   {
     key: "antihypertensive_medication",
-    label: "Currently taking antihypertensive medication?",
+    label: "Ever taken regular medication for high blood pressure?",
     points: { yes: 2, no: 0 },
-    summaryYes: "On antihypertensive medication",
-    summaryNo: "Not on antihypertensive medication",
+    summaryYes: "Current or past regular medication for high blood pressure",
+    summaryNo: "Never taken regular medication for high blood pressure",
   },
   {
     key: "high_blood_glucose_history",
@@ -128,7 +127,7 @@ function FindriscCalculator() {
       icon={IconApple}
       title="FINDRISC"
       badge="Type 2 diabetes risk"
-      description="Finnish Diabetes Risk Score: eight items predicting the 10-year risk of developing type 2 diabetes, scored 0-26 (Lindström & Tuomilehto 2003)."
+      description="Finnish Diabetes Risk Score: eight-item form estimating 10-year risk of developing type 2 diabetes (Tuomilehto and Lindström)."
       onReset={() => {
         setSex(null);
         setAge(null);
@@ -169,7 +168,7 @@ function FindriscCalculator() {
           />
           <NumberField
             label="Waist circumference"
-            hint="Men: under 94 cm 0, 94-102 cm 3, over 102 cm 4. Women: under 80 cm 0, 80-88 cm 3, over 88 cm 4."
+            hint="Measure below the ribs, usually at navel level. Men: under 94 cm 0, 94-102 cm 3, over 102 cm 4. Women: under 80 cm 0, 80-88 cm 3, over 88 cm 4."
             unit="cm"
             value={waist}
             onChange={setWaist}
@@ -191,7 +190,7 @@ function FindriscCalculator() {
             </Radio.Group>
           ))}
           <ChoiceField
-            label="Family history of diabetes"
+            label="Family history of type 1 or type 2 diabetes"
             value={family}
             onChange={setFamily}
             options={FAMILY}

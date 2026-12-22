@@ -121,7 +121,7 @@ function LundBrowderCalculator() {
       icon={IconFlame}
       title="Lund and Browder chart"
       badge="Burn area"
-      description="Age-adjusted estimate of total body surface area burned from 19 body regions (Lund & Browder 1944). Each region is entered as the fraction of that region burned; the chart adjusts head, thigh, and lower-leg percentages for age."
+      description="Estimate burn area from 19 regions (Lund & Browder 1944). Include partial and full thickness burns. Exclude superficial erythema. The chart adjusts head, thigh and lower-leg percentages for age."
       onReset={() => {
         setAge(null);
         setFractions(empty());

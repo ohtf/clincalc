@@ -13,7 +13,7 @@ import {
   YesNoField,
   fmt,
   summaryText,
-  useCalculation,
+  useReviewedCalculation,
   type CalculatorModule,
 } from "../kit";
 
@@ -23,8 +23,8 @@ const CRITERIA = [
   {
     key: "congestive_heart_failure",
     label: "Congestive heart failure (+1)",
-    summary: "Congestive heart failure or LVEF below 40%",
-    hint: "Heart failure, or LVEF below 40%.",
+    summary: "Clinical heart failure or LVEF of 40% or less",
+    hint: "Clinical heart failure at any LVEF, or asymptomatic LVEF of 40% or less.",
   },
   {
     key: "hypertension",
@@ -39,15 +39,15 @@ const CRITERIA = [
   },
   {
     key: "stroke_tia_thromboembolism",
-    label: "Prior stroke, TIA, or thromboembolism (+2)",
-    summary: "Prior stroke, TIA, or systemic thromboembolism",
-    hint: "Prior stroke, transient ischaemic attack, or systemic thromboembolism.",
+    label: "Prior stroke, TIA, or arterial thromboembolism (+2)",
+    summary: "Prior stroke, TIA, or arterial thromboembolism",
+    hint: "Includes transient ischaemic attack. Excludes venous thromboembolism.",
   },
   {
     key: "vascular_disease",
     label: "Vascular disease (+1)",
     summary: "Vascular disease",
-    hint: "Prior myocardial infarction, peripheral artery disease, or aortic plaque.",
+    hint: "Coronary or peripheral vascular disease per ESC 2024 Table 10, including prior coronary revascularisation or complex aortic plaque.",
   },
 ] as const;
 
@@ -63,7 +63,7 @@ function Cha2ds2VaCalculator() {
   const [age, setAge] = useState<number | null>(null);
 
   const complete = inRange(age, AGE.min, AGE.max) && Number.isInteger(age);
-  const calc = useCalculation("cha2ds2_va", complete ? { age, ...criteria } : null);
+  const calc = useReviewedCalculation("cha2ds2_va", complete ? { age, ...criteria } : null);
 
   return (
     <CalculatorPage

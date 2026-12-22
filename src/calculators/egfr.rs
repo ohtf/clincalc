@@ -131,11 +131,7 @@ pub fn compute(input: &EgfrInput) -> Result<EgfrOutcome, CalcError> {
             "creatinine must be a positive number".into(),
         ));
     }
-    if input.age < 18 {
-        return Err(CalcError::InvalidInput(
-            "CKD-EPI is validated in adults (age 18+)".into(),
-        ));
-    }
+    super::check_adult_age(input.age)?;
 
     // Normalise creatinine to mg/dL.
     let scr_mgdl = match input.creatinine_unit {

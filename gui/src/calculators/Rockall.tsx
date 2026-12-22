@@ -12,8 +12,6 @@ import {
   inRange,
   NumberField,
   ScoreTile,
-  YesNoField,
-  asNumber,
   asText,
   summaryText,
   useCalculation,
@@ -51,27 +49,22 @@ const COMORBIDITY: Choice<Comorbidity>[] = [
 const DIAGNOSIS: Choice<Diagnosis>[] = [
   {
     value: "mallory_weiss_or_no_lesion_identified",
-    label: "Mallory-Weiss tear, or no lesion identified (0)",
+    label: "Mallory-Weiss tear, or no lesion identified and no major stigmata (0)",
   },
   { value: "all_other_diagnoses", label: "All other diagnoses (1)" },
   { value: "upper_gi_malignancy", label: "Upper GI malignancy (2)" },
 ];
 
-const AGE = { min: 0, max: 130 };
+const AGE = { min: 16, max: 130 };
+const STIGMATA: Choice<"yes" | "no">[] = [
+  { value: "yes", label: "Yes" },
+  { value: "no", label: "No" },
+];
 
 const positive = (v: number | null): v is number => inRange(v, 0) && v > 0;
 
 const labelOf = <T extends string>(options: Choice<T>[], value: T | null) =>
   options.find((o) => o.value === value)?.label ?? "";
-
-function scoreColour(kind: string, total: number): string {
-  if (kind === "Full") {
-    if (total >= 6) return "red";
-    if (total >= 3) return "yellow";
-    return "teal";
-  }
-  return total === 0 ? "teal" : "yellow";
-}
 
 export function RockallCalculator() {
   const [age, setAge] = useState<number | null>(null);
@@ -80,7 +73,7 @@ export function RockallCalculator() {
   const [comorbidity, setComorbidity] = useState<Comorbidity | null>(null);
   const [endoscopyDone, setEndoscopyDone] = useState(false);
   const [diagnosis, setDiagnosis] = useState<Diagnosis | null>(null);
-  const [stigmata, setStigmata] = useState(false);
+  const [stigmata, setStigmata] = useState<"yes" | "no" | null>(null);
 
   const complete =
     inRange(age, AGE.min, AGE.max) &&
@@ -88,7 +81,7 @@ export function RockallCalculator() {
     positive(systolic) &&
     positive(heartRate) &&
     comorbidity !== null &&
-    (!endoscopyDone || diagnosis !== null);
+    (!endoscopyDone || (diagnosis !== null && stigmata !== null));
   const calc = useCalculation(
     "rockall",
     complete
@@ -97,7 +90,7 @@ export function RockallCalculator() {
           systolic_bp_mm_hg: systolic,
           heart_rate_bpm: heartRate,
           comorbidity,
-          ...(endoscopyDone && { diagnosis, major_stigmata_of_recent_haemorrhage: stigmata }),
+          ...(endoscopyDone && { diagnosis, major_stigmata_of_recent_haemorrhage: stigmata === "yes" }),
         }
       : null,
   );
@@ -109,7 +102,7 @@ export function RockallCalculator() {
       icon={IconDroplet}
       title="Rockall Score"
       badge="Upper GI bleeding"
-      description="Pre-endoscopy and full post-endoscopy risk of rebleeding and mortality after acute upper GI haemorrhage (Rockall 1996). Complements the pre-endoscopy-only Glasgow-Blatchford score."
+      description="Mortality risk after acute upper GI bleeding, ages 16 and over. NICE CG141 uses Glasgow-Blatchford at first assessment and full Rockall after endoscopy."
       onReset={() => {
         setAge(null);
         setSystolic(null);
@@ -117,7 +110,7 @@ export function RockallCalculator() {
         setComorbidity(null);
         setEndoscopyDone(false);
         setDiagnosis(null);
-        setStigmata(false);
+        setStigmata(null);
       }}
       calc={calc}
       maw={980}
@@ -125,7 +118,7 @@ export function RockallCalculator() {
         zeroEntered
           ? "Systolic BP and heart rate must be above 0."
           : endoscopyDone
-            ? "Enter age, systolic BP, heart rate, comorbidity, and the endoscopic diagnosis to calculate."
+            ? "Enter age, systolic BP, heart rate, comorbidity, endoscopic diagnosis and major stigmata."
             : "Enter age, systolic BP, heart rate, and comorbidity to calculate."
       }
       form={
@@ -154,7 +147,11 @@ export function RockallCalculator() {
             label="Endoscopy performed"
             description="Add the diagnosis and stigmata to compute the full post-endoscopy score"
             checked={endoscopyDone}
-            onChange={(e) => setEndoscopyDone(e.currentTarget.checked)}
+            onChange={(e) => {
+              setEndoscopyDone(e.currentTarget.checked);
+              setDiagnosis(null);
+              setStigmata(null);
+            }}
           />
           {endoscopyDone && (
             <>
@@ -164,10 +161,11 @@ export function RockallCalculator() {
                 onChange={setDiagnosis}
                 options={DIAGNOSIS}
               />
-              <YesNoField
+              <ChoiceField
                 label="Major stigmata of recent haemorrhage"
                 hint="Blood in the upper GI tract, an adherent clot, or a visible/spurting vessel"
-                checked={stigmata}
+                value={stigmata}
+                options={STIGMATA}
                 onChange={setStigmata}
               />
             </>
@@ -181,7 +179,7 @@ export function RockallCalculator() {
             <ScoreTile
               value={asText(r.result)}
               outOf={kind === "Full" ? 11 : 7}
-              colour={scoreColour(kind, asNumber(r.result) ?? 0)}
+              colour="blue"
               badge={kind === "Full" ? "full" : "pre-endoscopy"}
             />
             {kind === "Full" && (
@@ -202,7 +200,7 @@ export function RockallCalculator() {
             `Shock: SBP ${systolic} mmHg, HR ${heartRate} bpm`,
             `Comorbidity: ${labelOf(COMORBIDITY, comorbidity)}`,
             full && `Diagnosis: ${labelOf(DIAGNOSIS, diagnosis)}`,
-            full && `Major stigmata of recent haemorrhage: ${stigmata ? "yes" : "no"}`,
+            full && `Major stigmata of recent haemorrhage: ${stigmata}`,
             !full && `Pre-endoscopy subtotal: ${asText(r.working.pre_endoscopy_score)}/7`,
           ],
         });
