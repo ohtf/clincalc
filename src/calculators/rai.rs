@@ -343,6 +343,7 @@ mod tests {
 
     #[test]
     fn rejects_unconfirmed_diagnosis_nonfinite_and_out_of_range_values() {
+        assert!(compute(&input(30.0, 200.0, false, false)).is_ok());
         let mut unconfirmed = input(14.0, 200.0, false, false);
         unconfirmed.cll_diagnosis_confirmed = false;
         assert!(compute(&unconfirmed).is_err());

@@ -22,7 +22,8 @@ pub const NAME: &str = "canadian_syncope_risk";
 
 pub const REFERENCE: &str = "Thiruganasambandamoorthy V, Kwong K, Wells GA, et al. Development of the Canadian \
 Syncope Risk Score to predict serious adverse events after emergency department assessment of syncope. \
-CMAJ. 2016;188(12):E289-E298.";
+CMAJ. 2016;188(12):E289-E298. Category rates: Multicenter Emergency Department Validation of the Canadian \
+Syncope Risk Score. JAMA Intern Med. 2020, table 3. https://pmc.ncbi.nlm.nih.gov/articles/PMC7091474/";
 
 pub const LICENSE: CalculatorLicense = CalculatorLicense::new(
     "Public-domain method - implemented from the primary literature",
@@ -86,8 +87,7 @@ impl SyncopeRiskLevel {
             Self::VeryHigh => "very_high",
         }
     }
-    /// 30-day serious-outcome rate, as reported alongside the derivation
-    /// cohort in point-of-care summaries of this score.
+    /// Approximate 30-day serious-outcome rate in the validation cohort.
     fn serious_outcome_rate(self) -> &'static str {
         match self {
             Self::VeryLow => "0.2%",
@@ -139,7 +139,7 @@ pub fn build_response(input: &CanadianSyncopeRiskInput) -> Result<CalculationRes
     );
 
     let interpretation = format!(
-        "Canadian Syncope Risk Score {} (range -3 to 11), risk level {} (30-day serious-outcome rate {} in the derivation/validation cohorts). Serious outcomes include death, arrhythmia, structural heart disease, other cardiac events, pulmonary embolism, and significant haemorrhage.",
+        "Canadian Syncope Risk Score {} (range -3 to 11), risk level {} (30-day serious-outcome rate approximately {} in the validation cohort). Serious outcomes include death, arrhythmia, structural heart disease, other cardiac events, pulmonary embolism, and significant haemorrhage.",
         o.score,
         o.risk_level.slug(),
         o.risk_level.serious_outcome_rate()

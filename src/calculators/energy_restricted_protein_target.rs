@@ -430,6 +430,7 @@ mod tests {
 
     #[test]
     fn rejects_fat_free_mass_greater_than_weight() {
+        assert!(compute(&input(70.0, 70.0, true, true)).is_ok());
         assert!(compute(&input(60.0, 65.0, true, true)).is_err());
     }
 

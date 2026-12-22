@@ -350,6 +350,27 @@ mod tests {
     }
 
     #[test]
+    fn moderate_impairment_preserves_the_paediatric_component_descriptions() {
+        // E3 V2 M4 = 9. An infant can withdraw to pain and moan without words.
+        let r = build_response(&input(
+            EyeOpening::ToSound,
+            VerbalResponse::GruntsOrMoans,
+            MotorResponse::WithdrawsToPain,
+        ))
+        .unwrap();
+        assert_eq!(r.result, 9);
+        assert_eq!(r.working["level"], "moderate");
+        assert!(r.interpretation.contains("E3 V2 M4"));
+        for (field, term) in [
+            ("eye_opening_descriptor", "sound"),
+            ("verbal_response_descriptor", "moans"),
+            ("motor_response_descriptor", "pain"),
+        ] {
+            assert!(r.working[field].as_str().unwrap().contains(term));
+        }
+    }
+
+    #[test]
     fn fully_alert_infant_scores_fifteen() {
         let o = compute(&input(
             EyeOpening::Spontaneous,

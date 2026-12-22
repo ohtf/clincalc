@@ -347,6 +347,11 @@ mod tests {
         // = 0.56*2.2360680 + 0.28*1.7320508 + 0.70*3.4011974 + 0.7
         // = 1.2521981 + 0.4849742 + 2.3808382 + 0.7 = 4.8180105 -> 4.82.
         let o = compute(&input(5, 3, Marker::Esr, 30.0, 50.0)).unwrap();
+        let r = build_response(&input(5, 3, Marker::Esr, 30.0, 50.0)).unwrap();
+        assert_eq!(r.working["activity"], "moderate");
+        assert_eq!(r.working["marker"], "esr");
+        assert_eq!(r.working["formula"], "DAS28-ESR");
+        assert!(r.interpretation.contains("moderate disease activity"));
         assert_eq!(o.index, 4.82);
         assert_eq!(o.activity, Activity::Moderate);
         assert_eq!(o.marker, Marker::Esr);

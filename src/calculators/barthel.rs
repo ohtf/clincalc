@@ -269,8 +269,8 @@ impl Calculator for Barthel {
 mod tests {
     use super::*;
     #[test]
-    fn fully_independent_scores_100() {
-        let out = compute(&BarthelInput {
+    fn dependency_bands_change_as_independence_is_lost() {
+        let mut i = BarthelInput {
             feeding: Feeding::Independent,
             bathing: Bathing::Independent,
             grooming: Grooming::Independent,
@@ -281,9 +281,24 @@ mod tests {
             transfers: Transfer::Independent,
             mobility: Mobility::Independent,
             stairs: Stairs::Independent,
-        })
-        .unwrap();
-        assert_eq!(out.score, 100);
+        };
+        let check = |i: &BarthelInput, score, band| {
+            let o = compute(i).unwrap();
+            assert_eq!((o.score, o.band), (score, band));
+        };
+        check(&i, 100, "independent in measured ADLs");
+        i.stairs = Stairs::Unable;
+        check(&i, 90, "slight dependency");
+        i.transfers = Transfer::Unable;
+        i.mobility = Mobility::Immobile;
+        check(&i, 60, "moderate dependency");
+        i.bowels = BowelsBladder::Incontinent;
+        i.bladder = BowelsBladder::Incontinent;
+        i.toilet_use = Toilet::Dependent;
+        i.feeding = Feeding::Unable;
+        check(&i, 20, "severe dependency");
+        i.dressing = Dressing::Dependent;
+        check(&i, 10, "total dependency");
     }
     #[test]
     fn all_dependent_scores_zero() {

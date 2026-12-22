@@ -366,11 +366,23 @@ mod tests {
     }
 
     #[test]
+    fn individually_valid_skinfolds_can_give_an_invalid_estimate() {
+        // Table 5, men aged 20-29, sum 8 mm: Siri gives -2.45%.
+        assert!(compute(&male(25, 2.0, 2.0, 2.0, 2.0)).is_err());
+    }
+
+    #[test]
     fn male_20_29_conformance_vector() {
         // Independently calculated from Durnin & Womersley (1974) Table 5
         // (20-29 men: c=1.1631, m=0.0632) and Siri (1961), not recomputed in
         // the test.
         let o = compute(&male(25, 5.0, 10.0, 15.0, 10.0)).unwrap();
+        assert_eq!(
+            build_response(&male(25, 5.0, 10.0, 15.0, 10.0))
+                .unwrap()
+                .result,
+            16.2
+        );
         assert_eq!(o.age_band, "20-29");
         assert!((o.sum_skinfolds_mm - 40.0).abs() < 1e-9);
         assert!((o.body_density - 1.0618498085480728).abs() < 1e-12);

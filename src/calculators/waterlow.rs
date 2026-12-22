@@ -682,7 +682,18 @@ mod tests {
     }
 
     #[test]
+    fn clammy_skin_adds_one_point() {
+        let mut i = base();
+        i.skin_clammy = true;
+        assert_eq!(compute(&i).unwrap().score, 3);
+    }
+
+    #[test]
     fn baseline_is_male_under_50_only() {
+        assert_eq!(
+            build_response(&base()).unwrap().working["risk_band"],
+            "not-at-risk"
+        );
         // Only sex (male, 1) + age band 14-49 (1) contribute.
         let o = compute(&base()).unwrap();
         assert_eq!(o.score, 2);

@@ -380,6 +380,7 @@ mod tests {
 
     #[test]
     fn all_false_is_zero_low() {
+        assert_eq!(build_response(&none()).unwrap().working["risk"], "low");
         let o = compute(&none()).unwrap();
         assert_eq!(o.score, 0);
         assert_eq!(o.risk, Risk::Low);

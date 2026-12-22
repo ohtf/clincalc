@@ -1,0 +1,347 @@
+// SPDX-FileCopyrightText: 2026 Marcus Baw and Baw Medical Ltd
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+//! Synthetic JSON cases exercising the engine as seen by downstream callers.
+//! Check reported units, precision and classifications together. Reference
+//! intervals here are reporting contracts, not universal diagnostic cut-offs.
+
+use crate::{CalculationResponse, get};
+use serde_json::{Value, json};
+
+fn run(name: &str, input: Value) -> CalculationResponse {
+    get(name)
+        .unwrap()
+        .calculate(&input)
+        .unwrap_or_else(|e| panic!("{name} {input}: {e}"))
+}
+
+fn rejects(name: &str, input: Value) {
+    assert!(
+        get(name).unwrap().calculate(&input).is_err(),
+        "{name} accepted {input}"
+    );
+}
+
+// Build a complete request for scores with a checklist of binary findings.
+// A misspelled or removed field must fail rather than create a new JSON key.
+fn checklist(name: &str, present: &[&str]) -> Value {
+    let schema = get(name).unwrap().input_schema();
+    let mut v = json!({});
+    for (k, p) in schema["properties"].as_object().unwrap() {
+        if p["type"] == "boolean" {
+            v[k] = json!(false);
+        }
+    }
+    for &field in present {
+        assert_eq!(v[field], false, "{name}: {field}");
+        v[field] = json!(true);
+    }
+    v
+}
+
+#[test]
+fn canadian_ct_head_high_risk_criteria_act_independently() {
+    let name = "canadian_ct_head";
+    for field in [
+        "gcs_below_15_at_2_hours",
+        "suspected_open_or_depressed_skull_fracture",
+        "sign_of_basal_skull_fracture",
+        "vomiting_2_or_more_episodes",
+        "age_65_or_over",
+    ] {
+        let r = run(name, checklist(name, &[field]));
+        assert_eq!(r.working["risk_level"], "high", "{field}");
+        assert!(r.interpretation.contains("CT head recommended"));
+    }
+}
+
+#[test]
+fn alvarado_double_weights_and_bands() {
+    // Alvarado 1986: RLQ tenderness and leucocytosis each contribute two.
+    let name = "alvarado";
+    assert_eq!(run(name, checklist(name, &["leukocytosis"])).result, 2);
+    let fields = [
+        "rlq_tenderness",
+        "leukocytosis",
+        "migration_to_rlq",
+        "anorexia",
+        "fever",
+        "left_shift",
+        "rebound_tenderness",
+    ];
+    for (count, score, band) in [
+        (1, 2, "unlikely"),
+        (2, 4, "unlikely"),
+        (3, 5, "possible"),
+        (4, 6, "possible"),
+        (5, 7, "probable"),
+        (6, 8, "probable"),
+        (7, 9, "very_probable"),
+    ] {
+        let r = run(name, checklist(name, &fields[..count]));
+        assert_eq!(r.result, score);
+        assert_eq!(r.working["probability_band"], band);
+    }
+}
+
+#[test]
+fn syncope_score_and_thirty_day_rate_agree() {
+    // Thiruganasambandamoorthy et al., 2020 validation cohort, table 3.
+    let name = "canadian_syncope_risk";
+    let findings = [
+        "systolic_bp_under_90_or_over_180",
+        "qrs_duration_over_130ms",
+        "history_of_heart_disease",
+    ];
+    for (n, score, band, rate) in [
+        (1, 2, "medium", "8%"),
+        (2, 3, "medium", "8%"),
+        (3, 4, "high", "19%"),
+    ] {
+        let r = run(name, checklist(name, &findings[..n]));
+        assert_eq!(r.working["total_score"], score);
+        assert_eq!(r.working["risk_level"], band);
+        assert_eq!(r.working["thirty_day_serious_outcome_rate"], rate);
+        assert!(r.interpretation.contains(rate));
+    }
+}
+
+#[test]
+fn paediatric_shock_index_changes_population_at_birthdays() {
+    // SIPA thresholds for ages 4-6, 7-12 and 13-16 (PMID 27814956).
+    for (age, threshold) in [(4, 1.22), (7, 1.0), (13, 0.9), (17, 0.9)] {
+        for hr in [80, 130] {
+            let r = run(
+                "shock_index",
+                json!({"age_years":age,"heart_rate_bpm":hr,"systolic_bp_mmhg":100}),
+            );
+            assert_eq!(r.working["threshold"], threshold);
+            assert_eq!(r.working["population"] == "adult", age == 17);
+            assert_eq!(r.working["elevated"], hr == 130);
+            assert!(r.interpretation.contains(if hr == 130 {
+                ": elevated"
+            } else {
+                ": not elevated"
+            }));
+        }
+    }
+}
+
+#[test]
+fn winters_formula_includes_the_upper_limit() {
+    // Expected PaCO2 = 1.5 × 12 + 8 = 26 ± 2 mmHg.
+    for (measured, verdict) in [
+        (28, "appropriate_compensation"),
+        (29, "concurrent_respiratory_acidosis"),
+    ] {
+        let r = run(
+            "winters_formula",
+            json!({"bicarbonate_mmol_l":12,"measured_paco2_mmhg":measured}),
+        );
+        assert_eq!(r.working["verdict"], verdict);
+    }
+}
+
+#[test]
+fn osmolar_gap_elevation_starts_above_ten() {
+    // 2 × 140 + 5 + 5 = 290 mOsm/kg.
+    for measured in [300.0, 300.01, 301.0] {
+        let r = run(
+            "serum_osmolality",
+            json!({"sodium_mmol_l":140,"glucose_mmol_l":5,"urea_mmol_l":5,"measured_osmolality_mosm_kg":measured}),
+        );
+        assert_eq!(r.working["osmolar_gap_elevated"], measured > 300.0);
+        assert!(r.interpretation.contains(if measured == 300.0 {
+            "not elevated"
+        } else {
+            "(elevated"
+        }));
+        if measured == 300.01 {
+            assert_eq!(r.working["osmolar_gap_mosm_kg"], 10.01);
+            assert!(r.interpretation.contains("gap 10.01 mOsm/kg"));
+        }
+    }
+}
+
+#[test]
+fn protein_ratio_uses_derived_globulin() {
+    let panel = |albumin: f64| json!({"total_protein":70,"albumin":albumin,"unit":"g/L"});
+    for (albumin, ratio, band) in [
+        (35.0, 1.0, "within"),
+        (50.0, 2.5, "within"),
+        (51.0, 2.68, "high"),
+        (10.0, 0.17, "low"),
+    ] {
+        let r = run("ag_ratio", panel(albumin));
+        assert_eq!(r.result, ratio);
+        assert_eq!(r.working["globulin"], 70.0 - albumin);
+        assert!(r.working["band"].as_str().unwrap().starts_with(band));
+    }
+    rejects("ag_ratio", panel(1.0));
+}
+
+#[test]
+fn bun_ratio_divides_by_creatinine_in_mg_dl() {
+    let panel = |urea: f64, creatinine: f64| {
+        json!({"urea":urea,"urea_unit":"mg/dL",
+        "creatinine":creatinine,"creatinine_unit":"mg/dL"})
+    };
+    for (bun, cr, expected, pattern) in [
+        (30.0, 1.5, 20.0, "typical"),
+        (31.0, 1.5, 20.7, "prerenal"),
+        (12.0, 1.6, 7.5, "low"),
+    ] {
+        let r = run("bun_creatinine_ratio", panel(bun, cr));
+        assert_eq!(r.result, expected);
+        assert_eq!(r.working["creatinine_mg_dl"], cr);
+        assert!(r.working["pattern"].as_str().unwrap().starts_with(pattern));
+    }
+    rejects("bun_creatinine_ratio", panel(10.0, 0.01));
+}
+
+#[test]
+fn transferrin_saturation_is_a_percentage_of_binding_capacity() {
+    let panel = |iron| json!({"serum_iron":iron,"tibc":200,"unit":"ug/dL"});
+    for (iron, percent, band) in [
+        (39, 19.5, "low"),
+        (40, 20.0, "within"),
+        (90, 45.0, "within"),
+        (91, 45.5, "raised"),
+        (200, 100.0, "raised"),
+    ] {
+        let r = run("transferrin_saturation", panel(iron));
+        assert_eq!(r.result, percent);
+        assert!(r.working["band"].as_str().unwrap().starts_with(band));
+    }
+    rejects("transferrin_saturation", panel(1));
+    rejects("transferrin_saturation", panel(201));
+}
+
+#[test]
+fn potassium_contributes_to_the_anion_gap_when_supplied() {
+    // 140 + 4 - chloride - 24. No albumin correction.
+    let panel = |chloride: f64| {
+        json!({"sodium_mmol_l":140,"potassium_mmol_l":4,
+        "chloride_mmol_l":chloride,"bicarbonate_mmol_l":24})
+    };
+    for (chloride, gap, band) in [
+        (112.5, 7.5, "low"),
+        (112.0, 8.0, "normal/reference-range"),
+        (104.0, 16.0, "normal/reference-range"),
+        (103.5, 16.5, "raised"),
+    ] {
+        let r = run("anion_gap", panel(chloride));
+        assert_eq!(r.result, gap);
+        assert_eq!(r.working["band"], band);
+        assert_eq!(r.working["includes_potassium"], true);
+    }
+    rejects("anion_gap", panel(161.0));
+}
+
+#[test]
+fn pleural_ratios_require_strict_excess() {
+    // Light's criteria: 30/60 = 0.5, 120/200 = 0.6 and 120 = 2/3 of 180.
+    let r = run(
+        "lights_criteria",
+        json!({"pleural_fluid_protein":30,"serum_protein":60,
+        "pleural_fluid_ldh_iu_l":120,"serum_ldh_iu_l":200,"serum_ldh_upper_limit_of_normal_iu_l":180}),
+    );
+    assert_eq!(r.result, false);
+    assert_eq!(r.working["protein_ratio"], 0.5);
+    assert_eq!(r.working["ldh_ratio"], 0.6);
+    for key in [
+        "protein_ratio_criterion",
+        "ldh_ratio_criterion",
+        "ldh_absolute_criterion",
+    ] {
+        assert_eq!(r.working[key], false);
+    }
+}
+
+#[test]
+fn uk_units_distinguish_consumed_servings_from_weekly_servings() {
+    // 2 × 500 mL at 4% = 40 mL ethanol, 31.56 g at 0.789 g/mL,
+    // 220.92 kcal at 7 kcal/g. UK CMO guideline: at most 14 units/week.
+    let drink = |abv, weekly| json!({"volume_ml":500,"abv_percent":abv,"servings":2,"servings_per_week":weekly});
+    for weekly in [7, 8] {
+        let r = run("alcohol_units", drink(4, weekly));
+        assert_eq!(r.result, 4.0);
+        assert_eq!(r.working["ethanol_g"], 31.6);
+        assert_eq!(r.working["alcohol_kcal"], 221);
+        assert_eq!(r.working["weekly_units"], 2.0 * f64::from(weekly));
+        assert_eq!(r.interpretation.contains("above"), weekly > 7);
+    }
+    assert_eq!(run("alcohol_units", drink(80, 1)).result, 80.0);
+    rejects("alcohol_units", drink(81, 1));
+    rejects("alcohol_units", drink(4, -1));
+}
+
+#[test]
+fn water_deficit_reports_litres() {
+    // Yun et al.: 70 × 0.6 × (156/140 - 1) = 4.8 L.
+    let r = run(
+        "free_water_deficit",
+        json!({"assessment_context":"adult_with_hypernatraemia",
+        "weight_kg":70,"total_body_water_fraction":0.6,"current_sodium_mmol_l":156,"target_sodium_mmol_l":140}),
+    );
+    assert_eq!(r.result, 4.8);
+    assert!(r.interpretation.contains("4.8 L"));
+}
+
+#[test]
+fn predicted_sodium_change_retains_sign_and_measured_volume_basis() {
+    // Adrogué-Madias: (infusate Na + K - serum Na) / (TBW + 1).
+    for (sodium, change, meaning) in [(154, 0.8, "rise of 0.8"), (77, -1.0, "fall of 1.0")] {
+        let r = run(
+            "sodium_correction_rate",
+            json!({"weight_kg":70,"total_body_water_fraction":0.6,
+            "current_sodium_mmol_l":120,"infusate_sodium_mmol_l":sodium,"infusate_potassium_mmol_l":0}),
+        );
+        assert_eq!(r.working["estimated_total_body_water_l"], 42.0);
+        assert_eq!(r.result, change);
+        assert!(r.interpretation.contains(meaning));
+    }
+}
+
+#[test]
+fn adult_bmi_categories_start_at_the_published_lower_limits() {
+    // WHO TRS 894: at 2 m, weight in kg is four times the BMI.
+    let measures = |weight, height| json!({"weight_kg":weight,"height_cm":height});
+    for (kg, category) in [
+        (72, "underweight"),
+        (74, "healthy weight"),
+        (100, "overweight"),
+        (120, "obesity class I"),
+        (140, "obesity class II"),
+        (160, "obesity class III"),
+    ] {
+        let r = run("bmi", measures(kg, 200));
+        assert_eq!(r.result, f64::from(kg) / 4.0);
+        assert_eq!(r.working["category"], category);
+    }
+    rejects("bmi", measures(19, 200));
+    rejects("bmi", measures(75, 251));
+}
+
+#[test]
+fn waist_ratios_match_their_boundary_notes() {
+    let measures = |waist, height| json!({"waist_cm":waist,"height_cm":height});
+    for (waist, ratio, category) in [
+        (78, 0.39, "low central adiposity"),
+        (80, 0.4, "acceptable / increased risk"),
+        (100, 0.5, "elevated central adiposity"),
+        (200, 1.0, "elevated central adiposity"),
+    ] {
+        let r = run("waist_to_height_ratio", measures(waist, 200));
+        assert_eq!(r.result, ratio);
+        assert_eq!(r.working["category"], category);
+        assert_eq!(r.interpretation.contains("at or above"), waist >= 100);
+    }
+    rejects("waist_to_height_ratio", measures(29, 200));
+    rejects("waist_to_height_ratio", measures(75, 251));
+    let r = run(
+        "waist_to_hip_ratio",
+        json!({"adult":true,"sex":"male","waist_cm":80,"hip_cm":100}),
+    );
+    assert_eq!(r.working["ratio_display"], "0.800");
+}

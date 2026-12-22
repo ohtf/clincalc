@@ -306,6 +306,7 @@ mod tests {
 
     #[test]
     fn rejects_unconfirmed_applicability_and_implausible_values() {
+        assert!(compute(&input(200.0, 80.0)).is_ok());
         let mut unconfirmed = input(2.0, 40.0);
         unconfirmed.untreated_symptomatic_myeloma_confirmed = false;
         assert!(compute(&unconfirmed).is_err());

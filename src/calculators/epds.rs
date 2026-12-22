@@ -261,6 +261,7 @@ mod tests {
     #[test]
     fn all_zero_is_unlikely() {
         let o = compute(&responses([0; 10])).unwrap();
+        assert!(o.interpretation.contains("depression unlikely"));
         assert_eq!(o.total, 0);
         assert_eq!(o.likelihood, Likelihood::Unlikely);
         assert!(!o.self_harm_flag);

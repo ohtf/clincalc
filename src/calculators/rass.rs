@@ -123,6 +123,31 @@ mod tests {
     use super::*;
 
     #[test]
+    fn each_level_has_its_own_sedation_or_agitation_anchor() {
+        // Sessler et al. 2002, Richmond Agitation-Sedation Scale.
+        for (level, anchor) in [
+            (-5, "Unarousable"),
+            (-4, "Deep sedation"),
+            (-3, "Moderate sedation"),
+            (-2, "Light sedation"),
+            (-1, "Drowsy"),
+            (0, "Alert and calm"),
+            (1, "Restless"),
+            (2, "Agitated"),
+            (3, "Very agitated"),
+            (4, "Combative"),
+        ] {
+            assert!(
+                compute(&RassInput { level })
+                    .unwrap()
+                    .descriptor
+                    .starts_with(anchor),
+                "{level}"
+            );
+        }
+    }
+
+    #[test]
     fn alert_and_calm() {
         let out = compute(&RassInput { level: 0 }).unwrap();
         assert_eq!(out.descriptor, "Alert and calm");

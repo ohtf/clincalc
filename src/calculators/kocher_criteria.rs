@@ -152,6 +152,16 @@ mod tests {
     }
 
     #[test]
+    fn one_and_three_findings_use_the_derivation_cohort_probabilities() {
+        let mut i = none();
+        i.non_weight_bearing = true;
+        assert_eq!(compute(&i).predicted_probability_percent, 3.0);
+        i.esr_over_40_mm_hr = true;
+        i.wbc_over_12000_per_mm3 = true;
+        assert_eq!(compute(&i).predicted_probability_percent, 93.1);
+    }
+
+    #[test]
     fn two_criteria_is_forty_percent() {
         let mut i = none();
         i.non_weight_bearing = true;

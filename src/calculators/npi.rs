@@ -41,7 +41,8 @@ pub const LICENSE: CalculatorLicense = CalculatorLicense::new(
 
 /// Primary citation.
 pub const REFERENCE: &str = "Galea MH, Blamey RW, Elston CE, Ellis IO. The Nottingham Prognostic Index in primary breast \
-cancer. Breast Cancer Res Treat. 1992;22(3):207-219. doi:10.1007/BF01840834";
+cancer. Breast Cancer Res Treat. 1992;22(3):207-219. doi:10.1007/BF01840834. \
+Five prognostic groups: Kerin et al. 2022, https://pmc.ncbi.nlm.nih.gov/articles/PMC9647009/";
 
 /// Weight applied to the invasive tumour size (cm) in the index.
 pub const SIZE_WEIGHT: f64 = 0.2;
@@ -115,17 +116,6 @@ impl PrognosticGroup {
             PrognosticGroup::Poor => "Poor",
         }
     }
-
-    /// Indicative 5-year survival, as reported in the original Nottingham series.
-    fn five_year_survival(self) -> &'static str {
-        match self {
-            PrognosticGroup::Excellent => "~93%",
-            PrognosticGroup::Good => "~85%",
-            PrognosticGroup::ModerateI => "~70%",
-            PrognosticGroup::ModerateII => "~70%",
-            PrognosticGroup::Poor => "~50%",
-        }
-    }
 }
 
 /// The computed outcome.
@@ -163,13 +153,11 @@ pub fn compute(input: &NpiInput) -> Result<NpiOutcome, CalcError> {
     let group = PrognosticGroup::from_npi(npi);
 
     let interpretation = format!(
-        "NPI {npi:.2}: {} prognostic group (indicative 5-year survival {}). NPI = (0.2 x size_cm) \
+        "NPI {npi:.2}: {} prognostic group. NPI = (0.2 x size_cm) \
 + node stage + grade. The five-group scheme uses cut-points 2.4, 3.4, 4.4, 5.4. The index applies \
 to primary operable invasive breast cancer and informs prognosis, not treatment selection on its \
-own; survival figures are historical cohort estimates and modern tools (for example PREDICT) \
-incorporate further factors such as receptor status and adjuvant therapy.",
-        group.label(),
-        group.five_year_survival()
+own. Individual prognosis also depends on factors such as receptor status and treatment.",
+        group.label()
     );
 
     Ok(NpiOutcome {
@@ -366,6 +354,8 @@ mod tests {
         let r = build_response(&input(2.0, 2, 2)).unwrap();
         assert_eq!(r.working["npi"], json!(4.4));
         assert_eq!(r.working["prognostic_group"], json!("moderate-1"));
+        assert!(r.interpretation.contains("Moderate I"));
+        assert!(!r.interpretation.contains('%'));
         assert_eq!(r.working["size_component"], json!(0.4));
         assert_eq!(r.working["node_stage"], json!(2));
         assert_eq!(r.working["grade"], json!(2));

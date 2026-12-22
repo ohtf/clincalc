@@ -284,6 +284,18 @@ mod tests {
     }
 
     #[test]
+    fn zero_observations_are_distinct_from_negative_entries() {
+        for value in [0.0, -1.0] {
+            let mut i = base();
+            i.respiratory_rate = value;
+            assert_eq!(compute(&i).is_ok(), value == 0.0);
+            let mut i = base();
+            i.systolic_bp = value;
+            assert_eq!(compute(&i).is_ok(), value == 0.0);
+        }
+    }
+
+    #[test]
     fn all_normal_scores_zero() {
         let o = outcome(&compute(&base()).unwrap());
         assert_eq!(o.score, 0);

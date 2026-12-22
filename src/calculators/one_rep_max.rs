@@ -219,6 +219,19 @@ mod tests {
     }
 
     #[test]
+    fn lombardi_estimate_and_high_rep_warning() {
+        // 80 × reps^0.1, rounded to 0.1 kg.
+        for (reps, kg) in [(10, 100.7), (11, 101.7), (30, 112.4)] {
+            let r = build_response(&input(80.0, reps, OneRepMaxFormula::Lombardi)).unwrap();
+            assert_eq!(r.result, kg);
+            assert_eq!(r.interpretation.contains("less accurate"), reps > 10);
+        }
+        for (kg, reps) in [(701.0, 1), (80.0, 31)] {
+            assert!(compute(&input(kg, reps, OneRepMaxFormula::Lombardi)).is_err());
+        }
+    }
+
+    #[test]
     fn epley_five_reps() {
         let o = compute(&input(80.0, 5, OneRepMaxFormula::Epley)).unwrap();
         assert!((o.one_rm_kg - 93.3).abs() < 0.1, "got {:.1}", o.one_rm_kg);

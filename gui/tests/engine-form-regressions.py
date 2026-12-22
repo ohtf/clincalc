@@ -613,6 +613,27 @@ def run(page, base):
     expect(state.locator(".score-value")).to_have_text("500.39")
     expect(summary).to_have_value(re.compile(r"^QTc \(Bazett\) 500\.39 ms"))
 
+    goto("rockall")
+    fill({"Age": "40", "Systolic BP": "100", "Heart rate": "100"})
+    choose("Comorbidity", "Nil major (0)")
+    expect(state.locator(".score-value")).to_have_text("1")
+    expect(summary).to_have_value(re.compile(r"^Rockall 1 \(pre-endoscopy\)"))
+    expect(summary).not_to_have_value(re.compile("early discharge"))
+
+    goto("serum_osmolality")
+    fill({"Sodium": "140", "Glucose": "5", "Urea": "5", "Measured osmolality": "300"})
+    expect(summary).to_have_value(re.compile(r"gap 10 mOsm/kg \(not elevated\)"))
+    fill({"Measured osmolality": "300.01"})
+    expect(summary).to_have_value(re.compile(r"gap 10\.01 mOsm/kg \(elevated\)"))
+    expect(state).to_contain_text("osmolar gap 10.01 mOsm/kg")
+
+    goto("npi")
+    fill({"Invasive tumour size": "2"})
+    choose("Lymph node stage", "2 - 1 to 3 positive nodes")
+    choose("Histological grade", "Grade 2 - moderately differentiated")
+    expect(summary).to_have_value(re.compile(r"^NPI 4\.40 \(Moderate I prognostic group\)"))
+    expect(summary).not_to_have_value(re.compile(r"\d+%"))
+
     # A preselected default is already a unit, even with no bookmark.
     goto("ukeld")
     fill({"Creatinine": "90", "Total bilirubin": "20"})

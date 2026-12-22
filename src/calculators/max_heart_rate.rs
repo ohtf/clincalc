@@ -268,6 +268,9 @@ mod tests {
 
     #[test]
     fn rejects_extreme_age() {
+        for age in [10, 120] {
+            assert!(compute(&input(age, None)).is_ok());
+        }
         assert!(compute(&input(5, None)).is_err());
         assert!(compute(&input(130, None)).is_err());
     }

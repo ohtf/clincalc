@@ -156,6 +156,21 @@ mod tests {
     use super::*;
 
     #[test]
+    fn adjustment_only_above_130_percent_of_ideal() {
+        let mut i = IdealBodyWeightInput {
+            sex: Sex::Male,
+            height_cm: 152.4,
+            actual_weight_kg: Some(65.0),
+        };
+        assert_eq!(compute(&i).unwrap().adjusted_body_weight_kg, None);
+        i.actual_weight_kg = Some(66.1);
+        let r = build_response(&i).unwrap();
+        assert_eq!(r.result, 50.0);
+        // 50 + 0.4 × 16.1 = 56.44.
+        assert_eq!(r.working["adjusted_body_weight_kg"], 56.4);
+    }
+
+    #[test]
     fn male_at_60_inches_matches_base_value() {
         let out = compute(&IdealBodyWeightInput {
             sex: Sex::Male,

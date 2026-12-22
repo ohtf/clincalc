@@ -1329,6 +1329,7 @@ mod tests {
         };
         let outcome = compute(&other_material).unwrap();
         assert!(outcome.blood_culture_major);
+        assert!(!outcome.blood_culture_minor_threshold_met);
         assert!(!outcome.minor_domains.predisposition);
         let response = build_response(&other_material).unwrap();
         assert_eq!(
@@ -1654,6 +1655,23 @@ mod tests {
         input.other_minor_microbiology =
             OtherMinorMicrobiology::SerumSequencingOtherThanCoxiellaBartonellaTropheryma;
         assert!(compute(&input).unwrap().minor_domains.microbiologic);
+    }
+
+    #[test]
+    fn isolated_microbiology_precludes_a_nonmicrobiologic_alternative() {
+        let mut i = empty();
+        i.rejection_evidence =
+            vec![RejectionEvidence::FirmAlternateNonmicrobiologicDiagnosisBothConditions];
+        assert!(compute(&i).is_ok());
+        i.other_minor_microbiology =
+            OtherMinorMicrobiology::IeConsistentOrganismFromOtherSterileSite;
+        assert!(compute(&i).is_err());
+        i.other_minor_microbiology = OtherMinorMicrobiology::None;
+        i.pathologic_evidence = PathologicEvidence::UnsupportedSingleSkinBacteriumPcrOnValveOrWire;
+        assert!(compute(&i).is_err());
+        i.pathologic_evidence =
+            PathologicEvidence::QualifyingMicroorganismIdentifiedWithClinicalSignsOfActiveIe;
+        assert!(compute(&i).is_err());
     }
 
     #[test]

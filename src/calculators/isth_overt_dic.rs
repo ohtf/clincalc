@@ -309,6 +309,11 @@ mod tests {
 
     #[test]
     fn all_2025_component_boundaries_are_exact() {
+        let mut i = baseline();
+        i.pt_prolongation_seconds = 0.0;
+        assert!(compute(&i).is_ok());
+        i.pt_prolongation_seconds = -0.1;
+        assert!(compute(&i).is_err());
         for (value, points) in [(49.999, 2), (50.0, 1), (99.999, 1), (100.0, 0)] {
             let input = IsthOvertDicInput {
                 platelet_count_10_9_l: value,

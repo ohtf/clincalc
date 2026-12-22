@@ -269,6 +269,9 @@ mod tests {
 
     #[test]
     fn all_zero_is_low_risk() {
+        let r = build_response(&responses([0; 10])).unwrap();
+        assert_eq!(r.working["risk_level"], "low risk");
+        assert!(r.interpretation.contains("Alcohol education"));
         let o = compute(&responses([0; 10])).unwrap();
         assert_eq!(o.total, 0);
         assert_eq!(o.zone, RiskZone::LowRisk);
@@ -326,6 +329,8 @@ mod tests {
 
     #[test]
     fn items_9_and_10_reject_odd_values() {
+        let error = compute(&responses([0, 0, 0, 0, 0, 0, 0, 0, 1, 0])).unwrap_err();
+        assert!(error.to_string().contains("0, 2, or 4"));
         // Item 9 (index 8) = 1 is invalid (only 0, 2, 4 allowed).
         assert!(compute(&responses([0, 0, 0, 0, 0, 0, 0, 0, 1, 0])).is_err());
         assert!(compute(&responses([0, 0, 0, 0, 0, 0, 0, 0, 3, 0])).is_err());

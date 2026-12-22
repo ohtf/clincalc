@@ -329,6 +329,9 @@ mod tests {
 
     #[test]
     fn all_zero_is_lower_risk_and_negative() {
+        let r = build_response(&input([0, 0, 0], Sex::Male)).unwrap();
+        assert_eq!(r.working["risk_band"], "lower risk");
+        assert_eq!(r.working["sex"], "male");
         let o = compute(&input([0, 0, 0], Sex::Male)).unwrap();
         assert_eq!(o.total, 0);
         assert_eq!(o.band, RiskBand::Lower);

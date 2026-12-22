@@ -330,6 +330,15 @@ mod tests {
 
     #[test]
     fn equation_conformance_vector_male() {
+        let mut i = calc(25.0, 175.0, 80.0, Sex::Male);
+        for age in [65, 120] {
+            i.age_years = age;
+            let r = build_response(&i).unwrap();
+            // ALM/BMI = 25 × 1.75² / 80 = 0.95703125.
+            assert_eq!(r.working["alm_bmi_ratio"], 0.957);
+        }
+        i.age_years = 121;
+        assert!(compute(&i).is_err());
         // ALM 25 kg, height 1.75 m -> height^2 = 3.0625.
         // SMI = 25 / 3.0625 = 8.163265...
         // BMI = 80 / 3.0625 = 26.122449...

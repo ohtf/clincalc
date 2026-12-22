@@ -153,7 +153,7 @@ fn age_points(age: u8) -> u8 {
 fn shock_points(systolic_bp_mm_hg: f64, heart_rate_bpm: f64) -> u8 {
     if systolic_bp_mm_hg < 100.0 {
         2
-    } else if heart_rate_bpm > 100.0 {
+    } else if heart_rate_bpm >= 100.0 {
         1
     } else {
         0
@@ -362,6 +362,25 @@ mod tests {
         assert_eq!(age_points(79), 1);
         assert_eq!(age_points(80), 2);
         assert_eq!(age_points(95), 2);
+    }
+
+    #[test]
+    fn table_three_shock_boundaries_change_the_pre_endoscopy_advice() {
+        // Rockall et al. 1996, table III: pulse >=100 with SBP >=100
+        // scores one, and SBP <100 takes precedence regardless of pulse.
+        for (sbp, pulse, points) in [(100.0, 99.0, 0), (100.0, 100.0, 1), (99.0, 100.0, 2)] {
+            let r = build_response(&base(40, sbp, pulse)).unwrap();
+            assert_eq!(r.result, points);
+            assert_eq!(r.working["shock_points"], points);
+            assert_eq!(r.interpretation.contains("early discharge"), points == 0);
+        }
+        let mut i = base(60, 100.0, 100.0);
+        i.diagnosis = Some(Diagnosis::AllOtherDiagnoses);
+        i.major_stigmata_of_recent_haemorrhage = Some(false);
+        let o = compute(&i).unwrap();
+        assert_eq!((o.pre_endoscopy_score, o.total_score), (2, 3));
+        assert!(compute(&base(40, f64::NAN, 100.0)).is_err());
+        assert!(compute(&base(40, 100.0, f64::NAN)).is_err());
     }
 
     #[test]

@@ -275,6 +275,13 @@ mod tests {
 
     #[test]
     fn all_absent_scores_zero() {
+        let mut i = base();
+        i.bun_mg_dl = 0.0;
+        assert_eq!(score_of(&i), 0);
+        i.age_years = 0.0;
+        assert_eq!(score_of(&i), 0);
+        i.age_years = -1.0;
+        assert!(compute(&i).is_err());
         assert_eq!(score_of(&base()), 0);
     }
 

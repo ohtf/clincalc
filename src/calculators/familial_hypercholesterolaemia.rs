@@ -381,6 +381,17 @@ mod tests {
 
     #[test]
     fn simon_broome_possible_with_family_history() {
+        let mut i = base();
+        i.family_history_premature_chd_or_raised_cholesterol = true;
+        assert_eq!(
+            compute(&i).unwrap().simon_broome,
+            SimonBroomeResult::Unlikely
+        );
+        i.simon_broome_cholesterol = SimonBroomeCholesterol::MeetsThreshold;
+        assert_eq!(
+            build_response(&i).unwrap().working["simon_broome"],
+            "Possible FH"
+        );
         let o = compute(&FamilialHypercholesterolaemiaInput {
             simon_broome_cholesterol: SimonBroomeCholesterol::MeetsThreshold,
             family_history_premature_chd_or_raised_cholesterol: true,

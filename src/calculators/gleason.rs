@@ -303,6 +303,7 @@ mod tests {
     #[test]
     fn score_six_is_grade_group_1() {
         let o = compute(&input(3, 3)).unwrap();
+        assert!(!o.interpretation.contains("rarely reported"));
         assert_eq!(o.gleason_score, 6);
         assert_eq!(o.grade_group, GradeGroup::G1);
     }

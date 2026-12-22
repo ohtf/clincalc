@@ -63,7 +63,7 @@ function NpiCalculator() {
       icon={IconRibbonHealth}
       title="Nottingham Prognostic Index"
       badge="Primary operable breast cancer"
-      description="NPI = 0.2 x invasive tumour size (cm) + lymph node stage + histological grade, with the five-group prognostic classification (Galea 1992). Informs prognosis, not treatment selection on its own."
+      description="NPI = 0.2 x invasive tumour size (cm) + lymph node stage + histological grade. The result gives one of five prognostic groups for primary operable breast cancer."
       onReset={() => {
         setSize(null);
         setNodes(null);

@@ -250,6 +250,20 @@ mod tests {
     }
 
     #[test]
+    fn invalid_measurements_identify_the_field_to_correct() {
+        for (i, field) in [
+            (female(0.0, 80.0, 30.0, 95.0), "height_cm"),
+            (female(165.0, 0.0, 30.0, 95.0), "waist_cm"),
+            (female(165.0, 80.0, 0.0, 95.0), "neck_cm"),
+            (female(165.0, 80.0, 30.0, 0.0), "hip_cm"),
+        ] {
+            assert!(
+                matches!(compute(&i),Err(CalcError::InvalidInput(reason)) if reason.starts_with(field))
+            );
+        }
+    }
+
+    #[test]
     fn female_requires_hip() {
         let input = BodyFatCircumferenceInput {
             sex: Sex::Female,

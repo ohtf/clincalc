@@ -277,6 +277,19 @@ mod tests {
     }
 
     #[test]
+    fn trimester_transitions_use_completed_weeks() {
+        // 2026 is not a leap year: 8 April is 97 days after 1 January.
+        for (month, day, trimester) in [(4, 8, 1), (4, 9, 2), (7, 15, 2), (7, 16, 3)] {
+            let i = GestationalAgeInput {
+                last_menstrual_period: date(2026, 1, 1),
+                reference_date: date(2026, month, day),
+                cycle_length_days: None,
+            };
+            assert_eq!(compute(&i).unwrap().trimester, trimester);
+        }
+    }
+
+    #[test]
     fn day_count_round_trips() {
         for (y, m, d) in [
             (2024, 1, 1),

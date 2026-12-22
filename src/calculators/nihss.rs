@@ -1142,6 +1142,25 @@ mod tests {
             ..normal()
         };
         assert!(compute(&valid_coma).is_ok());
+        for awake_limb in [
+            NihssInput {
+                motor_arm_right: normal().motor_arm_right,
+                ..valid_coma.clone()
+            },
+            NihssInput {
+                motor_leg_left: normal().motor_leg_left,
+                ..valid_coma.clone()
+            },
+            NihssInput {
+                motor_leg_right: normal().motor_leg_right,
+                ..valid_coma.clone()
+            },
+        ] {
+            assert!(compute(&awake_limb).is_err());
+        }
+        let r = build_response(&valid_coma).unwrap();
+        assert_eq!(r.working["motor_arm_right_points"], 4);
+        assert_eq!(r.working["motor_leg_left_points"], 4);
         assert!(
             compute(&NihssInput {
                 motor_arm_left: MotorArm::NoEffortAgainstGravity,
@@ -1216,6 +1235,18 @@ mod tests {
 
     #[test]
     fn paralysis_and_unscored_explanation_rules_are_enforced() {
+        for note in ["  ", "Full movement observed"] {
+            let mut i = normal();
+            i.unscored_explanations = Some(NihssUnscoredExplanations {
+                motor_arm_left: Some(note.into()),
+                motor_arm_right: None,
+                motor_leg_left: None,
+                motor_leg_right: None,
+                limb_ataxia: None,
+                dysarthria: None,
+            });
+            assert_eq!(compute(&i).is_ok(), !note.trim().is_empty());
+        }
         let paralysed_with_ataxia = NihssInput {
             motor_arm_left: MotorArm::NoMovement,
             motor_arm_right: MotorArm::NoMovement,

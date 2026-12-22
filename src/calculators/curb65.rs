@@ -572,6 +572,66 @@ mod tests {
     }
 
     #[test]
+    fn english_management_groups_agree_with_the_structured_result() {
+        // Lim et al., figure 2: derivation cohort mortality by group.
+        for (score, band, mortality) in [
+            (0, "low", "1.5%"),
+            (1, "low", "1.5%"),
+            (2, "intermediate", "9.2%"),
+            (3, "high", "22%"),
+            (4, "high", "22%"),
+            (5, "high", "22%"),
+        ] {
+            let i = Curb65Input {
+                confusion: score >= 1,
+                age: if score >= 2 { 65 } else { 40 },
+                urea_mmol_l: if score >= 3 { 8.0 } else { 5.0 },
+                respiratory_rate: if score >= 4 { 30.0 } else { 16.0 },
+                systolic_bp: if score == 5 { 85.0 } else { 120.0 },
+                ..well()
+            };
+            let r = build_response(&i).unwrap();
+            assert_eq!(r.result, score);
+            assert_eq!(r.working["risk_band"], band);
+            assert_eq!(
+                compute(&i).unwrap().risk_band.message_id(),
+                format!("curb65.interpretation.{band}")
+            );
+            assert!(r.interpretation.contains(mortality));
+            assert_eq!(
+                r.interpretation.contains("transfer to critical care"),
+                score >= 4
+            );
+        }
+    }
+
+    #[test]
+    fn each_observation_must_be_finite_and_nonnegative() {
+        for v in [0.0, -1.0, f64::NAN] {
+            for i in [
+                Curb65Input {
+                    urea_mmol_l: v,
+                    ..well()
+                },
+                Curb65Input {
+                    respiratory_rate: v,
+                    ..well()
+                },
+                Curb65Input {
+                    systolic_bp: v,
+                    ..well()
+                },
+                Curb65Input {
+                    diastolic_bp: v,
+                    ..well()
+                },
+            ] {
+                assert_eq!(compute(&i).is_ok(), v == 0.0, "{i:?}");
+            }
+        }
+    }
+
+    #[test]
     fn all_criteria_absent_scores_zero() {
         let o = compute(&well()).unwrap();
         assert_eq!(o.score, 0);

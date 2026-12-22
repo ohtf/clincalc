@@ -482,7 +482,24 @@ mod tests {
     }
 
     #[test]
+    fn temperature_and_saturation_entry_limits() {
+        let mut i = normal();
+        i.spo2 = 100;
+        for temperature in [19.9, 20.0, 45.0, 45.1] {
+            i.temperature = temperature;
+            assert_eq!(compute(&i).is_ok(), (20.0..=45.0).contains(&temperature));
+        }
+        i.temperature = 37.0;
+        i.spo2 = 101;
+        assert!(compute(&i).is_err());
+    }
+
+    #[test]
     fn all_normal_is_zero_routine() {
+        assert_eq!(
+            build_response(&normal()).unwrap().working["band"],
+            "routine"
+        );
         let o = compute(&normal()).unwrap();
         assert_eq!(o.total, 0);
         assert_eq!(o.band, ResponseBand::Routine);

@@ -23,6 +23,9 @@ fn within_band<T: PartialEq>(value: f64, rounded: f64, classify: impl Fn(f64) ->
     }
 }
 
+#[cfg(test)]
+mod response_tests;
+
 pub mod aa_gradient;
 pub mod abcd2;
 pub mod abpi;

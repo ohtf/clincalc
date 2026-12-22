@@ -133,6 +133,12 @@ mod tests {
     use super::*;
     #[test]
     fn emergency_suffix_is_added() {
+        let r = build_response(&AsaPhysicalStatusInput {
+            asa_class: AsaClass::Asa3,
+            emergency: true,
+        })
+        .unwrap();
+        assert!(r.interpretation.contains("severe systemic disease"));
         let out = compute(&AsaPhysicalStatusInput {
             asa_class: AsaClass::Asa3,
             emergency: true,

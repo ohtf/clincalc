@@ -237,6 +237,16 @@ mod tests {
     }
 
     #[test]
+    fn rounding_is_for_the_report_only() {
+        // Matthews et al.: 5 × 10 / 22.5 = 2.222...
+        let r = build_response(&input(5.0, GlucoseUnit::MmolL, 10.0)).unwrap();
+        assert_eq!(r.result, 2.22);
+        assert_eq!(r.working["glucose_input_unit"], "mmol/L");
+        assert!(r.interpretation.contains("2.22"));
+        assert!((r.working["homa_ir_unrounded"].as_f64().unwrap() - 20.0 / 9.0).abs() < 1e-12);
+    }
+
+    #[test]
     fn matthews_normalisation_vector_equals_one() {
         let outcome = compute(&input(4.5, GlucoseUnit::MmolL, 5.0)).unwrap();
         assert_eq!(outcome.homa_ir, 1.0);

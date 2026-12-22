@@ -244,6 +244,8 @@ mod tests {
 
     #[test]
     fn equation_conformance_vector() {
+        let r = build_response(&calc(35, 175.0, 100.0)).unwrap();
+        assert_eq!(r.working["height_m"], 1.75);
         // Bergman 2011: BAI = hip_cm / (height_m ^ 1.5) - 18.
         let o = compute(&calc(35, 175.0, 100.0)).unwrap();
         assert!(

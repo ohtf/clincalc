@@ -417,6 +417,16 @@ mod tests {
     }
 
     #[test]
+    fn low_haemoglobin_alone_contributes_two_points() {
+        let mut i = all_reassuring();
+        i.haemoglobin_g_dl = 10.0;
+        i.crp_mg_l = 0.0;
+        assert_eq!(compute(&i).unwrap().score, 2);
+        i.crp_mg_l = -1.0;
+        assert!(compute(&i).is_err());
+    }
+
+    #[test]
     fn wong_2004_all_reassuring_scores_zero_and_low_risk() {
         let o = compute(&all_reassuring()).unwrap();
         assert_eq!(o.score, 0);

@@ -425,6 +425,7 @@ mod tests {
     fn female_sex_only_is_low_risk() {
         // 60F, no factors: score 1 from sex alone -> not recommended.
         let o = compute(&base(60, Sex::Female)).unwrap();
+        assert!(o.interpretation.contains("female sex alone"));
         assert_eq!(o.score, 1);
         assert_eq!(o.non_sex_score, 0);
         assert_eq!(o.recommendation, Recommendation::NotRecommended);
@@ -433,6 +434,15 @@ mod tests {
 
     #[test]
     fn male_zero_is_low_risk() {
+        let r = build_response(&base(60, Sex::Male)).unwrap();
+        assert_eq!(r.working["recommendation"], "not-recommended");
+        assert!(!r.interpretation.contains("female sex alone"));
+        assert!(
+            compute(&base(60, Sex::Male))
+                .unwrap()
+                .interpretation
+                .contains("Score 0")
+        );
         let o = compute(&base(60, Sex::Male)).unwrap();
         assert_eq!(o.score, 0);
         assert_eq!(o.recommendation, Recommendation::NotRecommended);

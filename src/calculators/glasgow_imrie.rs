@@ -165,6 +165,16 @@ mod tests {
     }
 
     #[test]
+    fn either_enzyme_alone_scores_one_point() {
+        for (ldh, ast) in [(true, false), (false, true), (true, true)] {
+            let mut i = none();
+            i.ldh_over_600_iu_l = ldh;
+            i.ast_over_200_iu_l = ast;
+            assert_eq!(compute(&i).score, 1);
+        }
+    }
+
+    #[test]
     fn all_absent_scores_zero() {
         let o = compute(&none());
         assert_eq!(o.score, 0);
