@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Marcus Baw and Baw Medical Ltd
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! Holliday-Segar maintenance intravenous fluid rate (the "4-2-1 rule"),
-//! derived from and primarily used in paediatric practice.
+//! Holliday-Segar daily maintenance fluid volume (100/50/20 mL/kg/day).
+//! The hourly rate is the daily volume divided by 24.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -60,18 +60,19 @@ fn validate(value: f64, name: &str, min: f64, max: f64) -> Result<(), CalcError>
 pub fn build_response(input: &HollidaySegarInput) -> Result<CalculationResponse, CalcError> {
     let o = compute(input)?;
     let mut working = Map::new();
-    working.insert("hourly_ml".into(), json!(round1(o.hourly_ml)));
+    let hourly = round1(o.hourly_ml);
+    let daily = round0(o.daily_ml);
+    working.insert("hourly_ml".into(), json!(hourly));
     working.insert("daily_ml".into(), json!(round1(o.daily_ml)));
     working.insert("unit".into(), json!("mL"));
 
     let interpretation = format!(
-        "Holliday-Segar maintenance fluid rate: {:.0} mL/24h ({:.1} mL/h), the \"4-2-1 rule\" (4 mL/kg/h for the first 10 kg, 2 mL/kg/h for the next 10 kg, 1 mL/kg/h for each kg thereafter). This is a maintenance estimate derived in and primarily validated for children; it excludes resuscitation, ongoing losses, and deficit replacement, and does not apply unmodified to critically unwell, fluid-restricted, or adult patients.",
-        o.daily_ml, o.hourly_ml
+        "Holliday-Segar maintenance fluid rate: {daily:.0} mL/24h ({hourly:.1} mL/h). The hourly rate is the unrounded daily volume divided by 24. This paediatric maintenance estimate excludes resuscitation, ongoing losses and deficit replacement. It does not apply unmodified to neonates, critically unwell or fluid-restricted patients, or adults."
     );
 
     Ok(CalculationResponse {
         calculator: NAME.to_string(),
-        result: json!(round0(o.daily_ml)),
+        result: json!(daily),
         interpretation,
         working,
         reference: REFERENCE.to_string(),
@@ -94,7 +95,7 @@ impl Calculator for HollidaySegar {
         "Holliday-Segar Maintenance IV Fluid Rate"
     }
     fn description(&self) -> &'static str {
-        "Paediatric maintenance intravenous fluid rate by the Holliday-Segar '4-2-1 rule'."
+        "Paediatric maintenance IV fluid volume using the Holliday-Segar daily formula, with the hourly rate derived from the daily volume."
     }
     fn reference(&self) -> &'static str {
         REFERENCE
@@ -121,6 +122,24 @@ impl Calculator for HollidaySegar {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn daily_volume_and_hourly_rate_are_rounded_independently() {
+        // NICE NG29, 1.4.1: 1000 + 2.25 × 50 = 1112.5 mL/day.
+        // At 14.6 kg, 1230/24 = 51.25 mL/h, not 51.2 after rounding.
+        for (weight_kg, daily, result, hourly) in
+            [(12.25, 1112.5, 1113.0, 46.4), (14.6, 1230.0, 1230.0, 51.3)]
+        {
+            let r = build_response(&HollidaySegarInput { weight_kg }).unwrap();
+            assert_eq!(r.result, result);
+            assert_eq!(r.working["daily_ml"], daily);
+            assert_eq!(r.working["hourly_ml"], hourly);
+            assert!(
+                r.interpretation
+                    .contains(&format!("{result} mL/24h ({hourly} mL/h)"))
+            );
+        }
+    }
 
     #[test]
     fn under_10kg_uses_first_band() {

@@ -75,6 +75,7 @@ fn validate(value: f64, name: &str, min: f64, max: f64) -> Result<(), CalcError>
 
 pub fn build_response(input: &CarboplatinCalvertInput) -> Result<CalculationResponse, CalcError> {
     let o = compute(input)?;
+    let dose = round0(o.dose_mg);
     let mut working = Map::new();
     working.insert("gfr_used_ml_min".into(), json!(round1(o.gfr_used_ml_min)));
     working.insert("gfr_was_capped".into(), json!(o.gfr_was_capped));
@@ -82,7 +83,7 @@ pub fn build_response(input: &CarboplatinCalvertInput) -> Result<CalculationResp
 
     let cap_note = if o.gfr_was_capped {
         format!(
-            " The supplied GFR ({:.0} mL/min) exceeded the standard 125 mL/min dosing cap, so 125 mL/min was used in the calculation.",
+            " The supplied GFR ({} mL/min) exceeded the 125 mL/min dosing cap, so 125 mL/min was used in the calculation.",
             input.gfr_ml_min
         )
     } else {
@@ -90,13 +91,13 @@ pub fn build_response(input: &CarboplatinCalvertInput) -> Result<CalculationResp
     };
 
     let interpretation = format!(
-        "Calvert formula dose: {:.0} mg (target AUC {:.1} mg/mL.min x (GFR {:.0} mL/min + 25)).{} This is a calculation aid only - verify the target AUC, the GFR used (and any local dose-capping or rounding policy), and the final dose against the chemotherapy protocol and an independent second checker before prescribing or administering.",
-        o.dose_mg, input.target_auc_mg_ml_min, o.gfr_used_ml_min, cap_note
+        "Calvert formula dose: {dose:.0} mg (target AUC {} mg/mL.min x (GFR {} mL/min + 25)).{cap_note} This is a calculation aid only - verify the target AUC, the GFR used (and any local dose-capping or rounding policy), and the final dose against the chemotherapy protocol and an independent second checker before prescribing or administering.",
+        input.target_auc_mg_ml_min, o.gfr_used_ml_min
     );
 
     Ok(CalculationResponse {
         calculator: NAME.to_string(),
-        result: json!(round0(o.dose_mg)),
+        result: json!(dose),
         interpretation,
         working,
         reference: REFERENCE.to_string(),
@@ -147,6 +148,30 @@ impl Calculator for CarboplatinCalvert {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reported_dose_matches_the_formula_and_preserves_the_gfr_used() {
+        // Calvert et al. (1989): 5 × (75.5 + 25) = 502.5 mg.
+        let r = build_response(&CarboplatinCalvertInput {
+            target_auc_mg_ml_min: 5.0,
+            gfr_ml_min: 75.5,
+        })
+        .unwrap();
+        assert_eq!(r.result, 503.0);
+        assert_eq!(r.working["gfr_used_ml_min"], 75.5);
+        assert_eq!(r.working["unit"], "mg");
+        assert!(r.interpretation.contains("503 mg"));
+        assert!(r.interpretation.contains("GFR 75.5 mL/min"));
+
+        let capped = build_response(&CarboplatinCalvertInput {
+            target_auc_mg_ml_min: 5.0,
+            gfr_ml_min: 125.1,
+        })
+        .unwrap();
+        assert_eq!(capped.working["gfr_used_ml_min"], 125.0);
+        assert_eq!(capped.result, 750.0);
+        assert!(capped.interpretation.contains("125.1 mL/min"));
+    }
 
     #[test]
     fn standard_auc5_dose() {

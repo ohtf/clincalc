@@ -16,7 +16,7 @@ import {
   type CalculatorModule,
 } from "../kit";
 
-/** Holliday-Segar maintenance fluid rate, the "4-2-1 rule" (Holliday & Segar 1957). */
+/** Holliday-Segar daily maintenance fluid volume (Holliday & Segar 1957). */
 
 const WEIGHT = { min: 1, max: 150 };
 
@@ -31,14 +31,14 @@ function HollidaySegarCalculator() {
       icon={IconDroplet}
       title="Holliday-Segar maintenance fluids"
       badge="Paediatric fluids"
-      description="Maintenance intravenous fluid volume by weight, the 4-2-1 rule (Holliday & Segar 1957). A maintenance estimate only: it excludes resuscitation, deficit, and ongoing losses, and was derived in children."
+      description="Paediatric maintenance IV fluids. The hourly rate is the daily volume divided by 24. Excludes resuscitation, deficit replacement and ongoing losses. Neonates need separate guidance."
       onReset={() => setWeight(null)}
       calc={calc}
       incomplete="Enter weight to calculate."
       form={
         <NumberField
           label="Weight"
-          hint="4 mL/kg/h for the first 10 kg, 2 mL/kg/h for the next 10 kg, 1 mL/kg/h for each kg after that."
+          hint="Daily volume: 100 mL/kg for the first 10 kg, 50 mL/kg for the next 10 kg and 20 mL/kg thereafter."
           unit="kg"
           value={weight}
           onChange={setWeight}

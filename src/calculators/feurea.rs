@@ -224,6 +224,67 @@ mod tests {
     }
 
     #[test]
+    fn converts_urea_mass_separately_from_urea_nitrogen() {
+        // 10 mmol/L = 60.06 mg/dL of urea or 28 mg/dL of urea nitrogen.
+        // For a urine:plasma urea ratio of 10 and creatinine ratio of 40,
+        // FEUrea is 25% whichever specimen reports mass concentration.
+        for (urine, plasma, urine_unit, plasma_unit) in [
+            (600.6, 28.0, UreaUnit::UreaMgDl, UreaUnit::UreaNitrogenMgDl),
+            (100.0, 60.06, UreaUnit::MmolL, UreaUnit::UreaMgDl),
+        ] {
+            let mut input = inp(urine, plasma, 80.0, 2.0);
+            input.urine_urea_unit = Some(urine_unit);
+            input.plasma_urea_unit = Some(plasma_unit);
+            assert_eq!(build_response(&input).unwrap().result, "25.0");
+        }
+    }
+
+    #[test]
+    fn matching_urea_nitrogen_units_cancel_at_the_reporting_boundary() {
+        // (665 × 2) / (190 × 20) × 100 = 35%. Converting both nitrogen
+        // concentrations to mmol/L first can move the ratio just below 35%.
+        let mut input = inp(665.0, 190.0, 20.0, 2.0);
+        input.urine_urea_unit = Some(UreaUnit::UreaNitrogenMgDl);
+        input.plasma_urea_unit = Some(UreaUnit::UreaNitrogenMgDl);
+        let r = build_response(&input).unwrap();
+        assert_eq!(r.result, "35.0");
+        assert_eq!(r.working["category"], "indeterminate");
+    }
+
+    #[test]
+    fn refuses_negative_concentrations_and_uncalculable_ratios() {
+        for input in [
+            inp(-1.0, 10.0, 80.0, 2.0),
+            inp(100.0, -1.0, 80.0, 2.0),
+            inp(100.0, 10.0, -1.0, 2.0),
+            inp(100.0, 10.0, 80.0, -1.0),
+            inp(f64::MAX, 10.0, 80.0, 2.0),
+            inp(1.0, f64::MAX, 80.0, 2.0),
+        ] {
+            assert!(compute(&input).is_err(), "{input:?}");
+        }
+    }
+
+    #[test]
+    fn output_categories_and_unit_warning_follow_the_reported_fraction() {
+        // Exercise the existing reporting contract. With this pair of
+        // creatinines and plasma urea, urine urea numerically equals FEUrea %.
+        for (value, category, wording) in [
+            (34.0, "pre_renal", "pre-renal"),
+            (35.0, "indeterminate", "indeterminate"),
+            (49.0, "indeterminate", "indeterminate"),
+            (50.0, "intrinsic", "intrinsic"),
+            (100.0, "intrinsic", "intrinsic"),
+            (101.0, "check_inputs", "check the units"),
+        ] {
+            let r = build_response(&inp(value, 10.0, 20.0, 2.0)).unwrap();
+            assert_eq!(r.result, format!("{value:.1}"));
+            assert_eq!(r.working["category"], category);
+            assert!(r.interpretation.contains(wording));
+        }
+    }
+
+    #[test]
     fn prerenal_low_feurea() {
         // U_urea=300, P_urea=10, U_Cr=120, P_Cr=2.0 -> (300*2)/(10*120)*100 = 50%... adjust for a clearly low case
         let o = compute(&inp(150.0, 10.0, 120.0, 2.0)).unwrap();

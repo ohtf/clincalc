@@ -171,9 +171,13 @@ mod tests {
 
     #[test]
     fn accepts_kpa_and_rejects_duplicate_pressure() {
-        let mut i = json!({"fio2": 0.21, "paco2_kpa": 40.0 / super::super::blood_gas::MMHG_PER_KPA,
-            "pao2_kpa": 90.0 / super::super::blood_gas::MMHG_PER_KPA});
+        // NIST SP 811, Appendix B.8: use independent readings for 40
+        // and 90 mmHg. Deriving these via the engine hides unit errors.
+        let mut i = json!({"fio2": 0.21, "paco2_kpa": 5.3328955, "pao2_kpa": 11.9990149});
         let r = AaGradient.calculate(&i).unwrap();
+        assert_eq!(r.result, 9.7);
+        assert_eq!(r.working["alveolar_pao2_mm_hg"], 99.7);
+        assert_eq!(r.working["unit"], "mmHg");
         assert_eq!(
             r,
             AaGradient
@@ -182,6 +186,18 @@ mod tests {
         );
         i["pao2_mm_hg"] = json!(90);
         assert!(AaGradient.calculate(&i).is_err());
+    }
+
+    #[test]
+    fn kpa_outside_the_supported_range_is_not_clamped_into_range() {
+        // The advertised PaCO2 interval is 10-100 mmHg (about 1.33-13.33 kPa).
+        for kpa in [1.0, 14.0] {
+            let request = json!({"fio2": 0.21, "paco2_kpa": kpa, "pao2_mm_hg": 90});
+            assert!(AaGradient.calculate(&request).is_err(), "{kpa} kPa");
+        }
+        // 2 kPa is about 15 mmHg, above the PaCO2 minimum.
+        let request = json!({"fio2": 0.21, "paco2_kpa": 2.0, "pao2_mm_hg": 90});
+        assert_eq!(AaGradient.calculate(&request).unwrap().result, 41.0);
     }
 
     #[test]

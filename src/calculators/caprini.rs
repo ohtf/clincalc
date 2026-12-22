@@ -125,6 +125,13 @@ pub struct CapriniOutcome {
 }
 
 pub fn compute(input: &CapriniInput) -> Result<CapriniOutcome, CalcError> {
+    // The three flags encode one age band. All false means 40 or under.
+    if u8::from(input.age_41_60) + u8::from(input.age_61_74) + u8::from(input.age_75_plus) > 1 {
+        return Err(CalcError::InvalidInput(
+            "Select at most one Caprini age band. For age 40 or under, leave all three false."
+                .into(),
+        ));
+    }
     let mut score: u8 = 0;
 
     // 1-point
@@ -325,6 +332,11 @@ impl Calculator for Caprini {
             "title": "CapriniInput",
             "type": "object",
             "additionalProperties": false,
+            "not": { "anyOf": [
+                { "properties": { "age_41_60": { "const": true }, "age_61_74": { "const": true } } },
+                { "properties": { "age_41_60": { "const": true }, "age_75_plus": { "const": true } } },
+                { "properties": { "age_61_74": { "const": true }, "age_75_plus": { "const": true } } }
+            ] },
             "required": [
                 "age_41_60", "minor_surgery", "bmi_over_25", "swollen_legs",
                 "varicose_veins", "pregnancy_or_postpartum", "history_of_miscarriage",
@@ -434,6 +446,109 @@ mod tests {
             hip_pelvis_leg_fracture: false,
             acute_spinal_cord_injury: false,
         }
+    }
+
+    #[test]
+    fn age_bands_cannot_be_added_together() {
+        for (age_41_60, age_61_74, age_75_plus) in [
+            (true, true, false),
+            (true, false, true),
+            (false, true, true),
+            (true, true, true),
+        ] {
+            let input = CapriniInput {
+                age_41_60,
+                age_61_74,
+                age_75_plus,
+                ..all_false()
+            };
+            assert!(matches!(compute(&input), Err(CalcError::InvalidInput(_))));
+            assert!(Caprini.calculate(&json!(input)).is_err());
+        }
+    }
+
+    #[test]
+    fn each_factor_alone_scores_its_published_weight() {
+        // Gould et al., CHEST 2012, tables 7 (Caprini) and 5 (general
+        // surgery bands), doi:10.1378/chest.11-2297. Isolate each flag so
+        // errors in two weights cannot cancel out in an aggregate score.
+        let groups: &[(u8, &str, &[&str])] = &[
+            (
+                1,
+                "Low",
+                &[
+                    "age_41_60",
+                    "minor_surgery",
+                    "bmi_over_25",
+                    "swollen_legs",
+                    "varicose_veins",
+                    "pregnancy_or_postpartum",
+                    "history_of_miscarriage",
+                    "oral_contraceptives_or_hrt",
+                    "sepsis_within_1_month",
+                    "serious_lung_disease",
+                    "abnormal_pulmonary_function",
+                    "acute_mi",
+                    "congestive_heart_failure",
+                    "inflammatory_bowel_disease",
+                    "medical_patient_at_bed_rest",
+                ],
+            ),
+            (
+                2,
+                "Low",
+                &[
+                    "age_61_74",
+                    "arthroscopic_surgery",
+                    "major_surgery_over_45_min",
+                    "laparoscopic_surgery_over_45_min",
+                    "malignancy",
+                    "confined_to_bed_over_72h",
+                    "immobilising_cast",
+                    "central_venous_access",
+                ],
+            ),
+            (
+                3,
+                "Moderate",
+                &[
+                    "age_75_plus",
+                    "history_dvt_pe",
+                    "family_history_vte",
+                    "factor_v_leiden",
+                    "prothrombin_20210a",
+                    "lupus_anticoagulant",
+                    "anticardiolipin_antibodies",
+                    "elevated_homocysteine",
+                    "heparin_induced_thrombocytopenia",
+                    "other_thrombophilia",
+                ],
+            ),
+            (
+                5,
+                "High",
+                &[
+                    "stroke_within_1_month",
+                    "elective_arthroplasty",
+                    "hip_pelvis_leg_fracture",
+                    "acute_spinal_cord_injury",
+                ],
+            ),
+        ];
+        let baseline = json!(all_false());
+        let mut untested = baseline.as_object().unwrap().clone();
+        for &(points, band, fields) in groups {
+            for &field in fields {
+                assert_eq!(untested.remove(field), Some(json!(false)), "{field}");
+                let mut request = baseline.clone();
+                request[field] = json!(true);
+                let response = Caprini.calculate(&request).unwrap();
+                assert_eq!(response.result, points, "{field}");
+                assert_eq!(response.working["risk_level"], band, "{field}");
+                assert!(response.interpretation.contains(band), "{field}");
+            }
+        }
+        assert!(untested.is_empty(), "missing weights for {untested:?}");
     }
 
     #[test]

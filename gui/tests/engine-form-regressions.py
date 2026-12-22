@@ -568,6 +568,51 @@ def run(page, base):
     def choose(group, label):
         form.get_by_role("radiogroup", name=group, exact=True).get_by_text(label, exact=True).click()
 
+    summary = form.get_by_label("Paste-ready summary")
+    goto("anc")
+    fill({"White cell count": "2.5", "Neutrophils": "25.3"})
+    expect(state.locator(".score-value")).to_have_text("633")
+    expect(summary).to_have_value(re.compile(r"^ANC 633 cells/µL .*CTCAE grade 3"))
+    fill({"Neutrophils": "19.99"})
+    expect(state.locator(".score-value")).to_have_text("499.75")
+    expect(summary).to_have_value(re.compile(r"^ANC 499\.75 cells/µL \(0\.49975 x10⁹/L\) - CTCAE grade 4"))
+
+    goto("ascvd")
+    choose("Sex", "Male")
+    choose("Coefficient set", "White")
+    fill({"Age": "51", "Total cholesterol": "213", "HDL cholesterol": "50", "Systolic BP": "180"})
+    expect(state.locator(".score-value")).to_have_text("7.47")
+    expect(summary).to_have_value(re.compile(r"^10-year ASCVD risk 7\.47% \(borderline"))
+
+    goto("holliday_segar")
+    fill({"Weight": "15"})
+    expect(state.locator(".score-value")).to_have_text("52.1")
+    expect(summary).to_have_value(re.compile(r"52\.1 mL/h \(1250 mL/24h\)"))
+    expect(form).not_to_contain_text("4-2-1")
+
+    goto("charlson")
+    fill({"Age": "70"})
+    choose("Include the age adjustment", "Yes")
+    expect(state.locator(".score-value")).to_have_text("3")
+    expect(summary).not_to_have_value(re.compile(r"\d+%"))
+
+    goto("psi_port")
+    fill({"Age": "10"})
+    choose("Sex", "Male (age)")
+    expect(state.locator(".score-value")).to_have_count(0)
+    fill({"Age": "50"})
+    form.get_by_text("Nursing-home resident", exact=False).first.click()
+    expect(summary).to_have_value(re.compile(r"^PSI/PORT class I \(step 1\)"))
+    expect(form.get_by_text("Yes", exact=True)).to_have_count(0)
+    fill({"Age": "51"})
+    expect(form.get_by_text("Yes", exact=True)).to_have_count(7)
+    expect(state.locator(".score-value")).to_have_count(0)
+
+    goto("qtc")
+    fill({"QT interval": "323", "Heart rate": "144"})
+    expect(state.locator(".score-value")).to_have_text("500.39")
+    expect(summary).to_have_value(re.compile(r"^QTc \(Bazett\) 500\.39 ms"))
+
     # A preselected default is already a unit, even with no bookmark.
     goto("ukeld")
     fill({"Creatinine": "90", "Total bilirubin": "20"})

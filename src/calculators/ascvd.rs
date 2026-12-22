@@ -58,6 +58,18 @@ pub enum RiskBand {
     High,
 }
 impl RiskBand {
+    fn from_percent(risk_percent: f64) -> Self {
+        if risk_percent < 5.0 {
+            Self::Low
+        } else if risk_percent < 7.5 {
+            Self::Borderline
+        } else if risk_percent < 20.0 {
+            Self::Intermediate
+        } else {
+            Self::High
+        }
+    }
+
     fn slug(self) -> &'static str {
         match self {
             RiskBand::Low => "low",
@@ -135,18 +147,10 @@ pub fn compute(i: &AscvdInput) -> Result<AscvdOutcome, CalcError> {
     };
     let risk = 1.0 - baseline.powf((sum - mean).exp());
     let risk_percent = risk * 100.0;
-    let risk_band = if risk_percent < 5.0 {
-        RiskBand::Low
-    } else if risk_percent < 7.5 {
-        RiskBand::Borderline
-    } else if risk_percent < 20.0 {
-        RiskBand::Intermediate
-    } else {
-        RiskBand::High
-    };
+    let risk_band = RiskBand::from_percent(risk_percent);
+    let displayed = reported_risk(risk_percent);
     let interpretation = format!(
-        "10-year ASCVD risk {:.1}% ({} risk, 2018 AHA/ACC bands). The Pooled Cohort Equations are intended for US adults aged 40-79 without established ASCVD; calibration varies by population and they are not the UK QRISK standard.",
-        risk_percent,
+        "10-year ASCVD risk {displayed}% ({} risk, 2018 AHA/ACC bands). The Pooled Cohort Equations are intended for US adults aged 40-79 without established ASCVD; calibration varies by population and they are not the UK QRISK standard.",
         risk_band.slug()
     );
     Ok(AscvdOutcome {
@@ -189,19 +193,20 @@ fn validate(i: &AscvdInput) -> Result<(), CalcError> {
 pub fn build_response(i: &AscvdInput) -> Result<CalculationResponse, CalcError> {
     let o = compute(i)?;
     let mut working = Map::new();
-    working.insert("risk_percent".into(), json!(round1(o.risk_percent)));
+    let result = reported_risk(o.risk_percent);
+    working.insert("risk_percent".into(), json!(result));
     working.insert("risk_band".into(), json!(o.risk_band.slug()));
     working.insert("unit".into(), json!("%"));
     Ok(CalculationResponse {
         calculator: NAME.to_string(),
-        result: json!(round1(o.risk_percent)),
+        result: json!(result),
         interpretation: o.interpretation,
         working,
         reference: REFERENCE.to_string(),
     })
 }
-fn round1(v: f64) -> f64 {
-    (v * 10.0).round() / 10.0
+fn reported_risk(v: f64) -> f64 {
+    super::within_band(v, (v * 10.0).round() / 10.0, RiskBand::from_percent)
 }
 
 pub struct Ascvd;
@@ -234,9 +239,8 @@ impl Calculator for Ascvd {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn computes_plausible_white_male_example() {
-        let out = compute(&AscvdInput {
+    fn example() -> AscvdInput {
+        AscvdInput {
             age: 55,
             sex: Sex::Male,
             race: Race::White,
@@ -246,9 +250,112 @@ mod tests {
             treated_bp: false,
             current_smoker: false,
             diabetes: false,
+        }
+    }
+
+    #[test]
+    fn pooled_cohort_equations_match_published_coefficients() {
+        // NHLBI, Assessing Cardiovascular Risk (2013), tables 4a and 4b.
+        // Independently sum coefficient × transformed predictor, then use
+        // 100 × (1 - S0^exp(sum - mean)). The printed coefficients give
+        // 5.3844% for the white man, although table 4b prints 5.3%.
+        let untreated = example();
+        let treated = AscvdInput {
+            age: 51,
+            total_cholesterol_mg_dl: 227.0,
+            hdl_cholesterol_mg_dl: 43.0,
+            systolic_bp_mm_hg: 148.0,
+            treated_bp: true,
+            current_smoker: true,
+            diabetes: true,
+            ..untreated
+        };
+        for (sex, race, first, second) in [
+            (
+                Sex::Female,
+                Race::White,
+                (2.052230, "low"),
+                (19.098845, "intermediate"),
+            ),
+            (
+                Sex::Female,
+                Race::Black,
+                (3.026329, "low"),
+                (39.623864, "high"),
+            ),
+            (
+                Sex::Male,
+                Race::White,
+                (5.384422, "borderline"),
+                (29.422024, "high"),
+            ),
+            (
+                Sex::Male,
+                Race::Black,
+                (6.073437, "borderline"),
+                (36.687077, "high"),
+            ),
+        ] {
+            for (profile, (expected, band)) in [(untreated, first), (treated, second)] {
+                let input = AscvdInput {
+                    sex,
+                    race,
+                    ..profile
+                };
+                let risk = compute(&input).unwrap().risk_percent;
+                assert!((risk - expected).abs() < 1e-6, "{input:?}: {risk}");
+                let response = build_response(&input).unwrap();
+                assert_eq!(response.result, (expected * 10.0).round() / 10.0);
+                assert_eq!(response.working["risk_band"], band);
+                assert!(response.interpretation.contains(&format!("({band} risk,")));
+            }
+        }
+    }
+
+    #[test]
+    fn bands_use_the_unrounded_percentage() {
+        // Grundy et al., 2018 AHA/ACC cholesterol guideline.
+        for (threshold, below, at) in [
+            (5.0, RiskBand::Low, RiskBand::Borderline),
+            (7.5, RiskBand::Borderline, RiskBand::Intermediate),
+            (20.0, RiskBand::Intermediate, RiskBand::High),
+        ] {
+            assert_eq!(RiskBand::from_percent(threshold - 0.01), below);
+            assert_eq!(RiskBand::from_percent(threshold), at);
+            assert!(reported_risk(threshold - 0.001) < threshold);
+        }
+        // Independent table 4b calculation: 7.4747733684%. Displaying
+        // 7.5% would place this estimate in the next band.
+        let response = build_response(&AscvdInput {
+            age: 51,
+            systolic_bp_mm_hg: 180.0,
+            ..example()
         })
         .unwrap();
-        assert_eq!(round1(out.risk_percent), 5.4);
+        assert_eq!(response.result, 7.47);
+        assert_eq!(response.working["risk_percent"], response.result);
+        assert_eq!(response.working["risk_band"], "borderline");
+        assert!(response.interpretation.contains("7.47% (borderline"));
+    }
+
+    #[test]
+    fn rejects_values_outside_the_advertised_ranges() {
+        for (field, min, max) in [
+            ("age", 40, 79),
+            ("total_cholesterol_mg_dl", 130, 320),
+            ("hdl_cholesterol_mg_dl", 20, 100),
+            ("systolic_bp_mm_hg", 90, 200),
+        ] {
+            for value in [min - 1, min, max, max + 1] {
+                let mut request = json!(example());
+                request[field] = json!(value);
+                assert_eq!(
+                    Ascvd.calculate(&request).is_ok(),
+                    (min..=max).contains(&value),
+                    "{field}={value}"
+                );
+            }
+        }
     }
     #[test]
     fn diabetes_and_smoking_raise_risk() {
@@ -276,17 +383,7 @@ mod tests {
 
     #[test]
     fn dynamic_calculate_matches_typed() {
-        let typed = AscvdInput {
-            age: 55,
-            sex: Sex::Male,
-            race: Race::White,
-            total_cholesterol_mg_dl: 213.0,
-            hdl_cholesterol_mg_dl: 50.0,
-            systolic_bp_mm_hg: 120.0,
-            treated_bp: false,
-            current_smoker: false,
-            diabetes: false,
-        };
+        let typed = example();
         let value = json!({
             "age": 55, "sex": "male", "race": "white",
             "total_cholesterol_mg_dl": 213.0, "hdl_cholesterol_mg_dl": 50.0,

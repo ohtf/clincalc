@@ -282,6 +282,57 @@ mod tests {
     }
 
     #[test]
+    fn every_predictor_selects_its_tier_and_only_its_age_branch() {
+        // Kuppermann et al. 2009, figure 3. Each branch has four
+        // age-specific inputs; false still asserts that a sign is absent.
+        let younger = [
+            "palpable_skull_fracture",
+            "non_frontal_scalp_hematoma",
+            "loc_5_seconds_or_more",
+            "abnormal_behavior_per_parent",
+        ];
+        let older = [
+            "signs_of_basilar_skull_fracture",
+            "history_of_vomiting",
+            "loc_any_duration",
+            "severe_headache",
+        ];
+        for (base, required, excluded) in [
+            (under_2_low_risk(), younger, older),
+            (two_and_over_low_risk(), older, younger),
+        ] {
+            let request = json!(base);
+            assert_eq!(PecarnHeadInjury.calculate(&request).unwrap().result, "low");
+            for field in required {
+                let mut missing = request.clone();
+                missing.as_object_mut().unwrap().remove(field);
+                assert!(PecarnHeadInjury.calculate(&missing).is_err(), "{field}");
+            }
+            for field in excluded {
+                let mut extra = request.clone();
+                extra[field] = json!(false);
+                assert!(PecarnHeadInjury.calculate(&extra).is_err(), "{field}");
+            }
+            for (field, level, advice) in [
+                ("gcs_14_or_less", "high", "CT recommended"),
+                ("altered_mental_status", "high", "CT recommended"),
+                (required[0], "high", "CT recommended"),
+                ("severe_mechanism", "intermediate", "observation"),
+                (required[1], "intermediate", "observation"),
+                (required[2], "intermediate", "observation"),
+                (required[3], "intermediate", "observation"),
+            ] {
+                let mut positive = request.clone();
+                positive[field] = json!(true);
+                let r = PecarnHeadInjury.calculate(&positive).unwrap();
+                assert_eq!(r.result, level, "{field}");
+                assert_eq!(r.working["risk_level"], level);
+                assert!(r.interpretation.contains(advice));
+            }
+        }
+    }
+
+    #[test]
     fn under_2_low_risk_no_ct() {
         let o = compute(&under_2_low_risk()).unwrap();
         assert_eq!(o.risk_level, RiskLevel::Low);

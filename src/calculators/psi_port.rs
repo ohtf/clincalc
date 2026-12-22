@@ -5,8 +5,8 @@
 //! pneumonia, complementing the shipped `curb65`.
 //!
 //! Two-step rule: Step 1 assigns Class I by clinical rule alone (age 50 or
-//! under, no listed comorbidity, no abnormal vital sign or mental status,
-//! not a nursing-home resident) with no labs needed. If Step 1 criteria are
+//! under, no listed comorbidity, no abnormal vital sign or mental status)
+//! with no labs needed. If Step 1 criteria are
 //! not met, Step 2 sums points across demographics, comorbidities, physical
 //! findings, and labs/imaging to assign Class II-V. Labs are only required
 //! when Step 2 actually applies, matching the rule's intent of avoiding
@@ -96,9 +96,9 @@ pub struct PsiPortOutcome {
 }
 
 pub fn compute(input: &PsiPortInput) -> Result<PsiPortOutcome, CalcError> {
-    if !(1..=120).contains(&input.age_years) {
+    if !(18..=120).contains(&input.age_years) {
         return Err(CalcError::InvalidInput(
-            "age_years must be between 1 and 120".to_string(),
+            "PSI/PORT is for adults: age_years must be between 18 and 120".to_string(),
         ));
     }
 
@@ -113,10 +113,8 @@ pub fn compute(input: &PsiPortInput) -> Result<PsiPortOutcome, CalcError> {
         || input.temperature_below_35_or_40_or_more
         || input.pulse_125_or_more;
 
-    let class_i_eligible = input.age_years <= 50
-        && !input.nursing_home_resident
-        && !any_comorbidity
-        && !any_abnormal_exam;
+    // Fine et al., figure 1: residence and sex enter only in step 2.
+    let class_i_eligible = input.age_years <= 50 && !any_comorbidity && !any_abnormal_exam;
 
     if class_i_eligible {
         return Ok(PsiPortOutcome {
@@ -144,7 +142,7 @@ pub fn compute(input: &PsiPortInput) -> Result<PsiPortOutcome, CalcError> {
     };
 
     let age_points = if input.female {
-        (input.age_years as i32 - 10).max(0)
+        input.age_years as i32 - 10
     } else {
         input.age_years as i32
     };
@@ -241,14 +239,14 @@ pub fn build_response(input: &PsiPortInput) -> Result<CalculationResponse, CalcE
 
     let interpretation = match o.points {
         Some(points) => format!(
-            "PSI/PORT Class {} ({} points): estimated 30-day mortality {}% (Fine et al 1997 cohort). {}. PSI predicts mortality, not the need for vasopressors or mechanical ventilation - a low-mortality class does not exclude a need for closer monitoring if other severity markers are present.",
+            "PSI/PORT Class {} ({} points): 30-day mortality {}% in the MedisGroups validation cohort (Fine et al. 1997). {}. PSI predicts mortality, not the need for vasopressors or mechanical ventilation - a low-mortality class does not exclude a need for closer monitoring if other severity markers are present.",
             o.risk_class.slug(),
             points,
             o.risk_class.mortality_percent(),
             disposition
         ),
         None => format!(
-            "PSI/PORT Class I by Step 1 clinical rule (age 50 or under, no listed comorbidity, no abnormal vital sign or mental status, not a nursing-home resident) - no points calculation needed. Estimated 30-day mortality {}%. {}.",
+            "PSI/PORT Class I by Step 1 clinical rule (age 18-50, no listed comorbidity, no abnormal vital sign or mental status) - no points calculation needed. 30-day mortality {}% in the MedisGroups validation cohort. {}. Check for other clinical or social reasons for admission.",
             o.risk_class.mortality_percent(),
             disposition
         ),
@@ -272,7 +270,7 @@ impl Calculator for PsiPort {
         "Pneumonia Severity Index / PORT Score"
     }
     fn description(&self) -> &'static str {
-        "Community-acquired-pneumonia 30-day mortality risk class (I-V), complementing the shipped CURB-65."
+        "30-day mortality risk class (I-V) for adults with community-acquired pneumonia."
     }
     fn reference(&self) -> &'static str {
         REFERENCE
@@ -289,7 +287,7 @@ impl Calculator for PsiPort {
                 "respiratory_rate_30_or_more", "systolic_bp_below_90", "temperature_below_35_or_40_or_more", "pulse_125_or_more"
             ],
             "properties": {
-                "age_years": { "type": "integer", "minimum": 1, "maximum": 120 },
+                "age_years": { "type": "integer", "minimum": 18, "maximum": 120 },
                 "female": { "type": "boolean" },
                 "nursing_home_resident": { "type": "boolean" },
                 "neoplastic_disease": { "type": "boolean" },
@@ -345,6 +343,101 @@ mod tests {
             hematocrit_below_30_percent: None,
             pao2_below_60_mm_hg: None,
             pleural_effusion: None,
+        }
+    }
+
+    #[test]
+    fn step_one_uses_only_adult_age_illnesses_and_examination() {
+        let mut i = class_i_eligible();
+        i.nursing_home_resident = true;
+        for age in [17, 18, 50, 51] {
+            i.age_years = age;
+            let r = build_response(&i);
+            if age == 18 || age == 50 {
+                let r = r.unwrap();
+                assert_eq!(r.result, "I");
+                assert!(!r.working.contains_key("points"));
+                assert_eq!(r.working["mortality_30_day_percent"], 0.1);
+            } else {
+                assert!(r.is_err());
+            }
+        }
+        assert_eq!(
+            PsiPort.input_schema()["properties"]["age_years"]["minimum"],
+            18
+        );
+    }
+
+    fn step_two(age: u16) -> Value {
+        let mut request = json!(class_i_eligible());
+        request["age_years"] = json!(age);
+        for key in [
+            "arterial_ph_below_7_35",
+            "bun_30_or_more_mg_dl",
+            "sodium_below_130",
+            "glucose_250_or_more_mg_dl",
+            "hematocrit_below_30_percent",
+            "pao2_below_60_mm_hg",
+            "pleural_effusion",
+        ] {
+            request[key] = json!(false);
+        }
+        request
+    }
+
+    #[test]
+    fn each_predictor_selects_the_correct_step_and_points() {
+        // Fine et al. 1997, figure 1 and table 2.
+        for (field, points, triggers_step_two) in [
+            ("neoplastic_disease", 30, true),
+            ("liver_disease", 20, true),
+            ("congestive_heart_failure", 10, true),
+            ("cerebrovascular_disease", 10, true),
+            ("renal_disease", 10, true),
+            ("altered_mental_status", 20, true),
+            ("respiratory_rate_30_or_more", 20, true),
+            ("systolic_bp_below_90", 20, true),
+            ("temperature_below_35_or_40_or_more", 15, true),
+            ("pulse_125_or_more", 10, true),
+            ("nursing_home_resident", 10, false),
+            ("arterial_ph_below_7_35", 30, false),
+            ("bun_30_or_more_mg_dl", 20, false),
+            ("sodium_below_130", 20, false),
+            ("glucose_250_or_more_mg_dl", 10, false),
+            ("hematocrit_below_30_percent", 10, false),
+            ("pao2_below_60_mm_hg", 10, false),
+            ("pleural_effusion", 10, false),
+        ] {
+            let age = if triggers_step_two { 50 } else { 60 };
+            let mut request = step_two(age);
+            request[field] = json!(true);
+            let r = PsiPort.calculate(&request).unwrap();
+            assert_eq!(r.working["points"], age + points, "{field}");
+            if triggers_step_two {
+                let mut missing = json!(class_i_eligible());
+                missing[field] = json!(true);
+                assert!(PsiPort.calculate(&missing).is_err(), "{field}");
+            }
+        }
+    }
+
+    #[test]
+    fn mortality_uses_the_medisgroups_validation_column() {
+        // Fine et al. 1997, table 3. Add 30 points for neoplastic disease.
+        for (age, class, percent) in [
+            (40, "II", 0.6),
+            (41, "III", 2.8),
+            (60, "III", 2.8),
+            (61, "IV", 8.2),
+            (100, "IV", 8.2),
+            (101, "V", 29.2),
+        ] {
+            let mut request = step_two(age);
+            request["neoplastic_disease"] = json!(true);
+            let r = PsiPort.calculate(&request).unwrap();
+            assert_eq!(r.result, class);
+            assert_eq!(r.working["mortality_30_day_percent"], percent);
+            assert!(r.interpretation.contains(&format!("{percent}%")));
         }
     }
 

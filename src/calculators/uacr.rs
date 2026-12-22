@@ -412,6 +412,21 @@ mod tests {
     }
 
     #[test]
+    fn both_zero_albumin_and_a_reported_zero_ratio_are_a1() {
+        // KDIGO albuminuria categories: A1 <3 mg/mmol.
+        for input in [ratio(0.0, AcrUnit::MgMmol), pair(0.0, 10.0)] {
+            let response = build_response(&input).unwrap();
+            assert_eq!(response.result, 0.0);
+            assert_eq!(response.working["kdigo_a_stage"], "A1");
+            assert!(
+                response
+                    .interpretation
+                    .contains("normal to mildly increased")
+            );
+        }
+    }
+
+    #[test]
     fn rejects_both_forms() {
         let both = UacrInput {
             acr: Some(5.0),
@@ -420,6 +435,20 @@ mod tests {
             creatinine: Some(10.0),
         };
         assert!(compute(&both).is_err());
+        assert!(
+            compute(&UacrInput {
+                albumin: None,
+                ..both
+            })
+            .is_err()
+        );
+        assert!(
+            compute(&UacrInput {
+                creatinine: None,
+                ..both
+            })
+            .is_err()
+        );
     }
 
     #[test]

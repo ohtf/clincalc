@@ -249,6 +249,26 @@ mod tests {
     }
 
     #[test]
+    fn reported_fraction_and_category_agree_at_the_boundaries() {
+        // With equal creatinines and plasma sodium 100, urine sodium
+        // numerically equals FENa %. Check the engine's reporting policy.
+        for (value, category) in [
+            (0.99, "pre_renal"),
+            (1.0, "indeterminate"),
+            (2.0, "indeterminate"),
+            (2.01, "intrinsic"),
+            (100.0, "intrinsic"),
+            (101.0, "check_inputs"),
+        ] {
+            let r = build_response(&inp(value, 100.0, 1.0, 1.0)).unwrap();
+            assert_eq!(r.result, format!("{value:.2}"));
+            assert_eq!(r.working["category"], category);
+        }
+        assert!(compute(&inp(f64::MAX, 140.0, 100.0, 2.0)).is_err());
+        assert!(compute(&inp(10.0, 140.0, f64::MAX, 2.0)).is_err());
+    }
+
+    #[test]
     fn prerenal_low_fena() {
         // Classic pre-renal: low urine Na, high urine Cr concentration.
         // U_Na=20, P_Na=140, U_Cr=120, P_Cr=2.0 -> FENa = (20*2)/(140*120)*100 = 0.238%

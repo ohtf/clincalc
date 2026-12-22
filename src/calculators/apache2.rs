@@ -516,6 +516,249 @@ mod tests {
     }
 
     #[test]
+    fn isolated_physiology_abnormalities_score_the_correct_component_and_total() {
+        // Wagner & Draper (1984), figure 1, p. 94: APACHE II. Change a
+        // single normal measurement at a time; check both tails and the
+        // transition into each point band, including a true zero count.
+        let rows: &[(&str, &[(f64, u8)])] = &[
+            (
+                "temperature_c",
+                &[
+                    (29.9, 4),
+                    (30.0, 3),
+                    (32.0, 2),
+                    (34.0, 1),
+                    (36.0, 0),
+                    (38.5, 1),
+                    (39.0, 3),
+                    (41.0, 4),
+                ],
+            ),
+            (
+                "mean_arterial_pressure_mm_hg",
+                &[
+                    (49.0, 4),
+                    (50.0, 2),
+                    (70.0, 0),
+                    (110.0, 2),
+                    (130.0, 3),
+                    (160.0, 4),
+                ],
+            ),
+            (
+                "heart_rate",
+                &[
+                    (39.0, 4),
+                    (40.0, 3),
+                    (55.0, 2),
+                    (70.0, 0),
+                    (110.0, 2),
+                    (140.0, 3),
+                    (180.0, 4),
+                ],
+            ),
+            (
+                "respiratory_rate",
+                &[
+                    (5.0, 4),
+                    (6.0, 2),
+                    (10.0, 1),
+                    (12.0, 0),
+                    (25.0, 1),
+                    (35.0, 3),
+                    (50.0, 4),
+                ],
+            ),
+            (
+                "arterial_ph",
+                &[
+                    (7.14, 4),
+                    (7.15, 3),
+                    (7.25, 2),
+                    (7.33, 0),
+                    (7.50, 1),
+                    (7.60, 3),
+                    (7.70, 4),
+                ],
+            ),
+            (
+                "sodium_mmol_l",
+                &[
+                    (110.0, 4),
+                    (111.0, 3),
+                    (120.0, 2),
+                    (130.0, 0),
+                    (150.0, 1),
+                    (155.0, 2),
+                    (160.0, 3),
+                    (180.0, 4),
+                ],
+            ),
+            (
+                "potassium_mmol_l",
+                &[
+                    (2.4, 4),
+                    (2.5, 2),
+                    (3.0, 1),
+                    (3.5, 0),
+                    (5.5, 1),
+                    (6.0, 3),
+                    (7.0, 4),
+                ],
+            ),
+            (
+                "creatinine_mg_dl",
+                &[(0.5, 2), (0.6, 0), (1.5, 2), (2.0, 3), (3.5, 4)],
+            ),
+            (
+                "hematocrit_percent",
+                &[
+                    (19.9, 4),
+                    (20.0, 2),
+                    (30.0, 0),
+                    (46.0, 1),
+                    (50.0, 2),
+                    (60.0, 4),
+                ],
+            ),
+            (
+                "wbc_10_9_l",
+                &[
+                    (0.0, 4),
+                    (1.0, 2),
+                    (3.0, 0),
+                    (15.0, 1),
+                    (20.0, 2),
+                    (40.0, 4),
+                ],
+            ),
+        ];
+        for &(field, cases) in rows {
+            for &(value, expected) in cases {
+                let mut request = json!(normal());
+                request[field] = json!(value);
+                let response = Apache2.calculate(&request).unwrap();
+                assert_eq!(
+                    response.working["physiology_points"][field], expected,
+                    "{field}={value}"
+                );
+                assert_eq!(response.result, expected, "{field}={value}");
+            }
+        }
+    }
+
+    #[test]
+    fn fio2_selects_the_scored_measurement_and_its_label() {
+        // Knaus et al., oxygenation row: PaO2 through 70 scores one or
+        // more. At FiO2 0.50 switch to A-a even if PaO2 is also present.
+        for (pao2, expected) in [(54.0, 4), (55.0, 3), (61.0, 1), (70.0, 1), (71.0, 0)] {
+            let response = build_response(&Apache2Input {
+                fio2: 0.49,
+                pao2_mm_hg: Some(pao2),
+                aa_gradient_mm_hg: Some(350.0),
+                ..normal()
+            })
+            .unwrap();
+            let points = &response.working["physiology_points"];
+            assert_eq!(points["pao2_mm_hg"], expected, "PaO2={pao2}");
+            assert!(points.get("aa_gradient_mm_hg").is_none());
+            assert_eq!(response.result, expected);
+        }
+        for (gradient, expected) in [(0.0, 0), (199.0, 0), (200.0, 2), (350.0, 3), (500.0, 4)] {
+            let response = build_response(&Apache2Input {
+                fio2: 0.5,
+                aa_gradient_mm_hg: Some(gradient),
+                ..normal()
+            })
+            .unwrap();
+            let points = &response.working["physiology_points"];
+            assert_eq!(points["aa_gradient_mm_hg"], expected, "A-a={gradient}");
+            assert!(points.get("pao2_mm_hg").is_none());
+            assert_eq!(response.result, expected);
+        }
+    }
+
+    #[test]
+    fn invalid_measurements_are_refused_independently() {
+        for (field, value) in [
+            ("arterial_ph", 14.1),
+            ("hematocrit_percent", 100.1),
+            ("wbc_10_9_l", -0.1),
+            ("pao2_mm_hg", 0.0),
+            ("aa_gradient_mm_hg", -1.0),
+            ("fio2", 0.20),
+            ("fio2", 1.01),
+        ] {
+            let mut request = json!(normal());
+            request[field] = json!(value);
+            assert!(Apache2.calculate(&request).is_err(), "{field}={value}");
+        }
+        assert!(
+            compute(&Apache2Input {
+                age: 121,
+                ..normal()
+            })
+            .is_err()
+        );
+        assert!(
+            compute(&Apache2Input {
+                age: 120,
+                ..normal()
+            })
+            .is_ok()
+        );
+        assert!(
+            compute(&Apache2Input {
+                pao2_mm_hg: None,
+                ..normal()
+            })
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn age_and_gcs_contribute_to_separate_totals() {
+        // Wagner & Draper, figure 1: GCS contributes 15 - 12 = 3 to APS.
+        for (age, points) in [
+            (44, 0),
+            (45, 2),
+            (54, 2),
+            (55, 3),
+            (64, 3),
+            (65, 5),
+            (74, 5),
+            (75, 6),
+        ] {
+            let r = build_response(&Apache2Input {
+                age,
+                glasgow_coma_scale: 12,
+                ..normal()
+            })
+            .unwrap();
+            assert_eq!(r.working["physiology_points"]["glasgow_coma_scale"], 3);
+            assert_eq!(r.working["acute_physiology_score"], 3);
+            assert_eq!(r.working["age_points"], points);
+            assert_eq!(r.result, 3 + points);
+        }
+    }
+
+    #[test]
+    fn chronic_health_status_and_points_agree() {
+        for (status, expected) in [
+            ("none", 0),
+            ("elective_postoperative", 2),
+            ("nonoperative_or_emergency_postoperative", 5),
+        ] {
+            let mut request = json!(normal());
+            request["chronic_health_status"] = json!(status);
+            let response = Apache2.calculate(&request).unwrap();
+            assert_eq!(response.working["chronic_health_status"], status);
+            assert_eq!(response.working["chronic_health_points"], expected);
+            assert_eq!(response.result, expected);
+        }
+    }
+
+    #[test]
     fn acute_renal_failure_doubles_creatinine_points() {
         // Knaus et al.: 2.0 mg/dL is worth 3 points, doubled with acute renal failure.
         for (acute_renal_failure, expected) in [(false, 3), (true, 6)] {

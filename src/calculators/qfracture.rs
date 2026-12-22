@@ -1031,7 +1031,100 @@ mod tests {
     }
 
     // --- Validation against ClinRisk's original C algorithm -----------------
-    //
+
+    #[test]
+    fn individual_predictors_match_all_four_clinrisk_equations() {
+        // ClinRisk Q74 2012 C, female 2_0 and male 2_1, surv=10, same
+        // revision as LICENSE. Each pair is [major osteoporotic, hip].
+        for (field, value, female, male) in [
+            ("antidepressant", json!(true), [9.7, 3.8], [3.4, 2.1]),
+            ("any_cancer", json!(true), [9.0, 3.5], [3.3, 1.8]),
+            ("asthma_or_copd", json!(true), [9.0, 3.3], [2.8, 1.7]),
+            ("care_home", json!(true), [7.1, 2.7], [3.4, 2.5]),
+            ("corticosteroids", json!(true), [8.6, 3.2], [2.8, 1.5]),
+            (
+                "cardiovascular_disease",
+                json!(true),
+                [8.6, 3.3],
+                [2.7, 1.6],
+            ),
+            ("dementia", json!(true), [13.5, 6.8], [4.0, 3.2]),
+            ("endocrine_problems", json!(true), [8.7, 3.6], [2.1, 1.2]),
+            (
+                "epilepsy_or_anticonvulsants",
+                json!(true),
+                [10.7, 4.4],
+                [4.6, 3.0],
+            ),
+            ("history_of_falls", json!(true), [11.0, 4.2], [3.6, 2.1]),
+            ("previous_fracture", json!(true), [7.7, 4.7], [2.9, 2.5]),
+            ("hrt", json!(true), [6.1, 2.1], [2.1, 1.2]),
+            ("liver_disease", json!(true), [13.1, 5.1], [5.4, 2.6]),
+            ("malabsorption", json!(true), [8.3, 2.7], [2.6, 1.2]),
+            ("parkinsons", json!(true), [11.4, 5.4], [5.1, 3.7]),
+            ("rheumatoid_or_sle", json!(true), [9.4, 4.5], [3.3, 2.4]),
+            ("renal_disease", json!(true), [9.0, 4.1], [3.3, 2.2]),
+            ("type1_diabetes", json!(true), [13.2, 12.0], [4.9, 5.9]),
+            ("type2_diabetes", json!(true), [8.9, 4.2], [2.6, 1.7]),
+            (
+                "parental_osteoporosis",
+                json!(true),
+                [12.1, 2.7],
+                [11.1, 4.2],
+            ),
+            ("ethnicity", json!("indian"), [5.4, 1.6], [1.6, 0.8]),
+            ("ethnicity", json!("pakistani"), [3.3, 1.3], [1.6, 0.8]),
+            ("ethnicity", json!("bangladeshi"), [3.2, 1.5], [0.6, 0.2]),
+            ("ethnicity", json!("other_asian"), [4.0, 1.6], [1.4, 0.5]),
+            (
+                "ethnicity",
+                json!("black_caribbean"),
+                [1.6, 0.7],
+                [0.8, 0.3],
+            ),
+            ("ethnicity", json!("black_african"), [3.5, 0.3], [1.1, 1.1]),
+            ("ethnicity", json!("chinese"), [4.4, 1.0], [1.7, 0.6]),
+            (
+                "ethnicity",
+                json!("other_ethnic_group"),
+                [4.6, 1.3],
+                [1.2, 1.0],
+            ),
+            ("smoking", json!("ex_smoker"), [7.4, 2.9], [2.1, 1.2]),
+            ("smoking", json!("light_smoker"), [7.8, 3.6], [2.5, 1.7]),
+            ("smoking", json!("moderate_smoker"), [8.0, 3.7], [2.7, 1.9]),
+            ("smoking", json!("heavy_smoker"), [8.3, 4.4], [2.8, 2.0]),
+            ("alcohol", json!("trivial"), [7.1, 2.4], [2.0, 1.0]),
+            ("alcohol", json!("light"), [7.5, 2.5], [2.1, 1.1]),
+            ("alcohol", json!("medium"), [8.3, 2.9], [2.4, 1.1]),
+            ("alcohol", json!("heavy"), [11.2, 4.2], [2.8, 1.6]),
+            ("alcohol", json!("very_heavy"), [12.9, 5.2], [4.5, 2.5]),
+        ] {
+            for (sex, [major, hip]) in [(Sex::Female, female), (Sex::Male, male)] {
+                let mut request = json!(base(72, sex));
+                request[field] = value.clone();
+                let response = Qfracture.calculate(&request).unwrap();
+                assert_eq!(response.result, major, "{sex:?}: {field}={value}");
+                assert_eq!(
+                    response.working["hip_fracture_percent"], hip,
+                    "{sex:?}: {field}={value}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn older_ex_smoker_with_falls_matches_clinrisk() {
+        // Q74 male 2_1 C: 7.1420562% and 5.3131471%. At 72 without
+        // falls, reversing the small ex-smoker term still rounds to 2.1%.
+        let mut input = base(81, Sex::Male);
+        input.smoking = Smoking::ExSmoker;
+        input.history_of_falls = true;
+        let outcome = compute(&input).unwrap();
+        assert_eq!(outcome.osteoporotic_percent, 7.1);
+        assert_eq!(outcome.hip_percent, 5.3);
+    }
+
     // The reference scores below were produced by compiling ClinRisk's original
     // open-source QFracture-2012 C implementation (female from the *_2_0 sources,
     // male from the *_2_1 sources, http://svn.clinrisk.co.uk/qfracture, mirrored
@@ -1215,7 +1308,10 @@ mod tests {
     }
 
     #[test]
-    fn rejects_out_of_range_age() {
+    fn accepts_only_ages_30_through_100() {
+        for age in [30, 100] {
+            assert!(compute(&base(age, Sex::Female)).is_ok());
+        }
         assert!(compute(&base(29, Sex::Male)).is_err());
         assert!(compute(&base(101, Sex::Male)).is_err());
     }

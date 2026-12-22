@@ -127,7 +127,7 @@ function CharlsonCalculator() {
       icon={IconClipboardList}
       title="Charlson Comorbidity Index"
       badge="Comorbidity burden"
-      description="Nineteen weighted comorbidities predicting 10-year mortality (Charlson 1987), with an optional age adjustment from age 50 (Charlson 1994). Survival estimates come from the original cohort."
+      description="Mortality risk assessment using 19 weighted comorbidities (Charlson 1987), with an optional age adjustment from age 50 (Charlson 1994)."
       onReset={() => {
         setConditions(noneTicked());
         setAge(null);

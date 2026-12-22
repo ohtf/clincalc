@@ -13,7 +13,6 @@ import {
   ScoreTile,
   YesNoField,
   asText,
-  fmt,
   summaryText,
   useCalculation,
   type CalculatorModule,
@@ -185,7 +184,7 @@ function AscvdCalculator() {
         const band = asText(r.working.risk_band);
         return (
           <ScoreTile
-            value={fmt(r.result)}
+            value={asText(r.result)}
             unit="%"
             colour={BAND_COLOUR[band] ?? "teal"}
             badge={band && `${band} risk`}
@@ -194,7 +193,7 @@ function AscvdCalculator() {
       }}
       summary={(r) =>
         summaryText({
-          heading: `10-year ASCVD risk ${fmt(r.result)}% (${asText(r.working.risk_band)}; Pooled Cohort Equations)`,
+          heading: `10-year ASCVD risk ${asText(r.result)}% (${asText(r.working.risk_band)}; Pooled Cohort Equations)`,
           interpretation: r.interpretation,
           findingsTitle: "Inputs",
           findings: [
