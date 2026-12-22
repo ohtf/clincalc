@@ -637,6 +637,14 @@ mod tests {
 
     #[test]
     fn primary_source_score_rates_and_categories_are_exact() {
+        // O'Brien et al., table 3: category rates differ from individual score rates.
+        let r = build_response(&baseline()).unwrap();
+        assert_eq!(r.working["sex_threshold_branch"], "male");
+        assert_eq!(r.working["risk_band"], "low");
+        assert_eq!(
+            r.working["category_observed_bleeds_per_100_patient_years"],
+            2.4
+        );
         let expected = [
             (1.7, 1.2, 2.4),
             (2.3, 1.9, 2.9),
@@ -766,6 +774,11 @@ mod tests {
 
     #[test]
     fn rejects_invalid_measurements_and_non_adult_age() {
+        let mut i = baseline();
+        for hb in [0.0, -1.0, 250.0, 251.0] {
+            i.haemoglobin_g_l = Some(hb);
+            assert_eq!(compute(&i).is_ok(), hb == 250.0);
+        }
         let mut input = baseline();
         input.age_years = 17;
         assert!(compute(&input).is_err());

@@ -497,6 +497,9 @@ mod tests {
 
     #[test]
     fn exact_numeric_threshold_pairs() {
+        let mut zero = zero_input();
+        zero.platelet_count_10_9_l = 0.0;
+        assert_eq!(compute(&zero).unwrap().platelet_count_points, 0);
         let mut input = zero_input();
         assert_eq!(compute(&input).unwrap().platelet_count_points, 0);
         input.platelet_count_10_9_l = 350.0;
@@ -555,6 +558,10 @@ mod tests {
 
     #[test]
     fn scores_zero_one_two_and_three_preserve_original_bands_and_threshold() {
+        assert_eq!(
+            build_response(&zero_input()).unwrap().working["assessment_context"],
+            "adult_ambulatory_before_new_chemotherapy_regimen"
+        );
         for (score, expected_band, expected_threshold) in [
             (0, OriginalRiskBand::Low, false),
             (1, OriginalRiskBand::Intermediate, false),

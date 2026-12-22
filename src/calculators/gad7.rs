@@ -229,6 +229,10 @@ mod tests {
 
     #[test]
     fn all_zero_is_minimal() {
+        assert_eq!(
+            build_response(&responses([0; 7])).unwrap().working["severity"],
+            "minimal"
+        );
         let o = compute(&responses([0; 7])).unwrap();
         assert_eq!(o.total, 0);
         assert_eq!(o.severity, Severity::Minimal);

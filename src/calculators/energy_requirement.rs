@@ -583,6 +583,52 @@ mod tests {
     }
 
     #[test]
+    fn cunningham_checks_lean_mass_and_the_final_energy_target() {
+        let mut i = input(Equation::Cunningham);
+        i.lean_body_mass_kg = Some(70.0);
+        // 500 + 22 × 70 = 2040. Equal lean and total mass is permitted.
+        assert_eq!(compute(&i).unwrap().basal_kcal_day, 2040);
+        for mass in [4.99, 70.1, 251.0] {
+            i.lean_body_mass_kg = Some(mass);
+            assert!(compute(&i).is_err());
+        }
+        i.lean_body_mass_kg = Some(50.0);
+        for adjustment in [-1601.0, -1600.0, -1599.9, 2001.0] {
+            i.calorie_adjustment_kcal_day = Some(adjustment);
+            assert!(compute(&i).is_err(), "{adjustment}");
+        }
+        i.calorie_adjustment_kcal_day = Some(-1599.4);
+        assert_eq!(compute(&i).unwrap().target_kcal_day, 1);
+    }
+
+    #[test]
+    fn height_dependent_equations_reject_invalid_measurements() {
+        for equation in [
+            Equation::MifflinStJeor,
+            Equation::HarrisBenedictOriginal,
+            Equation::HarrisBenedictRevised,
+        ] {
+            assert!(equation.needs_height());
+            let mut i = input(equation);
+            i.height_cm = None;
+            assert!(compute(&i).is_err());
+            i.height_cm = Some(251.0);
+            assert!(compute(&i).is_err());
+            i.height_cm = Some(175.0);
+            i.weight_kg = Some(19.0);
+            assert!(compute(&i).is_err());
+        }
+        // 200 + 312.5 - 600 + 5 < 0 despite each input being in range.
+        let i = EnergyRequirementInput {
+            age: Some(120),
+            weight_kg: Some(20.0),
+            height_cm: Some(50.0),
+            ..input(Equation::MifflinStJeor)
+        };
+        assert!(compute(&i).is_err());
+    }
+
+    #[test]
     fn mifflin_st_jeor_male_and_female() {
         let male = compute(&input(Equation::MifflinStJeor)).unwrap();
         assert_eq!(male.basal_kcal_day, 1649);
@@ -618,6 +664,13 @@ mod tests {
 
     #[test]
     fn schofield_adult_age_bands_and_boundaries() {
+        let mut i = input(Equation::Schofield);
+        i.height_cm = None;
+        let r = build_response(&i).unwrap();
+        assert_eq!(r.working["equation"], "schofield");
+        assert_eq!(r.working["schofield_age_band"], "30-59");
+        assert!(r.interpretation.contains("Schofield"));
+        assert!(!Equation::Schofield.needs_height());
         let mut i = input(Equation::Schofield);
         i.height_cm = None;
 
@@ -683,6 +736,21 @@ mod tests {
         assert_eq!(o.basal_kcal_day, 1649);
         assert_eq!(o.maintenance_kcal_day, 2556);
         assert_eq!(o.target_kcal_day, 2056);
+    }
+
+    #[test]
+    fn adjustment_without_activity_is_relative_to_basal_energy() {
+        let mut i = input(Equation::Cunningham);
+        i.lean_body_mass_kg = Some(50.0);
+        i.calorie_adjustment_kcal_day = Some(-200.0);
+        let r = build_response(&i).unwrap();
+        assert_eq!(r.working["target_kcal_day"], 1400);
+        assert!(r.interpretation.contains("target intake 1400"));
+        assert!(!r.interpretation.contains("after activity"));
+        i.activity_factor = Some(1.5);
+        let r = build_response(&i).unwrap();
+        assert_eq!(r.working["target_kcal_day"], 2200);
+        assert!(r.interpretation.contains("after activity"));
     }
 
     #[test]

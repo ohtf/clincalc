@@ -145,6 +145,13 @@ mod tests {
     }
 
     #[test]
+    fn grades_one_and_five_distinguish_usual_activities_from_constant_care() {
+        for (grade, term) in [(1, "usual duties"), (5, "constant nursing care")] {
+            assert!(compute(&input(grade)).unwrap().descriptor.contains(term));
+        }
+    }
+
+    #[test]
     fn grade_0_is_no_symptoms() {
         let o = compute(&input(0)).unwrap();
         assert_eq!(o.descriptor, "No symptoms at all");

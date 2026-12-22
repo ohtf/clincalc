@@ -280,6 +280,7 @@ mod tests {
     fn male_worked_example_90kg_600kg_total() {
         // USA Powerlifting worked example: 90 kg male, 600 kg total -> 387.96 DOTS.
         let o = compute(&calc(Sex::Male, 90.0, 600.0)).unwrap();
+        assert_eq!(o.coefficient, 0.6466);
         assert!((o.score - 387.96).abs() < 0.01, "got {:.2}", o.score);
     }
 

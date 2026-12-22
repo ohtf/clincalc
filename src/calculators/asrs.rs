@@ -360,6 +360,10 @@ mod tests {
 
     #[test]
     fn all_zero_is_negative() {
+        let r = build_response(&responses([0; ITEM_COUNT])).unwrap();
+        assert_eq!(r.working["continuous_total_stratum"], "low_negative");
+        assert!(r.interpretation.contains("negative (0/6"));
+        assert!(r.interpretation.contains("low negative"));
         let outcome = compute(&responses([0; ITEM_COUNT])).unwrap();
         assert_eq!(outcome.classic_positive_item_count, 0);
         assert_eq!(outcome.continuous_total_score, 0);

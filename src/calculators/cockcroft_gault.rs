@@ -263,6 +263,16 @@ mod tests {
     }
 
     #[test]
+    fn serum_conversion_is_not_rounded_before_calculating_clearance() {
+        // Cockcroft-Gault: (140 - 60) × 72 / (72 × 100/88.4) = 70.72.
+        let r = build_response(&inp(60, 72.0, Sex::Male, 100.0, CreatinineUnit::UmolL)).unwrap();
+        assert_eq!(r.result, 70.7);
+        assert_eq!(r.working["crcl_ml_min"], 70.7);
+        assert_eq!(r.working["scr_mgdl_used"], 1.131);
+        assert!(compute(&inp(18, 72.0, Sex::Male, 100.0, CreatinineUnit::UmolL)).is_ok());
+    }
+
+    #[test]
     fn male_worked_example() {
         // (140-85)*72 / (72*1.0) = 55.0
         let o = compute(&inp(85, 72.0, Sex::Male, 1.0, CreatinineUnit::MgDl)).unwrap();

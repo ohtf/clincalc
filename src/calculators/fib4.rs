@@ -242,6 +242,22 @@ mod tests {
     }
 
     #[test]
+    fn neither_cutoff_is_outside_the_indeterminate_interval() {
+        // Age 50 × AST / (500 × sqrt(100)) = AST/100.
+        for (ast, risk) in [
+            (129.0, "low"),
+            (130.0, "indeterminate"),
+            (267.0, "indeterminate"),
+            (268.0, "high"),
+        ] {
+            let r = build_response(&input(50, ast, 100.0, 500.0)).unwrap();
+            assert_eq!(r.working["risk"], risk);
+        }
+        assert!(compute(&input(50, 30.0, 25.0, f64::NAN)).is_err());
+        assert!(compute(&input(50, f64::NAN, 25.0, 200.0)).is_err());
+    }
+
+    #[test]
     fn formula_matches_worked_example() {
         // age 50, AST 20, ALT 25, plt 250: (50*20)/(250*5) = 1000/1250 = 0.80.
         let o = compute(&input(50, 20.0, 25.0, 250.0)).unwrap();

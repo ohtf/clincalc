@@ -339,6 +339,7 @@ mod tests {
         .unwrap();
 
         assert!(response.interpretation.contains("subjective"));
+        assert!(response.interpretation.contains("symptoms at rest"));
         assert!(response.interpretation.contains("54% agreement"));
         assert!(response.interpretation.contains("not an objective"));
         assert!(response.interpretation.contains("treatment rule"));

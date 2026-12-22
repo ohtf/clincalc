@@ -335,6 +335,7 @@ mod tests {
 
     #[test]
     fn green_low_g1_a1() {
+        assert_eq!(compute(&input(100.0, 0.0)).unwrap().a_stage, AStage::A1);
         // eGFR 100 (G1), ACR 1 (A1) -> green.
         let o = compute(&input(100.0, 1.0)).unwrap();
         assert_eq!(o.g_stage, GStage::G1);

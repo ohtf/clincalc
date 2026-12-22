@@ -565,6 +565,9 @@ mod tests {
 
     #[test]
     fn all_zero_and_all_two_vectors_score_zero_and_ten() {
+        let r = build_response(&all_two()).unwrap();
+        assert_eq!(r.working["gestational_context"], "term_or_late_preterm");
+        assert!(r.interpretation.contains("reassuring"));
         let minimum = compute(&all_zero()).unwrap();
         assert_eq!(minimum.total, 0);
         assert_eq!(minimum.five_minute_band, Some(FiveMinuteBand::Low));

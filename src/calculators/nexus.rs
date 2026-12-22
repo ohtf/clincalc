@@ -163,6 +163,13 @@ mod tests {
     }
 
     #[test]
+    fn abnormal_alertness_alone_prevents_clearance() {
+        let mut i = none();
+        i.abnormal_level_of_alertness = true;
+        assert!(!compute(&i).low_probability_of_injury);
+    }
+
+    #[test]
     fn any_single_criterion_requires_imaging() {
         let mut i = none();
         i.midline_cervical_tenderness = true;

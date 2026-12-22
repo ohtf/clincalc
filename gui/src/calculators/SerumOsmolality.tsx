@@ -11,6 +11,7 @@ import {
   inRange,
   NumberField,
   ScoreTile,
+  asText,
   compact,
   fmt,
   summaryText,
@@ -129,7 +130,7 @@ function SerumOsmolalityCalculator() {
             ["Calculated osmolality", `${fmt(r.working.calculated_osmolality_mosm_kg)} mOsm/kg`],
             r.working.osmolar_gap_mosm_kg !== undefined && [
               "Osmolar gap",
-              `${fmt(r.working.osmolar_gap_mosm_kg)} mOsm/kg`,
+              `${asText(r.working.osmolar_gap_mosm_kg)} mOsm/kg`,
             ],
           ]}
         />
@@ -138,7 +139,7 @@ function SerumOsmolalityCalculator() {
         summaryText({
           heading:
             r.working.osmolar_gap_mosm_kg !== undefined
-              ? `Calculated osmolality ${fmt(r.result)} mOsm/kg; osmolar gap ${fmt(r.working.osmolar_gap_mosm_kg)} mOsm/kg (${r.working.osmolar_gap_elevated ? "elevated" : "not elevated"})`
+              ? `Calculated osmolality ${fmt(r.result)} mOsm/kg; osmolar gap ${asText(r.working.osmolar_gap_mosm_kg)} mOsm/kg (${r.working.osmolar_gap_elevated ? "elevated" : "not elevated"})`
               : `Calculated osmolality ${fmt(r.result)} mOsm/kg`,
           interpretation: r.interpretation,
           findingsTitle: "Measurements",

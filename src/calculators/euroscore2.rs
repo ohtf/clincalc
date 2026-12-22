@@ -655,6 +655,35 @@ mod tests {
     }
 
     #[test]
+    fn isolated_preoperative_risk_factors_match_table_six() {
+        // Nashef 2012, table 6: 100 / (1 + exp(5.2960189 - beta))
+        // at age 60, evaluated independently to six decimal places.
+        for (field, percent) in [
+            ("chronic_pulmonary_dysfunction", 0.601562),
+            ("extracardiac_arteriopathy", 0.849293),
+            ("poor_mobility", 0.633506),
+            ("previous_cardiac_surgery", 1.510633),
+            ("active_endocarditis", 0.922503),
+            ("critical_preoperative_state", 1.463636),
+            ("ccs4_angina", 0.622211),
+            ("thoracic_aorta_surgery", 0.953412),
+        ] {
+            let mut request = json!(baseline());
+            request[field] = json!(true);
+            let i = serde_json::from_value(request).unwrap();
+            let actual = compute(&i).unwrap().mortality_percent;
+            assert!((actual - percent).abs() < 0.000001, "{field}: {actual}");
+        }
+        let mut i = baseline();
+        i.pulmonary_hypertension = PulmonaryHypertension::Severe;
+        assert!((compute(&i).unwrap().mortality_percent - 0.705547).abs() < 0.000001);
+        for age in [18, 110] {
+            i.age = age;
+            assert!(compute(&i).is_ok());
+        }
+    }
+
+    #[test]
     fn age_encoding_is_one_until_sixty_then_per_year() {
         assert_eq!(age_step(40), 1);
         assert_eq!(age_step(60), 1);

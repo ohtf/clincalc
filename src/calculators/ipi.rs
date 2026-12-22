@@ -407,6 +407,10 @@ mod tests {
 
     #[test]
     fn rejects_unconfirmed_applicability_and_out_of_range_values() {
+        let r = build_response(&input(70, 4, 50, 4, true)).unwrap();
+        assert_eq!(r.result, 5);
+        assert_eq!(r.working["risk_group"], "high");
+        assert!(r.interpretation.contains("high risk"));
         let mut unconfirmed = input(50, 2, 0, 0, false);
         unconfirmed.aggressive_nhl_before_treatment_confirmed = false;
         assert!(compute(&unconfirmed).is_err());

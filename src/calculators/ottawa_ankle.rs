@@ -164,6 +164,11 @@ mod tests {
 
     #[test]
     fn no_pain_no_imaging() {
+        let mut i = none();
+        i.tenderness_base_fifth_metatarsal = true;
+        assert!(!compute(&i).foot_series_indicated);
+        i.pain_in_midfoot_zone = true;
+        assert!(compute(&i).foot_series_indicated);
         let o = compute(&none());
         assert!(!o.ankle_series_indicated);
         assert!(!o.foot_series_indicated);

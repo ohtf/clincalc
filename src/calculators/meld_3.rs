@@ -404,6 +404,19 @@ mod tests {
     }
 
     #[test]
+    fn registration_birthday_and_albumin_conversion() {
+        let mut i = input(false, 2.5, 131.0, 1.0, 1.2, 2.8);
+        i.registration_age_years = 18;
+        let adult = compute(&i).unwrap();
+        assert_eq!(adult.sex_or_adolescent_points, 0.0);
+        i.albumin_unit = AlbuminUnit::GL;
+        i.albumin = 28.0;
+        assert_eq!(compute(&i).unwrap(), adult);
+        i.registration_age_years = 17;
+        assert_eq!(compute(&i).unwrap().sex_or_adolescent_points, 1.33);
+    }
+
+    #[test]
     fn primary_paper_table_four_vectors() {
         let vectors = [
             (false, 2.5, 131.0, 1.0, 1.2, 3.8, 16),

@@ -380,6 +380,21 @@ mod tests {
     }
 
     #[test]
+    fn lower_index_drives_the_result_within_a_single_band() {
+        for (right, left) in [(70.0, 80.0), (80.0, 70.0)] {
+            let r = build_response(&input(right, left, 100.0, 95.0)).unwrap();
+            assert_eq!(r.result, 0.7);
+            assert_eq!(r.working["overall_band"], "mild_moderate_pad");
+            assert!(
+                r.working["left_interpretation"]
+                    .as_str()
+                    .unwrap()
+                    .contains("peripheral arterial disease")
+            );
+        }
+    }
+
+    #[test]
     fn normal_both_legs() {
         // Ankles 130/130, brachials 120/120 -> 1.08 each, normal.
         let o = compute(&input(130.0, 130.0, 120.0, 120.0)).unwrap();

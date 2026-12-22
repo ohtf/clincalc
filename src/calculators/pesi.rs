@@ -285,6 +285,81 @@ mod tests {
     }
 
     #[test]
+    fn original_and_simplified_pesi_count_different_predictors() {
+        // Aujesky 2005 and Jiménez 2010. SBP, temperature and saturation
+        // score strictly below the thresholds; tachycardia starts at 110.
+        let i = PesiInput {
+            systolic_bp_mmhg: 100.0,
+            temperature_celsius: 36.0,
+            oxygen_saturation_percent: 90.0,
+            ..well(80.0)
+        };
+        let r = build_response(&i).unwrap();
+        assert_eq!(r.working["original_pesi_points"], 80);
+        assert_eq!(r.working["original_pesi_class"], "II");
+        assert_eq!(r.working["original_pesi_mortality_range"], "1.7-3.5%");
+        assert_eq!(r.working["simplified_pesi_score"], 0);
+        for (case, points, simplified) in [
+            (
+                PesiInput {
+                    pulse_bpm: 110.0,
+                    ..well(80.0)
+                },
+                100,
+                1,
+            ),
+            (
+                PesiInput {
+                    systolic_bp_mmhg: 99.0,
+                    ..well(80.0)
+                },
+                110,
+                1,
+            ),
+            (
+                PesiInput {
+                    temperature_celsius: 35.9,
+                    ..well(80.0)
+                },
+                100,
+                0,
+            ),
+            (
+                PesiInput {
+                    oxygen_saturation_percent: 89.0,
+                    ..well(80.0)
+                },
+                100,
+                1,
+            ),
+            (
+                PesiInput {
+                    history_of_heart_failure: true,
+                    ..well(80.0)
+                },
+                90,
+                1,
+            ),
+            (
+                PesiInput {
+                    history_of_chronic_lung_disease: true,
+                    history_of_heart_failure: true,
+                    ..well(80.0)
+                },
+                100,
+                1,
+            ),
+        ] {
+            let o = compute(&case).unwrap();
+            assert_eq!(
+                (o.original_points, o.simplified_score),
+                (points, simplified)
+            );
+        }
+        assert!(compute(&well(-1.0)).is_err());
+    }
+
+    #[test]
     fn age_alone_sets_original_points() {
         let o = compute(&well(50.0)).unwrap();
         assert_eq!(o.original_points, 50);

@@ -251,6 +251,7 @@ mod tests {
     #[test]
     fn all_zero_is_none_minimal() {
         let o = compute(&responses([0; 9])).unwrap();
+        assert!(o.interpretation.contains("none-minimal"));
         assert_eq!(o.total, 0);
         assert_eq!(o.severity, Severity::None);
         assert!(!o.self_harm_flag);

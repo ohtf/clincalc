@@ -356,6 +356,7 @@ mod tests {
 
     #[test]
     fn all_negative_scores_zero() {
+        assert_eq!(build_response(&base()).unwrap().working["risk_band"], "low");
         let o = compute(&base()).unwrap();
         assert_eq!(o.score, 0);
         assert_eq!(o.risk_band, RiskBand::Low);

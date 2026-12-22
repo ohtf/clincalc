@@ -178,6 +178,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn albumin_above_reference_reduces_the_mg_dl_result() {
+        // 10 + 0.8 × (4 - 5.2) = 9.04 mg/dL.
+        let mut i = CorrectedCalciumInput {
+            calcium: 10.0,
+            calcium_unit: CalciumUnit::MgDl,
+            albumin: 52.0,
+            albumin_unit: AlbuminUnit::GL,
+        };
+        assert_eq!(build_response(&i).unwrap().result, 9.04);
+        i.calcium = 24.0;
+        assert!(compute(&i).is_ok());
+        i.calcium = 0.0;
+        assert!(compute(&i).is_err());
+    }
+
+    #[test]
     fn corrects_mmol_l_payne_formula() {
         let out = compute(&CorrectedCalciumInput {
             calcium: 2.0,

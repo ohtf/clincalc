@@ -131,6 +131,20 @@ impl Calculator for Basdai {
 mod tests {
     use super::*;
     #[test]
+    fn four_meets_the_activity_threshold() {
+        let i = BasdaiInput {
+            fatigue: 4.0,
+            spinal_pain: 4.0,
+            peripheral_joint_pain_swelling: 4.0,
+            enthesitis: 4.0,
+            morning_stiffness_severity: 6.0,
+            morning_stiffness_duration: 2.0,
+        };
+        let o = compute(&i).unwrap();
+        assert_eq!(o.score, 4.0);
+        assert!(o.interpretation.contains(": active disease"));
+    }
+    #[test]
     fn computes_stiffness_average_then_total() {
         let out = compute(&BasdaiInput {
             fatigue: 4.0,

@@ -651,6 +651,15 @@ mod tests {
         );
         assert_eq!(r.working["verbal_response_score"], json!(4));
         assert_eq!(r.working["motor_response_score"], json!(5));
+        assert!(r.interpretation.contains("E3 V4 M5"));
+        assert_eq!(
+            r.working["verbal_response_descriptor"],
+            "Confused conversation"
+        );
+        assert_eq!(
+            r.working["motor_response_descriptor"],
+            "Localises to pressure"
+        );
         assert!(r.reference.contains("Teasdale"));
     }
 

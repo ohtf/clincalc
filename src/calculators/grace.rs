@@ -469,6 +469,17 @@ mod tests {
         }
     }
 
+    #[test]
+    fn arrest_at_admission_adds_39_points() {
+        let mut i = base();
+        i.cardiac_arrest_at_admission = true;
+        let r = build_response(&i).unwrap();
+        assert_eq!(r.working["cardiac_arrest_points"], 39);
+        assert_eq!(r.working["total_score"], 192);
+        assert_eq!(r.working["risk_category"], "high");
+        assert_eq!(r.working["in_hospital_mortality"], ">3%");
+    }
+
     /// Validated worked example A (cross-checked against the mdapp.co bracket
     /// calculator and the Granger 2003 / wikidoc point tables).
     ///

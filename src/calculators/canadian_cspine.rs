@@ -192,6 +192,7 @@ mod tests {
     fn high_risk_mandates_radiography_without_rotation() {
         let mut i = none();
         i.age_65_or_over = true;
+        assert_eq!(build_response(&i).unwrap().working["outcome"], "high_risk");
         let o = compute(&i).unwrap();
         assert_eq!(o, CspineOutcome::HighRisk);
         assert!(o.radiography_recommended());

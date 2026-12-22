@@ -531,6 +531,11 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(response.result, json!("Ib"));
+        assert!(
+            response
+                .interpretation
+                .contains("pericolic or mesocolic abscess")
+        );
         assert_eq!(response.working["assessment_basis"], json!("ct"));
         assert_eq!(
             response.working["category_kind"],

@@ -167,6 +167,20 @@ mod tests {
         .unwrap();
         assert!((out.eag_mg_dl - 154.2).abs() < 0.1);
         assert!((out.eag_mmol_l - 8.57).abs() < 0.01);
+        let mut i = Hba1cEagInput {
+            hba1c: 7.0,
+            hba1c_unit: Hba1cUnit::Percent,
+        };
+        let r = build_response(&i).unwrap();
+        assert_eq!(r.result, 8.6);
+        assert_eq!(r.working["eag_mg_dl"], 154.2);
+        assert_eq!(r.working["hba1c_mmol_mol"], 53.0);
+        i.hba1c = 53.0;
+        assert!(compute(&i).is_err());
+        i.hba1c_unit = Hba1cUnit::MmolMol;
+        assert_eq!(build_response(&i).unwrap().result, 8.6);
+        i.hba1c = 7.0;
+        assert!(compute(&i).is_err());
     }
 
     #[test]

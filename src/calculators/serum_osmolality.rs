@@ -89,21 +89,24 @@ pub fn build_response(input: &SerumOsmolalityInput) -> Result<CalculationRespons
         "calculated_osmolality_mosm_kg".into(),
         json!(round1(o.calculated_osmolality)),
     );
-    if let Some(gap) = o.osmolar_gap {
-        working.insert("osmolar_gap_mosm_kg".into(), json!(round1(gap)));
+    let reported_gap = o
+        .osmolar_gap
+        .map(|gap| super::within_band(gap, round1(gap), |g| g > NORMAL_OSMOLAR_GAP_UPPER_LIMIT));
+    if let Some(gap) = reported_gap {
+        working.insert("osmolar_gap_mosm_kg".into(), json!(gap));
     }
     if let Some(elevated) = o.osmolar_gap_elevated {
         working.insert("osmolar_gap_elevated".into(), json!(elevated));
     }
 
-    let interpretation = match (o.osmolar_gap, o.osmolar_gap_elevated) {
+    let interpretation = match (reported_gap, o.osmolar_gap_elevated) {
         (Some(gap), Some(true)) => format!(
-            "Calculated osmolality {:.1} mOsm/kg; osmolar gap {:.1} mOsm/kg (elevated, normal < {:.0}). An elevated gap suggests an unmeasured osmotically active substance - classically ethanol, methanol, isopropyl alcohol, or ethylene glycol - but is also seen in ketoacidosis, lactic acidosis, and renal failure.",
-            o.calculated_osmolality, gap, NORMAL_OSMOLAR_GAP_UPPER_LIMIT
+            "Calculated osmolality {:.1} mOsm/kg; osmolar gap {gap} mOsm/kg (elevated, above {:.0} mOsm/kg). An elevated gap suggests an unmeasured osmotically active substance - classically ethanol, methanol, isopropyl alcohol, or ethylene glycol - but is also seen in ketoacidosis, lactic acidosis, and renal failure.",
+            o.calculated_osmolality, NORMAL_OSMOLAR_GAP_UPPER_LIMIT
         ),
         (Some(gap), Some(false)) => format!(
-            "Calculated osmolality {:.1} mOsm/kg; osmolar gap {:.1} mOsm/kg (not elevated, normal < {:.0}). A normal gap does not fully exclude toxic alcohol ingestion.",
-            o.calculated_osmolality, gap, NORMAL_OSMOLAR_GAP_UPPER_LIMIT
+            "Calculated osmolality {:.1} mOsm/kg; osmolar gap {gap} mOsm/kg (not elevated, at or below {:.0} mOsm/kg). A normal gap does not fully exclude toxic alcohol ingestion.",
+            o.calculated_osmolality, NORMAL_OSMOLAR_GAP_UPPER_LIMIT
         ),
         _ => format!(
             "Calculated osmolality {:.1} mOsm/kg. Enter the measured serum osmolality to calculate the osmolar gap.",

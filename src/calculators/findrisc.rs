@@ -314,6 +314,52 @@ mod tests {
     }
 
     #[test]
+    fn birthdays_and_anthropometric_cutoffs() {
+        for (age, points) in [(44, 0), (45, 2), (55, 3), (65, 4)] {
+            assert_eq!(
+                compute(&FindriscInput { age, ..base() }).unwrap().score,
+                points
+            );
+        }
+        for (sex, waist_cm) in [(Sex::Male, 94.0), (Sex::Female, 80.0)] {
+            // BMI 25 (+1), waist (+3), age 65 (+4).
+            let mut i = FindriscInput {
+                sex,
+                waist_cm,
+                bmi: 25.0,
+                age: 65,
+                ..base()
+            };
+            for (glucose, family, score, band) in [
+                (false, false, 8, "Slightly elevated"),
+                (true, false, 13, "Moderate"),
+                (true, true, 18, "High"),
+            ] {
+                i.high_blood_glucose_history = glucose;
+                if family {
+                    i.family_history = FamilyHistory::FirstDegree;
+                }
+                let o = compute(&i).unwrap();
+                assert_eq!((o.score, o.risk_band), (score, band));
+            }
+        }
+        assert!(
+            compute(&FindriscInput {
+                bmi: -1.0,
+                ..base()
+            })
+            .is_err()
+        );
+        assert!(
+            compute(&FindriscInput {
+                waist_cm: -1.0,
+                ..base()
+            })
+            .is_err()
+        );
+    }
+
+    #[test]
     fn low_risk_young_healthy() {
         let o = compute(&base()).unwrap();
         assert_eq!(o.score, 0);

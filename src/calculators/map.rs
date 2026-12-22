@@ -193,6 +193,15 @@ mod tests {
 
     #[test]
     fn rejects_diastolic_not_below_systolic() {
+        for (systolic_bp_mm_hg, diastolic_bp_mm_hg) in [(301.0, 80.0), (120.0, 19.0)] {
+            assert!(
+                compute(&MapInput {
+                    systolic_bp_mm_hg,
+                    diastolic_bp_mm_hg
+                })
+                .is_err()
+            );
+        }
         assert!(
             compute(&MapInput {
                 systolic_bp_mm_hg: 80.0,

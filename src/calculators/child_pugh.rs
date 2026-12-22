@@ -472,6 +472,9 @@ mod tests {
 
     #[test]
     fn minimum_score_is_class_a() {
+        let r = build_response(&all_ones()).unwrap();
+        assert_eq!(r.working["class"], "A");
+        assert!(r.interpretation.contains("well-compensated"));
         let o = compute(&all_ones()).unwrap();
         assert_eq!(o.score, 5);
         assert_eq!(o.class, Class::A);

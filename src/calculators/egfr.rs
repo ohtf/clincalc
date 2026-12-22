@@ -292,6 +292,18 @@ mod tests {
 
     // Reference points computed directly from the published CKD-EPI 2021 equation.
     #[test]
+    fn below_the_creatinine_knot_uses_the_sex_specific_exponent() {
+        // Scr/kappa = 0.5. Inker et al. 2021: 142 × 0.5^alpha ×
+        // 0.9938^18 × sex factor = 151.84446 (F) or 156.52412 (M).
+        for (sex, scr, expected) in [(Sex::Female, 0.35, 152), (Sex::Male, 0.45, 157)] {
+            let r = build_response(&input(18, sex, scr, CreatinineUnit::MgDl)).unwrap();
+            assert_eq!(r.result, expected);
+            assert_eq!(r.working["ckd_g_stage"], "G1");
+            assert!(r.interpretation.contains("normal or high"));
+        }
+    }
+
+    #[test]
     fn male_normal_creatinine() {
         // 50yo male, Scr 0.9 mg/dL (ratio = 1.0): 142 * 0.9938^50 = ~104.
         let o = compute(&input(50, Sex::Male, 0.9, CreatinineUnit::MgDl)).unwrap();

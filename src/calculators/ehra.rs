@@ -188,6 +188,14 @@ mod tests {
 
     #[test]
     fn class1_no_symptoms() {
+        assert_eq!(
+            build_response(&EhraInput {
+                ehra_class: EhraClass::Class1
+            })
+            .unwrap()
+            .result,
+            "1"
+        );
         let o = compute(&EhraInput {
             ehra_class: EhraClass::Class1,
         })

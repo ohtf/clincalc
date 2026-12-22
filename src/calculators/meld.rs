@@ -393,6 +393,7 @@ mod tests {
 
     #[test]
     fn rejects_nonpositive_and_nonfinite() {
+        assert!(compute(&input(2.0, Unit::MgDl, 1.5, f64::NAN, Unit::MgDl, false)).is_err());
         assert!(compute(&input(0.0, Unit::MgDl, 1.5, 1.5, Unit::MgDl, false)).is_err());
         assert!(compute(&input(2.0, Unit::MgDl, 0.0, 1.5, Unit::MgDl, false)).is_err());
         assert!(compute(&input(2.0, Unit::MgDl, 1.5, -1.0, Unit::MgDl, false)).is_err());

@@ -468,6 +468,19 @@ mod tests {
     }
 
     #[test]
+    fn pulse_and_saturation_have_independent_upper_limits() {
+        let mut i = perc_negative();
+        i.room_air_oxygen_saturation_percent = 100;
+        i.heart_rate_bpm = 300;
+        assert!(compute(&i).is_ok());
+        i.heart_rate_bpm = 301;
+        assert!(compute(&i).is_err());
+        i.heart_rate_bpm = 99;
+        i.room_air_oxygen_saturation_percent = 101;
+        assert!(compute(&i).is_err());
+    }
+
+    #[test]
     fn low_gestalt_precondition_is_required() {
         let mut input = perc_negative();
         input.low_pretest_probability_confirmed = false;

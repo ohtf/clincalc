@@ -334,6 +334,10 @@ mod tests {
 
     #[test]
     fn all_false_under_65_is_zero() {
+        assert_eq!(
+            build_response(&base(60)).unwrap().working["risk_band"],
+            "low"
+        );
         let o = compute(&base(50)).unwrap();
         assert_eq!(o.score, 0);
         assert_eq!(o.band, RiskBand::Low);

@@ -225,8 +225,14 @@ mod tests {
 
     #[test]
     fn equation_conformance_vector() {
+        let r = build_response(&calc(90.0, 180.0, 15.0)).unwrap();
+        assert_eq!(r.working["height_m"], 1.8);
         // 90 kg at 15% body fat -> 76.5 kg fat-free mass; height 1.80 m so no normalization shift.
         let o = compute(&calc(90.0, 180.0, 15.0)).unwrap();
+        assert_eq!(
+            build_response(&calc(90.0, 180.0, 15.0)).unwrap().result,
+            23.6
+        );
         assert!(
             (o.fat_free_mass_kg - 76.5).abs() < 1e-9,
             "got {}",

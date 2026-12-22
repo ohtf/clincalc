@@ -552,6 +552,34 @@ mod tests {
     }
 
     #[test]
+    fn two_point_comorbidities_exclude_the_very_low_risk_group() {
+        for i in [
+            GlasgowBlatchfordInput {
+                hepatic_disease: true,
+                ..score_zero()
+            },
+            GlasgowBlatchfordInput {
+                cardiac_failure: true,
+                ..score_zero()
+            },
+        ] {
+            let r = build_response(&i).unwrap();
+            assert_eq!(r.result, 2);
+            assert_eq!(r.working["sex"], "male");
+            assert_eq!(r.working["triage_band"], "above-very-low-risk-threshold");
+        }
+        assert_eq!(
+            compute(&GlasgowBlatchfordInput {
+                urea_mmol_l: 0.0,
+                ..score_zero()
+            })
+            .unwrap()
+            .score,
+            0
+        );
+    }
+
+    #[test]
     fn primary_table_zero_vector_scores_zero() {
         let outcome = compute(&score_zero()).unwrap();
         assert_eq!(outcome.score, 0);

@@ -582,8 +582,8 @@ mod tests {
 
     #[test]
     fn gcs_threshold_is_14_for_older_child() {
-        // 5-year-old with GCS 14: gcs_below_15 true, gcs_below_14 false -> no fire.
-        let mut i = base(5);
+        // From the first birthday, GCS 14 alone does not trigger CT.
+        let mut i = base(1);
         i.gcs_below_15 = true;
         i.gcs_below_14 = false;
         assert!(!compute(&i).unwrap().ct_recommended);

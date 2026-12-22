@@ -200,6 +200,18 @@ mod tests {
     }
 
     #[test]
+    fn first_eligible_birthday_changes_the_mcisaac_advice() {
+        for (exudate, nodes, score, advice) in [
+            (false, false, 1, "No antibiotic"),
+            (true, true, 3, "Throat swab"),
+        ] {
+            let o = compute(&inp(3, exudate, nodes, false, false)).unwrap();
+            assert_eq!(o.mcisaac_score, score);
+            assert!(o.interpretation.contains(advice));
+        }
+    }
+
+    #[test]
     fn classic_high_risk_adult() {
         // 25yo, all 4 criteria: Centor 4, McIsaac +0 = 4
         let o = compute(&inp(25, true, true, true, true)).unwrap();

@@ -417,6 +417,10 @@ mod tests {
         // Fixed regression vector independently calculated from Jackson &
         // Pollock (1978) equation and Siri (1961), not recomputed in the test.
         let o = compute(&male(30, 15.0, 20.0, 15.0)).unwrap();
+        assert_eq!(
+            build_response(&male(30, 15.0, 20.0, 15.0)).unwrap().result,
+            15.1
+        );
         assert!((o.sum_skinfolds_mm - 50.0).abs() < 1e-9);
         assert!((o.body_density - 1.064323).abs() < 1e-12);
         assert!((o.body_fat_percent - 15.084377580865919).abs() < 1e-9);

@@ -378,6 +378,24 @@ mod tests {
     }
 
     #[test]
+    fn prevention_advice_tracks_risk_level() {
+        let mut i = worst();
+        let check = |i: &BradenInput, score, level, advice: &str| {
+            let o = compute(i).unwrap();
+            assert_eq!((o.score, o.risk_level), (score, level));
+            assert!(o.interpretation.contains(advice));
+        };
+        check(&i, 6, "Very high risk", "Intensive prevention");
+        i.nutrition = Nutrition::Excellent;
+        i.activity = Activity::Chairfast;
+        check(&i, 10, "High risk", "pressure-relief");
+        i.moisture = Moisture::RarelyMoist;
+        check(&i, 13, "Moderate risk", "hydration");
+        i.activity = Activity::WalksFrequently;
+        check(&i, 15, "Mild risk", "Standard preventive care");
+    }
+
+    #[test]
     fn moderate_risk_band() {
         let o = compute(&BradenInput {
             sensory_perception: SensoryPerception::SlightlyLimited,

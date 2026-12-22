@@ -206,6 +206,7 @@ mod tests {
     #[test]
     fn age_65_74_scores_one() {
         let o = compute(&inp(70, false, false, false, false, false)).unwrap();
+        assert!(o.interpretation.contains("may be considered"));
         assert_eq!(o.score, 1);
     }
 

@@ -464,6 +464,17 @@ mod tests {
     }
 
     #[test]
+    fn zero_laboratory_results_are_in_range() {
+        let mut i = normal();
+        i.platelets = 0.0;
+        i.bilirubin = 0.0;
+        i.creatinine = 0.0;
+        let o = compute(&i).unwrap();
+        assert_eq!(o.coagulation_score, 4);
+        assert_eq!(o.total, 4);
+    }
+
+    #[test]
     fn all_normal_scores_zero() {
         let o = compute(&normal()).unwrap();
         assert_eq!(o.total, 0);

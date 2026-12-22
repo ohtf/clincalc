@@ -354,6 +354,14 @@ mod tests {
     }
 
     #[test]
+    fn zero_fev1_and_walk_distance_are_in_the_highest_point_bands() {
+        let r = build_response(&input(25.0, 0.0, 1, 0.0)).unwrap();
+        assert_eq!(r.working["fev1_points"], 3);
+        assert_eq!(r.working["exercise_points"], 3);
+        assert_eq!(r.working["survival_quartile"], "5-6");
+    }
+
+    #[test]
     fn worked_example_low_score() {
         // BMI 25 (0) + FEV1 70% (0) + mMRC 1 (0) + 6MWD 400m (0) = 0, quartile 0-2.
         let o = compute(&input(25.0, 70.0, 1, 400.0)).unwrap();

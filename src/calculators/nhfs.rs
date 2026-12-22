@@ -350,6 +350,16 @@ mod tests {
     }
 
     #[test]
+    fn age_and_haemoglobin_entry_limits_are_inclusive() {
+        let mut i = base(120);
+        for hb in [0.0, 30.0, -0.1, 30.1] {
+            i.haemoglobin = hb;
+            assert_eq!(compute(&i).is_ok(), (0.0..=30.0).contains(&hb));
+        }
+        assert!(compute(&base(121)).is_err());
+    }
+
+    #[test]
     fn age_bands() {
         assert_eq!(age_points(65), 0);
         assert_eq!(age_points(66), 3);
