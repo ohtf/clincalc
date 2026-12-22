@@ -41,6 +41,18 @@ The following discrepancies reproduced on unmodified v0.6.0 with synthetic data.
 | Carboplatin | At target AUC 5 and GFR 75.5 mL/min, [Calvert's formula](https://doi.org/10.1200/JCO.1989.7.11.1748) gives 502.5 mg. The explanation showed 502 mg and GFR 76 while the result was 503 mg. The explanation now retains the operands and uses the result's rounding. The cap and calculation are unchanged. |
 | Holliday-Segar | At 15 kg the form described 4-2-1 (50 mL/h), while the engine returned 1250 mL/day divided by 24 (52.1 mL/h). The form and explanation now describe the 100/50/20 daily formula in [NICE NG29, 1.4.1](https://www.nice.org.uk/guidance/ng29/chapter/recommendations#routine-maintenance). Term neonates have separate guidance in 1.4.2. At 12.25 kg the explanation also rounded 1112.5 down to 1112 mL/day while the result rounded up. They now agree; the hourly value still uses the unrounded volume. |
 
+### Follow-up, 22 December 2026
+
+Three further discrepancies reproduced with synthetic inputs in the playground before the patch. Browser regressions cover the forms and copyable summaries.
+
+| Calculator | Evidence and change |
+| --- | --- |
+| Charlson | The score was correct, but a total of 4 gave an unsupported 77% ten-year survival estimate. [Charlson et al. 1987](https://doi.org/10.1016/0021-9681(87)90171-8), table 3, gives the 19 condition weights. Table 6 concerns a specific combined age and comorbidity model in a breast cancer cohort, with different estimates for scores 3 and 4. Removed the grouped percentages for both adjusted and unadjusted totals. |
+| PSI/PORT | A ten-year-old could receive class I and outpatient advice. [Fine et al. 1997](https://doi.org/10.1056/NEJM199701233360402) derived the rule in adults aged 18 or over. The engine, schema and form now require age 18-120. A 50-year-old with no qualifying history or abnormal examination previously needed seven laboratory or imaging answers solely because of nursing-home residence. Figure 1 and table 2 place residence in step 2 only (+10). Tests cover each predictor separately and use the MedisGroups validation column of table 3 for all five mortality rates. |
+| QTc | At QT 323 ms and 144 bpm, Bazett gives 500.38945 ms. The result said 500 ms alongside “Above 500 ms”. The result and summary now show 500.39 ms. Retain precision at the sex-specific cut-offs too. [Sagie et al. 1992](https://pubmed.ncbi.nlm.nih.gov/1519533/) describe overcorrection at fast rates and undercorrection at slow rates. The earlier explanation claimed overcorrection in both directions. |
+
+The five priority modules in the follow-up accounted for 118 of the 712 open changes from 21 December. Targeted replay detected all 116 still applicable with overflow checks disabled. The two mutations deleting Charlson percentage bands no longer apply. In addition to the three modules above, the tests exercise each age-specific [PECARN predictor](https://pecarn.org/studyDatasets/documents/Kuppermann_2009_The-Lancet_000.pdf) (figure 3), including missing and extraneous answers, and check [LDL-C](../src/calculators/ldl_cholesterol.rs) method availability, warnings and SI results. The LDL-C case uses independently calculated decimal values for Friedewald, Martin-Hopkins and Sampson-NIH.
+
 ## Compatibility
 
 The affected calculators keep their names. Older JSON requests remain valid unless the inputs are now rejected for scope, plausibility or ambiguity. Typed Rust callers constructing `FenaInput`, `FeureaInput` or `FamilialHypercholesterolaemiaInput` with struct literals must initialise the added optional fields. New `working` fields are additive; both the FENa/FEUrea string results and the blood-gas mmHg result units are retained.

@@ -12,6 +12,7 @@ import {
   inRange,
   NumberField,
   ScoreTile,
+  asText,
   compact,
   fmt,
   summaryText,
@@ -58,7 +59,7 @@ function QtcCalculator() {
       icon={IconWaveSine}
       title="QTc"
       badge="ECG"
-      description="Heart-rate-corrected QT interval by the Bazett, Fridericia, Framingham, and Hodges formulas. Bazett is the headline; it over-corrects at heart rates away from 60 bpm, where Fridericia or Framingham are generally preferred."
+      description="Heart-rate-corrected QT interval by the Bazett, Fridericia, Framingham, and Hodges formulas. Bazett tends to overcorrect at fast heart rates and undercorrect at slow rates."
       onReset={() => {
         setQt(null);
         setHr(null);
@@ -99,7 +100,7 @@ function QtcCalculator() {
       }
       result={(r) => {
         const f = flag(r.working);
-        return <ScoreTile value={fmt(r.result, 0)} unit="ms" colour={f.colour} badge={f.badge} />;
+        return <ScoreTile value={asText(r.result)} unit="ms" colour={f.colour} badge={f.badge} />;
       }}
       details={(r) => (
         <Facts
@@ -113,7 +114,7 @@ function QtcCalculator() {
       )}
       summary={(r) =>
         summaryText({
-          heading: `QTc (Bazett) ${fmt(r.result, 0)} ms; Fridericia ${fmt(r.working.fridericia_ms, 0)} ms, Framingham ${fmt(r.working.framingham_ms, 0)} ms, Hodges ${fmt(r.working.hodges_ms, 0)} ms`,
+          heading: `QTc (Bazett) ${asText(r.result)} ms; Fridericia ${fmt(r.working.fridericia_ms, 0)} ms, Framingham ${fmt(r.working.framingham_ms, 0)} ms, Hodges ${fmt(r.working.hodges_ms, 0)} ms`,
           interpretation: r.interpretation,
           findingsTitle: "Measurements",
           findings: [

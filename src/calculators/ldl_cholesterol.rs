@@ -493,6 +493,64 @@ mod tests {
     }
 
     #[test]
+    fn si_response_converts_each_estimate_back_to_cholesterol_units() {
+        // Independently evaluated in decimal arithmetic: non-HDL 150.0001566,
+        // TG 150.0003806 mg/dL. Martin et al. figure 2: divisor 5.7.
+        // Friedewald 3.10318284, Martin 3.19845618, Sampson 3.19103643 mmol/L.
+        let r = build_response(&LdlCholesterolInput {
+            total_cholesterol: 5.17197,
+            hdl_cholesterol: 1.29299,
+            triglycerides: 1.69358,
+            unit: LipidUnit::MmolL,
+        })
+        .unwrap();
+        assert_eq!(
+            r.result,
+            json!({"unit":"mmol/L","non_hdl_cholesterol":3.879,
+            "ldl_friedewald":3.103,"ldl_martin_hopkins":3.198,"ldl_sampson_nih":3.191})
+        );
+        assert_eq!(r.working["martin_hopkins_factor"], 5.7);
+        assert_eq!(original_factor(40.0, 190.0), Some(3.2));
+        assert_eq!(original_factor(40.0, 219.0), Some(3.2));
+    }
+
+    #[test]
+    fn reported_methods_and_limitations_change_together() {
+        // Martin 2013, Sampson 2020 and Sajja 2021. The lower bounds
+        // follow the engine's table and external-validation range policy.
+        let original = json!("original_180_cell");
+        let extended = json!("extended_240_cell");
+        for (tg, variant, note) in [
+            (0.0, Value::Null, "only Friedewald"),
+            (6.0, Value::Null, "only Friedewald"),
+            (7.0, original.clone(), "remain available"),
+            (15.0, original.clone(), "remain available"),
+            (16.0, original.clone(), "and Sampson-NIH estimates"),
+            (399.0, original, "and Sampson-NIH estimates"),
+            (400.0, extended.clone(), "Friedewald is not reported"),
+            (799.0, extended, "Friedewald is not reported"),
+            (800.0, Value::Null, "only Sampson-NIH"),
+            (801.0, Value::Null, "no LDL-C estimate"),
+        ] {
+            let r = build_response(&input(300.0, 40.0, tg)).unwrap();
+            assert_eq!(r.result["ldl_friedewald"].is_number(), tg < 400.0);
+            assert_eq!(r.working["martin_hopkins_variant"], variant);
+            assert_eq!(
+                r.result["ldl_martin_hopkins"].is_number(),
+                !variant.is_null()
+            );
+            assert_eq!(
+                r.result["ldl_sampson_nih"].is_number(),
+                (16.0..=800.0).contains(&tg)
+            );
+            assert!(r.interpretation.contains(note), "TG {tg}");
+        }
+        let zero = build_response(&input(100.0, 100.0, 0.0)).unwrap();
+        assert_eq!(zero.result["non_hdl_cholesterol"], 0.0);
+        assert_eq!(zero.result["ldl_friedewald"], 0.0);
+    }
+
+    #[test]
     fn standard_panel_matches_all_three_equations() {
         let o = compute(&input(200.0, 50.0, 150.0)).unwrap();
         assert_eq!(o.non_hdl_mgdl, 150.0);

@@ -3,7 +3,7 @@
 
 //! Charlson Comorbidity Index (CCI).
 //!
-//! Nineteen weighted comorbidities predicting 10-year mortality.
+//! Nineteen weighted comorbidities, with optional age adjustment.
 //! Charlson et al. (1987) original weights. Optional age adjustment
 //! adds 1 point at ages 50-59, 2 at 60-69, and so on (Charlson 1994).
 //!
@@ -166,13 +166,8 @@ pub fn compute(input: &CharlsonInput) -> Result<CharlsonOutcome, CalcError> {
 
     let total = score + age_adjustment;
 
-    let ten_year_survival = match total {
-        0 => "~98%",
-        1..=2 => "~89%",
-        3..=4 => "~77%",
-        _ => "~21%",
-    };
-
+    // Charlson 1987, table 6: the survival estimates relate to a specific
+    // age-comorbidity model in a breast cancer cohort, not arbitrary totals.
     let adjustment_note = if input.include_age_adjustment && age_adjustment > 0 {
         format!(" (comorbidity score {score} + age adjustment +{age_adjustment})")
     } else {
@@ -181,9 +176,7 @@ pub fn compute(input: &CharlsonInput) -> Result<CharlsonOutcome, CalcError> {
 
     let interpretation = format!(
         "Charlson Comorbidity Index {total}{adjustment_note}. \
-Estimated 10-year survival: {ten_year_survival} (original Charlson 1987 cohort). \
-CCI is a summary measure; absolute survival estimates should be interpreted with caution \
-in contemporary populations."
+Higher scores indicate greater mortality risk. The index alone cannot estimate an individual's absolute probability of survival."
     );
 
     Ok(CharlsonOutcome {
@@ -227,7 +220,7 @@ impl Calculator for Charlson {
     }
 
     fn description(&self) -> &'static str {
-        "Predicts 10-year mortality from 19 weighted comorbidities, with optional age adjustment."
+        "Summarises 19 weighted comorbidities, with optional age adjustment, for mortality risk assessment."
     }
 
     fn reference(&self) -> &'static str {
@@ -325,7 +318,56 @@ mod tests {
     fn zero_score_young_healthy() {
         let o = compute(&healthy(45)).unwrap();
         assert_eq!(o.total, 0);
-        assert!(o.interpretation.contains("98%"));
+        assert!(!o.interpretation.contains('%'));
+    }
+
+    #[test]
+    fn each_condition_carries_its_original_weight() {
+        // Charlson et al. 1987, table 3. Isolate each condition from age.
+        for (condition, points) in [
+            ("myocardial_infarction", 1),
+            ("congestive_heart_failure", 1),
+            ("peripheral_vascular_disease", 1),
+            ("cerebrovascular_disease", 1),
+            ("dementia", 1),
+            ("copd", 1),
+            ("connective_tissue_disease", 1),
+            ("peptic_ulcer_disease", 1),
+            ("mild_liver_disease", 1),
+            ("diabetes_uncomplicated", 1),
+            ("diabetes_complicated", 2),
+            ("hemiplegia_paraplegia", 2),
+            ("renal_disease_moderate_severe", 2),
+            ("solid_tumour_non_metastatic", 2),
+            ("leukaemia", 2),
+            ("lymphoma", 2),
+            ("liver_disease_moderate_severe", 3),
+            ("metastatic_solid_tumour", 6),
+            ("aids", 6),
+        ] {
+            let mut request = json!(healthy(70));
+            request[condition] = json!(true);
+            let r = Charlson.calculate(&request).unwrap();
+            assert_eq!(r.result, points, "{condition}");
+            assert_eq!(r.working["comorbidity_score"], points);
+            assert!(!r.interpretation.contains('%'));
+        }
+        let mut i = healthy(70);
+        i.diabetes_uncomplicated = true;
+        i.diabetes_complicated = true;
+        assert_eq!(compute(&i).unwrap().score, 2);
+    }
+
+    #[test]
+    fn only_applied_age_points_are_explained() {
+        for (age, enabled, points) in [(49, true, 0), (70, false, 0), (70, true, 3)] {
+            let mut i = healthy(age);
+            i.include_age_adjustment = enabled;
+            let r = build_response(&i).unwrap();
+            assert_eq!(r.result, points);
+            assert_eq!(r.interpretation.contains("age adjustment"), points > 0);
+            assert!(!r.interpretation.contains('%'));
+        }
     }
 
     #[test]

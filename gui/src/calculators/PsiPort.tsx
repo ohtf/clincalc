@@ -51,7 +51,7 @@ const SEX: Choice<Sex>[] = [
   { value: "male", label: "Male (age)" },
 ];
 
-const NURSING_HOME: Item<FlagKey> = { key: "nursing_home_resident", label: "Nursing-home resident (+10)" };
+const NURSING_HOME: Item<FlagKey> = { key: "nursing_home_resident", label: "Nursing-home resident (+10 in step 2 only)" };
 
 const COMORBIDITIES: Item<FlagKey>[] = [
   { key: "neoplastic_disease", label: "Neoplastic disease (+30)" },
@@ -80,7 +80,7 @@ const LABS: Item<LabKey>[] = [
 ];
 
 const FLAGS = [NURSING_HOME, ...COMORBIDITIES, ...EXAMINATION];
-const AGE = { min: 1, max: 120 };
+const AGE = { min: 18, max: 120 };
 
 type Flags = Record<FlagKey, boolean>;
 type Labs = Record<LabKey, boolean | null>;
@@ -120,8 +120,7 @@ function PsiPortCalculator() {
   const [labs, setLabs] = useState<Labs>(unanswered);
 
   const ageOk = inRange(age, AGE.min, AGE.max) && Number.isInteger(age);
-  const anyFlag = FLAGS.some((f) => flags[f.key]);
-  const step1ClassI = ageOk && age <= 50 && !anyFlag;
+  const step1ClassI = ageOk && age <= 50 && ![...COMORBIDITIES, ...EXAMINATION].some((f) => flags[f.key]);
   const labsAnswered = LABS.every((l) => labs[l.key] !== null);
 
   const complete = ageOk && sex !== null && (step1ClassI || labsAnswered);
@@ -151,7 +150,7 @@ function PsiPortCalculator() {
       icon={IconLungs}
       title="Pneumonia Severity Index (PORT)"
       badge="Community-acquired pneumonia"
-      description="30-day mortality risk class (I-V) for community-acquired pneumonia (Fine 1997). Step 1 assigns class I on clinical findings alone; otherwise step 2 adds laboratory and imaging points."
+      description="30-day mortality risk class (I-V) for adults with community-acquired pneumonia (Fine 1997). Step 1 assigns class I on clinical findings alone; otherwise step 2 adds laboratory and imaging points."
       onReset={() => {
         setAge(null);
         setSex(null);
@@ -197,7 +196,7 @@ function PsiPortCalculator() {
           </Text>
           {step1ClassI ? (
             <Text size="sm" c="dimmed">
-              Not needed: step 1 assigns class I (age 50 or under, not a nursing-home resident, no listed
+              Not needed: step 1 assigns class I (age 18-50, no listed
               comorbidity, and no abnormal examination finding).
             </Text>
           ) : !ageOk ? (

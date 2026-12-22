@@ -54,14 +54,7 @@ pub fn compute(input: &QtcInput) -> Result<QtcOutcome, CalcError> {
     let framingham_ms = input.qt_ms + 154.0 * (1.0 - rr_seconds);
     let hodges_ms = input.qt_ms + 1.75 * (input.heart_rate_bpm - 60.0);
 
-    let high_risk = bazett_ms > 500.0;
-    let prolonged = input.sex.map(|sex| {
-        let threshold = match sex {
-            Sex::Male => 450.0,
-            Sex::Female => 460.0,
-        };
-        bazett_ms > threshold
-    });
+    let (high_risk, prolonged) = flags(bazett_ms, input.sex);
 
     Ok(QtcOutcome {
         bazett_ms,
@@ -71,6 +64,19 @@ pub fn compute(input: &QtcInput) -> Result<QtcOutcome, CalcError> {
         high_risk,
         prolonged,
     })
+}
+
+fn flags(bazett_ms: f64, sex: Option<Sex>) -> (bool, Option<bool>) {
+    let high_risk = bazett_ms > 500.0;
+    let prolonged = sex.map(|sex| {
+        let threshold = match sex {
+            Sex::Male => 450.0,
+            Sex::Female => 460.0,
+        };
+        bazett_ms > threshold
+    });
+
+    (high_risk, prolonged)
 }
 
 fn validate(value: f64, name: &str, min: f64, max: f64) -> Result<(), CalcError> {
@@ -84,6 +90,7 @@ fn validate(value: f64, name: &str, min: f64, max: f64) -> Result<(), CalcError>
 
 pub fn build_response(input: &QtcInput) -> Result<CalculationResponse, CalcError> {
     let o = compute(input)?;
+    let reported = super::within_band(o.bazett_ms, round0(o.bazett_ms), |ms| flags(ms, input.sex));
     let mut working = Map::new();
     working.insert("fridericia_ms".into(), json!(round0(o.fridericia_ms)));
     working.insert("framingham_ms".into(), json!(round0(o.framingham_ms)));
@@ -101,8 +108,7 @@ pub fn build_response(input: &QtcInput) -> Result<CalculationResponse, CalcError
     };
 
     let interpretation = format!(
-        "QTc (Bazett) {:.0} ms; Fridericia {:.0} ms, Framingham {:.0} ms, Hodges {:.0} ms.{} Bazett over-corrects at heart rates away from 60 bpm; Fridericia or Framingham are generally preferred at tachycardia or bradycardia. Sex-specific thresholds (prolonged >450 ms men, >460 ms women) apply to Bazett-corrected values.",
-        round0(o.bazett_ms),
+        "QTc (Bazett) {reported} ms; Fridericia {:.0} ms, Framingham {:.0} ms, Hodges {:.0} ms.{} Bazett tends to overcorrect at fast heart rates and undercorrect at slow rates. Sex-specific thresholds (prolonged >450 ms men, >460 ms women) apply to Bazett-corrected values.",
         round0(o.fridericia_ms),
         round0(o.framingham_ms),
         round0(o.hodges_ms),
@@ -111,7 +117,7 @@ pub fn build_response(input: &QtcInput) -> Result<CalculationResponse, CalcError
 
     Ok(CalculationResponse {
         calculator: NAME.to_string(),
-        result: json!(round0(o.bazett_ms)),
+        result: json!(reported),
         interpretation,
         working,
         reference: REFERENCE.to_string(),
@@ -160,6 +166,61 @@ impl Calculator for Qtc {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn corrections_at_half_second_rr() {
+        // 120 bpm, RR 0.5 s. Fridericia: 360 × cbrt(2);
+        // Sagie: 360 + 154 × 0.5; Hodges: 360 + 1.75 × 60.
+        let r = Qtc
+            .calculate(&json!({"qt_ms":360,"heart_rate_bpm":120}))
+            .unwrap();
+        assert_eq!(r.result, 509.0);
+        assert_eq!(r.working["fridericia_ms"], 454.0);
+        assert_eq!(r.working["framingham_ms"], 437.0);
+        assert_eq!(r.working["hodges_ms"], 465.0);
+        assert!(r.interpretation.contains("undercorrect at slow"));
+    }
+
+    #[test]
+    fn bazett_display_and_flags_respect_strict_cutoffs() {
+        for (sex, cutoff) in [("Male", 450.0), ("Female", 460.0)] {
+            for ms in [cutoff, cutoff + 0.2, 500.0, 500.2] {
+                let r = Qtc
+                    .calculate(&json!({"qt_ms":ms,"heart_rate_bpm":60,"sex":sex}))
+                    .unwrap();
+                assert_eq!(r.result, ms);
+                assert_eq!(r.working["prolonged_for_sex"], ms > cutoff);
+                assert_eq!(r.working["high_risk_above_500ms"], ms > 500.0);
+                assert!(r.interpretation.contains(&format!("(Bazett) {ms} ms")));
+            }
+        }
+        let r = Qtc
+            .calculate(&json!({"qt_ms":323,"heart_rate_bpm":144}))
+            .unwrap();
+        assert_eq!(r.result, 500.39);
+        assert_eq!(r.working["high_risk_above_500ms"], true);
+        assert!(!r.working.contains_key("prolonged_for_sex"));
+    }
+
+    #[test]
+    fn rejects_invalid_measurements_separately() {
+        for (qt_ms, heart_rate_bpm) in [
+            (149.0, 60.0),
+            (801.0, 60.0),
+            (360.0, 19.0),
+            (360.0, 251.0),
+            (f64::NAN, 60.0),
+        ] {
+            assert!(
+                compute(&QtcInput {
+                    qt_ms,
+                    heart_rate_bpm,
+                    sex: None
+                })
+                .is_err()
+            );
+        }
+    }
 
     #[test]
     fn hodges_half_ms_rounds_the_same_in_prose_and_working() {
