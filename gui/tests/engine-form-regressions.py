@@ -638,6 +638,27 @@ def sodium_change(page, base):
     expect(summary).to_have_count(0)
 
 
+def untouched_forms(page, base):
+    """H004: opening a calculator must not assert negative findings."""
+    page.goto(f"{base}/")
+    catalogue = page.get_by_role("navigation")
+    links = catalogue.get_by_role("link").filter(has_not=page.get_by_text("unavailable", exact=True))
+    expect(links.first).to_be_visible()
+    routes = links.evaluate_all("links => links.map(a => [a.hash, a.textContent.includes('JSON only')])")
+    form = page.locator(".calc-layout-form")
+    state = form.locator("[data-result-state]")
+    for fragment, json_only in routes:
+        page.goto(f"{base}/{fragment}")
+        expect(catalogue.locator('a[aria-current="page"]')).to_have_attribute("href", fragment)
+        if json_only:
+            expect(form).to_contain_text("Form coming soon")
+            expect(state).to_have_count(0)
+        else:
+            expect(state, fragment).to_have_attribute("data-result-state", "incomplete")
+        expect(form.locator(".clipboard-preview"), fragment).to_have_count(0)
+        expect(page.locator(".engine-io pre"), fragment).to_have_count(0)
+
+
 def interpretation_safety(page, base):
     form = page.locator(".calc-layout-form")
     state = form.locator("[data-result-state]")
@@ -893,6 +914,7 @@ def run(page, base):
     page.on("pageerror", lambda error: errors.append(str(error)))
     external = []
     page.on("request", lambda req: external.append(req.url) if not req.url.startswith(base + "/") else None)
+    untouched_forms(page, base)
     feverpain_review(page, base)
     navigation(page, base)
     independent_json_and_summary(page, base)
@@ -1113,5 +1135,5 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=sys.a
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path="/usr/bin/chromium")
         run(browser.new_page(viewport={"width": 1600, "height": 1000}), f"http://127.0.0.1:{server.server_port}")
-        print("PASS: FeverPAIN review, reset protection, keyboard navigation, drafts, independent JSON, diabetes status, Python, units, MAP, dates, EPDS, bookmarks, synthetic cases and issue drafts")
+        print("PASS: untouched forms, interpretation and checklist review, reset protection, keyboard navigation, drafts, independent JSON, diabetes status, Python, units, MAP, dates, EPDS, bookmarks, synthetic cases and issue drafts")
     server.shutdown()

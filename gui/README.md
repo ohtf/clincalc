@@ -38,7 +38,7 @@ Append a case fragment to the playground URL, for example `#oxygenation_index?ca
 
 **Report a problem** opens an editable GitHub issue draft. For an unchanged case it includes the canonical case link and result. After any edit, or from an ordinary calculator, only the calculator link and build information are supplied. Never copy arbitrary URL parameters, entered data, errors or clipboard text into the draft. GitHub issues are public. A reviewer can paste a cropped screenshot of the synthetic result in GitHub after checking it.
 
-Run `s/web-build` and `python3 gui/tests/engine-form-regressions.py gui/dist-web` from the repository root to check the cases and issue links without posting anything.
+Run `s/web-build` and `python3 gui/tests/engine-form-regressions.py gui/dist-web` from the repository root. The suite opens each active calculator to check that an untouched form produces no result or copyable summary. It also checks selected synthetic cases and issue links without posting anything.
 
 ## Architecture
 
@@ -97,7 +97,8 @@ That is all the wiring: `App.tsx` collects every file's `calculator` export with
 
 - **`CalculatorPage`** is the whole page: header, form card, live result card, and the editable paste-ready summary. You supply the fields, the headline (`result`), optional `details`, and the `summary` text.
 - **`useCalculation(name, input)`** recomputes on every change. Pass `null` until the form is complete: the engine is never called with a partial or out-of-range input, and a result never outlives the input that produced it.
-- **Fields**: `YesNoField` (criteria whose absence is the default), `ChoiceField` (fixed options; show points in labels where the source defines them), `NumberField` (a unit, the schema's `minimum`/`maximum`, and `inRange` for completeness).
+- **`useReviewedCalculation(name, input)`** adds explicit confirmation for checklists where unticked findings count as absent. Pass `null` until the other required inputs are complete. The shared kit clears confirmation on a changed request, invalid numeric entry or reset.
+- **Fields**: `YesNoField` (checklist criteria), `ChoiceField` (fixed options; show points in labels where the source defines them), `NumberField` (a unit, the schema's `minimum`/`maximum`, and `inRange` for completeness).
 - **Results**: `ScoreTile` and `Facts`; `summaryText`, `fmt`, `asText`, and `compact` for text and optional fields.
 
 Rules that keep the forms clinically safe:
