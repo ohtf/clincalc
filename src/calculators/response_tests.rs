@@ -434,16 +434,26 @@ fn water_deficit_reports_litres() {
 
 #[test]
 fn predicted_sodium_change_retains_sign_and_measured_volume_basis() {
-    // Adrogué-Madias: (infusate Na + K - serum Na) / (TBW + 1).
-    for (sodium, change, meaning) in [(154, 0.8, "rise of 0.8"), (77, -1.0, "fall of 1.0")] {
+    // Adrogué-Madias, Spasovski §7.1: (infusate Na + K - serum Na) / (TBW + 1).
+    // H008: ±2/43 rounds to signed zero at one decimal place.
+    for (sodium, potassium, change, meaning) in [
+        (154, 0, 0.8, "rise of 0.8"),
+        (77, 0, -1.0, "fall of 1.0"),
+        (118, 0, -0.05, "fall of 0.05"),
+        (118, 2, 0.0, "no change"),
+        (118, 4, 0.05, "rise of 0.05"),
+    ] {
         let r = run(
             "sodium_correction_rate",
             json!({"weight_kg":70,"total_body_water_fraction":0.6,
-            "current_sodium_mmol_l":120,"infusate_sodium_mmol_l":sodium,"infusate_potassium_mmol_l":0}),
+            "current_sodium_mmol_l":120,"infusate_sodium_mmol_l":sodium,"infusate_potassium_mmol_l":potassium}),
         );
         assert_eq!(r.working["estimated_total_body_water_l"], 42.0);
         assert_eq!(r.result, change);
-        assert!(r.interpretation.contains(meaning));
+        assert!(r.interpretation.contains(meaning), "{}", r.interpretation);
+        assert!(r.result_heading(None).contains("mmol/L per litre"));
+        assert!(r.interpretation.contains("osmotic demyelination"));
+        assert!(!r.interpretation.contains("maximum of 8"));
     }
 }
 

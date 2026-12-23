@@ -613,6 +613,31 @@ def duke_iscvid_review(page, base):
     expect(summary).to_have_value(re.compile("possible IE"))
 
 
+def sodium_change(page, base):
+    # H004/H008: the potassium concentration can reverse the direction of
+    # the prediction. A blank field must not imply potassium-free fluid.
+    page.goto(f"{base}/#sodium_correction_rate")
+    form = page.locator(".calc-layout-form")
+    state = form.locator("[data-result-state]")
+    summary = form.get_by_label("Paste-ready summary")
+    for field, value in [("Weight", "70"), ("Current sodium", "120"),
+                         ("Total-body-water fraction", "0.6"), ("Infusate sodium", "118")]:
+        form.get_by_role("textbox", name=field, exact=True).fill(value)
+    potassium = form.get_by_role("textbox", name="Infusate potassium", exact=True)
+    expect(state).to_have_attribute("data-result-state", "incomplete")
+    for value, result, badge in [("0", "-0.05", "Predicted fall"),
+                                 ("2", "0", "No change predicted"),
+                                 ("4", "+0.05", "Predicted rise")]:
+        potassium.fill(value)
+        expect(state.locator(".score-value")).to_have_text(result)
+        expect(state).to_contain_text(badge)
+        expect(summary).to_have_value(re.compile(rf"^Predicted serum sodium change {re.escape(result)} mmol/L per litre"))
+        assert f"Infusate potassium {value} mmol/L" in summary.input_value()
+        assert json.loads(page.get_by_label("Request JSON").input_value())["infusate_potassium_mmol_l"] == int(value)
+    potassium.fill("")
+    expect(summary).to_have_count(0)
+
+
 def interpretation_safety(page, base):
     form = page.locator(".calc-layout-form")
     state = form.locator("[data-result-state]")
@@ -874,6 +899,7 @@ def run(page, base):
     numeric_entry(page, base)
     diabetes_status(page, base)
     duke_iscvid_review(page, base)
+    sodium_change(page, base)
     interpretation_safety(page, base)
     form = page.locator(".calc-layout-form")
     state = form.locator("[data-result-state]")

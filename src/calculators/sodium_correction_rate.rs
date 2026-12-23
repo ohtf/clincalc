@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Marcus Baw and Baw Medical Ltd
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! Predicted change in serum sodium per litre of a given infusate, for
-//! hyponatraemia correction-rate planning (the Adrogue-Madias formula).
+//! Predicted change in serum sodium per litre of infusate in hyponatraemia
+//! (the Adrogué-Madias formula).
 //!
 //! This is a static, single-litre prediction, not a fluid prescription or an
 //! infusion-rate titration tool: actual response depends on ongoing losses,
@@ -17,13 +17,13 @@ use crate::license::CalculatorLicense;
 use crate::response::CalculationResponse;
 
 pub const NAME: &str = "sodium_correction_rate";
-pub const REFERENCE: &str = "Adrogue HJ, Madias NE. Hyponatremia. N Engl J Med. 2000;342(21):1581-1589. doi:10.1056/NEJM200005253422107. Maximum safe correction-rate guidance per Spasovski G, Vanholder R, Allolio B, et al. Clinical practice guideline on diagnosis and treatment of hyponatraemia. Eur J Endocrinol. 2014;170(3):G1-G47.";
+pub const REFERENCE: &str = "Adrogué HJ, Madias NE. Hyponatremia. N Engl J Med. 2000;342(21):1581-1589. doi:10.1056/NEJM200005253422107. Spasovski G et al. Clinical practice guideline on diagnosis and treatment of hyponatraemia. Eur J Endocrinol. 2014;170(3):G1-G47, section 7. doi:10.1530/EJE-13-1020.";
 pub const LICENSE: CalculatorLicense = CalculatorLicense::new(
     "Published clinical calculation method - independently implemented from the literature",
     "https://doi.org/10.1056/NEJM200005253422107",
 );
 
-const LIMITATIONS: &str = "This is a static, single-litre prediction, not a fluid prescription. It excludes ongoing and insensible losses, oral/other intake, and physiological compensation (e.g. ADH suppression as sodium rises, which can cause faster-than-predicted correction). Over-rapid correction of chronic or chronic-risk hyponatraemia risks osmotic demyelination syndrome: widely cited guideline limits are a maximum of 8 mmol/L rise per 24 hours (lower, around 4-6 mmol/L, in patients at higher risk - e.g. chronic alcohol use, malnutrition, liver disease, severe hypokalaemia). Reassess serum sodium frequently (e.g. every 2-4 hours initially) and adjust or stop the infusion well before the 24-hour limit is reached.";
+const LIMITATIONS: &str = "This estimate for one litre cannot set an infusion rate, treatment target or safe correction limit. It excludes other intake and losses. Water diuresis can cause a faster rise than predicted. Rapid correction of chronic hyponatraemia risks osmotic demyelination. Assess symptoms, duration, risk factors and prior correction separately. Follow the local protocol for urgent assessment and repeat sodium measurements.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -63,7 +63,7 @@ pub fn compute(
     }
     if !(100.0..135.0).contains(&input.current_sodium_mmol_l) {
         return Err(CalcError::InvalidInput(
-            "current_sodium_mmol_l must be between 100 and 135 for hyponatraemia correction planning".into(),
+            "current_sodium_mmol_l must be at least 100 and below 135".into(),
         ));
     }
     if !(0.0..=250.0).contains(&input.infusate_sodium_mmol_l) {
@@ -102,25 +102,37 @@ pub fn compute(
 
 pub fn build_response(input: &SodiumCorrectionRateInput) -> Result<CalculationResponse, CalcError> {
     let o = compute(input)?;
-    let rounded = (o.predicted_change_per_litre_mmol_l * 10.0).round() / 10.0;
+    let raw = o.predicted_change_per_litre_mmol_l;
+    let change = super::within_band(raw, round1(raw), |v| (v < 0.0, v > 0.0));
+    let water = o.estimated_total_body_water_l;
+    let reported_water = super::within_band(water, round1(water), |v| v > 0.0);
     let mut working = Map::new();
+    working.insert("estimated_total_body_water_l".into(), json!(reported_water));
     working.insert(
-        "estimated_total_body_water_l".into(),
-        json!(round1(o.estimated_total_body_water_l)),
+        "result_label".into(),
+        json!("Predicted serum sodium change"),
     );
     working.insert("unit".into(), json!("mmol/L per litre infused"));
 
-    let direction = if rounded >= 0.0 { "rise" } else { "fall" };
+    let prediction = if change == 0.0 {
+        "no change in serum sodium".to_string()
+    } else {
+        let direction = if change > 0.0 { "rise" } else { "fall" };
+        let magnitude = if change.fract() == 0.0 {
+            format!("{:.1}", change.abs())
+        } else {
+            change.abs().to_string()
+        };
+        format!("a serum sodium {direction} of {magnitude} mmol/L")
+    };
     let interpretation = format!(
-        "Predicted serum sodium {direction} of {:.1} mmol/L per litre of this infusate, using an estimated total body water of {:.1} L (weight x {:.2}). {LIMITATIONS}",
-        rounded.abs(),
-        o.estimated_total_body_water_l,
-        input.total_body_water_fraction
+        "The formula predicts {prediction} per litre of infusate (sodium {} mmol/L, potassium {} mmol/L) with estimated total body water {reported_water} L. {LIMITATIONS}",
+        input.infusate_sodium_mmol_l, input.infusate_potassium_mmol_l
     );
 
     Ok(CalculationResponse {
         calculator: NAME.to_string(),
-        result: json!(rounded),
+        result: json!(change),
         interpretation,
         working,
         reference: REFERENCE.to_string(),
@@ -137,10 +149,10 @@ impl Calculator for SodiumCorrectionRate {
         NAME
     }
     fn title(&self) -> &'static str {
-        "Sodium Correction Rate (Adrogue-Madias)"
+        "Predicted serum sodium change per litre (Adrogué-Madias)"
     }
     fn description(&self) -> &'static str {
-        "Predicted change in serum sodium per litre of a given infusate, for hyponatraemia correction-rate planning."
+        "Estimates serum sodium change after one litre of infusate in hyponatraemia. The estimate cannot determine an infusion rate or safe correction limit."
     }
     fn reference(&self) -> &'static str {
         REFERENCE
@@ -154,9 +166,9 @@ impl Calculator for SodiumCorrectionRate {
             "required": ["weight_kg", "current_sodium_mmol_l", "infusate_sodium_mmol_l", "total_body_water_fraction"],
             "properties": {
                 "weight_kg": { "type": "number", "exclusiveMinimum": 0 },
-                "current_sodium_mmol_l": { "type": "number", "minimum": 100, "maximum": 134.999, "description": "Hyponatraemic range (100-135)" },
+                "current_sodium_mmol_l": { "type": "number", "minimum": 100, "exclusiveMaximum": 135, "description": "At least 100 and below 135 mmol/L" },
                 "infusate_sodium_mmol_l": { "type": "number", "minimum": 0, "maximum": 250 },
-                "infusate_potassium_mmol_l": { "type": "number", "minimum": 0, "maximum": 80, "description": "Optional; defaults to 0 for a potassium-free infusate" },
+                "infusate_potassium_mmol_l": { "type": "number", "minimum": 0, "maximum": 80, "default": 0, "description": "Omission means 0 mmol/L. Omit only for a confirmed potassium-free infusate." },
                 "total_body_water_fraction": { "type": "number", "minimum": 0.3, "maximum": 0.7, "description": "Selected from clinical assessment (e.g. ~0.6 adult male, ~0.5 adult female, lower in older age), not inferred automatically" }
             }
         })
@@ -235,6 +247,23 @@ mod tests {
             })
             .is_err()
         );
+    }
+
+    #[test]
+    fn schema_and_engine_agree_on_upper_bound_and_potassium_default() {
+        let schema = SodiumCorrectionRate.input_schema();
+        let sodium = &schema["properties"]["current_sodium_mmol_l"];
+        assert_eq!(sodium["exclusiveMaximum"], 135);
+        assert!(sodium.get("maximum").is_none());
+        let mut input = json!({
+            "weight_kg": 70, "current_sodium_mmol_l": 134.9999,
+            "infusate_sodium_mmol_l": 134, "total_body_water_fraction": 0.6
+        });
+        let r = SodiumCorrectionRate.calculate(&input).unwrap();
+        assert_eq!(r.result, -0.02);
+        assert!(r.interpretation.contains("potassium 0 mmol/L"));
+        input["current_sodium_mmol_l"] = json!(135);
+        assert!(SodiumCorrectionRate.calculate(&input).is_err());
     }
 
     #[test]

@@ -11,8 +11,7 @@ import {
   inRange,
   NumberField,
   ScoreTile,
-  compact,
-  fmt,
+  asText,
   summaryText,
   useCalculation,
   type CalculatorModule,
@@ -24,6 +23,9 @@ const CURRENT_NA = { min: 100, below: 135 };
 const INFUSATE_NA = { min: 0, max: 250 };
 const INFUSATE_K = { min: 0, max: 80 };
 const TBW = { min: 0.3, max: 0.7 };
+
+// The engine retains extra precision when rounding would hide the direction.
+const signedChange = (value: unknown) => (Number(value) > 0 ? `+${value}` : asText(value));
 
 function SodiumCorrectionRateCalculator() {
   const [weight, setWeight] = useState<number | null>(null);
@@ -39,26 +41,26 @@ function SodiumCorrectionRateCalculator() {
     currentNa < CURRENT_NA.below &&
     inRange(tbw, TBW.min, TBW.max) &&
     inRange(infusateNa, INFUSATE_NA.min, INFUSATE_NA.max) &&
-    (infusateK === null || inRange(infusateK, INFUSATE_K.min, INFUSATE_K.max));
+    inRange(infusateK, INFUSATE_K.min, INFUSATE_K.max);
   const calc = useCalculation(
     "sodium_correction_rate",
     complete
-      ? compact({
+      ? {
           weight_kg: weight,
           current_sodium_mmol_l: currentNa,
           infusate_sodium_mmol_l: infusateNa,
           infusate_potassium_mmol_l: infusateK,
           total_body_water_fraction: tbw,
-        })
+        }
       : null,
   );
 
   return (
     <CalculatorPage
       icon={IconDropletUp}
-      title="Sodium correction rate"
+      title="Predicted serum sodium change"
       badge="Hyponatraemia"
-      description="Predicted change in serum sodium after one litre of a chosen infusate, using the Adrogue-Madias formula (Adrogue and Madias 2000). A static single-litre prediction to support planning, not a fluid prescription; recheck sodium frequently."
+      description="The Adrogué-Madias formula estimates the change after one litre of infusate. It cannot determine an infusion rate or safe correction limit."
       onReset={() => {
         setWeight(null);
         setCurrentNa(null);
@@ -72,7 +74,7 @@ function SodiumCorrectionRateCalculator() {
           ? "Current sodium must be below 135 mmol/L: this formula is for hyponatraemia."
           : weight === 0
             ? "Weight must be above zero."
-            : "Enter the patient values and the infusate sodium to calculate."
+            : "Enter the patient values and both infusate concentrations."
       }
       form={
         <>
@@ -124,7 +126,7 @@ function SodiumCorrectionRateCalculator() {
             />
             <NumberField
               label="Infusate potassium"
-              hint="Optional. Leave empty for a potassium-free infusate."
+              hint="Enter 0 only for a potassium-free infusate."
               unit="mmol/L"
               value={infusateK}
               onChange={setInfusateK}
@@ -135,25 +137,25 @@ function SodiumCorrectionRateCalculator() {
         </>
       }
       result={(r) => {
-        const change = typeof r.result === "number" ? r.result : Number(r.result);
+        const change = Number(r.result);
         return (
           <ScoreTile
-            value={change > 0 ? `+${fmt(change)}` : fmt(change)}
+            value={signedChange(change)}
             unit="mmol/L per litre"
-            badge={change >= 0 ? "Predicted rise" : "Predicted fall"}
+            badge={change === 0 ? "No change predicted" : change > 0 ? "Predicted rise" : "Predicted fall"}
           />
         );
       }}
       details={(r) => (
         <Facts
           items={[
-            ["Estimated total body water", `${fmt(r.working.estimated_total_body_water_l)} L`],
+            ["Estimated total body water", `${asText(r.working.estimated_total_body_water_l)} L`],
           ]}
         />
       )}
       summary={(r) =>
         summaryText({
-          heading: `Predicted serum sodium change ${fmt(r.result)} mmol/L per litre of infusate`,
+          heading: `Predicted serum sodium change ${signedChange(r.result)} mmol/L per litre of infusate`,
           interpretation: r.interpretation,
           findingsTitle: "Inputs",
           findings: [
@@ -161,7 +163,7 @@ function SodiumCorrectionRateCalculator() {
             `Weight ${weight} kg`,
             `Total-body-water fraction ${tbw}`,
             `Infusate sodium ${infusateNa} mmol/L`,
-            infusateK !== null && `Infusate potassium ${infusateK} mmol/L`,
+            `Infusate potassium ${infusateK} mmol/L`,
           ],
         })
       }
