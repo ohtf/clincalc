@@ -5,21 +5,16 @@
 //!
 //! Formula: FEUrea (%) = (U_urea x P_Cr) / (P_urea x U_Cr) x 100
 //!
-//! Sodium-independent companion to the shipped `fena`, usable when a patient
-//! is on diuretics (which raise urine sodium excretion and make FENa
-//! unreliable) because loop and thiazide diuretics have much less effect on
-//! urea handling.
-//!
-//! Interpretation (Carvounis et al 2002):
-//! - FEUrea < 35%: pre-renal aetiology
-//! - FEUrea >= 35% and < 50%: indeterminate
-//! - FEUrea >= 50%: intrinsic renal failure (e.g. acute tubular necrosis)
+//! The category names preserve historical reporting groups. The findings of
+//! Carvounis (2002) on diuretics did not generalise to every cohort. Pépin
+//! (2007) found poor specificity for transient AKI after diuretics. Cox
+//! (2020) observed changes across 35% after intravenous loop diuretics.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 pub use super::fractional_excretion::{CreatinineUnit, UreaUnit};
-use super::fractional_excretion::{align_pair, unit_schema};
+use super::fractional_excretion::{align_pair, at_cutoff, display_percent, unit_schema};
 use crate::calculator::{CalcError, Calculator};
 use crate::license::CalculatorLicense;
 use crate::response::CalculationResponse;
@@ -31,18 +26,18 @@ pub const LICENSE: CalculatorLicense = CalculatorLicense::new(
     "https://doi.org/10.1046/j.1523-1755.2002.00683.x",
 );
 
-pub const REFERENCE: &str = "Carvounis CP, Nisar S, Guro-Razuman S. Significance of the fractional excretion of urea in the differential diagnosis of acute renal failure. Kidney Int. 2002;62(6):2223-2229. doi:10.1046/j.1523-1755.2002.00683.x";
+pub const REFERENCE: &str = "Carvounis CP, Nisar S, Guro-Razuman S. Significance of the fractional excretion of urea in the differential diagnosis of acute renal failure. Kidney Int. 2002;62(6):2223-2229. doi:10.1046/j.1523-1755.2002.00683.x. Limitations: Pépin et al. 2007, PMID 17900456; Cox et al. 2020, PMID 32007554.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FeureaInput {
-    /// Urine urea (any unit, same as plasma_urea)
+    /// Urine urea or urea nitrogen. Supply both units if they differ.
     pub urine_urea: f64,
-    /// Plasma urea (any unit, same as urine_urea)
+    /// Plasma urea or urea nitrogen. Supply both units if they differ.
     pub plasma_urea: f64,
-    /// Urine creatinine (any unit, same as plasma_creatinine)
+    /// Urine creatinine. Supply both units if they differ.
     pub urine_creatinine: f64,
-    /// Plasma creatinine (any unit, same as urine_creatinine)
+    /// Plasma creatinine. Supply both units if they differ.
     pub plasma_creatinine: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub urine_creatinine_unit: Option<CreatinineUnit>,
@@ -57,11 +52,37 @@ pub struct FeureaInput {
 #[derive(Debug, Clone, PartialEq)]
 pub struct FeureaOutcome {
     pub feurea_percent: f64,
+    /// Historical reporting group. Do not infer a diagnosis from this field.
     pub category: &'static str,
     pub interpretation: String,
 }
 
+const LOW: f64 = 35.0;
+const HIGH: f64 = 50.0;
+
+fn band(percent: f64) -> (&'static str, &'static str) {
+    if percent > 100.0 {
+        (
+            "check_inputs",
+            "above 100%; check the units and that samples are paired",
+        )
+    } else if percent < LOW {
+        ("pre_renal", "below 35%. This can occur in pre-renal states")
+    } else if percent < HIGH {
+        ("indeterminate", "35% to below 50% (indeterminate)")
+    } else {
+        (
+            "intrinsic",
+            "at least 50% (historically labelled 'intrinsic')",
+        )
+    }
+}
+
 pub fn compute(input: &FeureaInput) -> Result<FeureaOutcome, CalcError> {
+    report(input).map(|(outcome, _)| outcome)
+}
+
+fn report(input: &FeureaInput) -> Result<(FeureaOutcome, String), CalcError> {
     for (name, value) in [
         ("urine_urea", input.urine_urea),
         ("plasma_urea", input.plasma_urea),
@@ -96,48 +117,43 @@ pub fn compute(input: &FeureaInput) -> Result<FeureaOutcome, CalcError> {
         ));
     }
 
-    let (category, meaning) = if feurea > 100.0 {
-        (
-            "check_inputs",
-            "above 100%; check the units and that samples are paired. No clinical classification is given",
-        )
-    } else if feurea < 35.0 {
-        ("pre_renal", "consistent with pre-renal aetiology")
-    } else if feurea < 50.0 {
-        (
-            "indeterminate",
-            "indeterminate; clinical context and trend are required",
-        )
-    } else {
-        (
-            "intrinsic",
-            "consistent with intrinsic renal failure (e.g. acute tubular necrosis)",
-        )
-    };
-
+    let feurea = at_cutoff(feurea, LOW, HIGH);
+    let (category, meaning) = band(feurea);
+    let display = display_percent(feurea, 1, band);
     let interpretation = format!(
-        "FEUrea {feurea:.1}% - {meaning}. FEUrea is less affected by loop and thiazide diuretics than FENa; it can still be affected by severe volume depletion and some drugs."
+        "FEUrea {display}% - {meaning}. FEUrea alone cannot establish the cause of acute kidney injury. \
+Loop diuretics can shift FEUrea across 35%."
     );
 
-    Ok(FeureaOutcome {
+    let outcome = FeureaOutcome {
         feurea_percent: feurea,
         category,
         interpretation,
-    })
+    };
+    Ok((outcome, display))
 }
 
 pub fn build_response(input: &FeureaInput) -> Result<CalculationResponse, CalcError> {
-    let o = compute(input)?;
+    let (o, display) = report(input)?;
     let mut working = Map::new();
     working.insert("category".into(), json!(o.category));
-    working.insert(
-        "feurea_percent".into(),
-        json!(format!("{:.1}", o.feurea_percent)),
-    );
+    working.insert("result_unit".into(), json!("%"));
+    working.insert("feurea_percent".into(), json!(display));
+    let assumed = match (input.urine_creatinine_unit, input.urine_urea_unit) {
+        (None, None) => Some(
+            "Matching creatinine units and matching urea units (both urea or both urea nitrogen)",
+        ),
+        (None, _) => Some("Matching urine and plasma creatinine units"),
+        (_, None) => Some("Matching urea units (both urea or both urea nitrogen)"),
+        _ => None,
+    };
+    if let Some(assumption) = assumed {
+        working.insert("unit_assumption".into(), json!(assumption));
+    }
 
     Ok(CalculationResponse {
         calculator: NAME.to_string(),
-        result: json!(format!("{:.1}", o.feurea_percent)),
+        result: json!(display),
         interpretation: o.interpretation,
         working,
         reference: REFERENCE.to_string(),
@@ -154,7 +170,7 @@ impl Calculator for Feurea {
         "FEUrea (Fractional Excretion of Urea)"
     }
     fn description(&self) -> &'static str {
-        "Differentiates pre-renal from intrinsic renal failure using urine and plasma urea and creatinine; more reliable than FENa in diuretic-treated patients."
+        "Calculates fractional renal excretion of urea from paired urea and creatinine measurements. Loop diuretics can change FEUrea."
     }
     fn reference(&self) -> &'static str {
         REFERENCE
@@ -180,10 +196,10 @@ impl Calculator for Feurea {
                 "plasma_creatinine_unit": unit_schema(&CreatinineUnit::FACTORS, "Unit as reported for plasma creatinine. Omit both creatinine units only for a matched-unit pair."),
                 "urine_urea_unit": unit_schema(&UreaUnit::FACTORS, "Unit as reported for urine urea or urine urea nitrogen. Omit both urea units only for a matched-unit pair."),
                 "plasma_urea_unit": unit_schema(&UreaUnit::FACTORS, "Unit as reported for plasma urea or blood urea nitrogen. Omit both urea units only for a matched-unit pair."),
-                "urine_urea": { "type": "number", "exclusiveMinimum": 0, "description": "Urine urea (any unit, must match plasma_urea unit)" },
-                "plasma_urea": { "type": "number", "exclusiveMinimum": 0, "description": "Plasma/serum urea (same unit as urine_urea)" },
-                "urine_creatinine": { "type": "number", "exclusiveMinimum": 0, "description": "Urine creatinine (any unit, must match plasma_creatinine unit)" },
-                "plasma_creatinine": { "type": "number", "exclusiveMinimum": 0, "description": "Plasma/serum creatinine (same unit as urine_creatinine)" }
+                "urine_urea": { "type": "number", "exclusiveMinimum": 0, "description": "Urine urea or urea nitrogen. Supply both urea units if they differ." },
+                "plasma_urea": { "type": "number", "exclusiveMinimum": 0, "description": "Plasma urea or urea nitrogen. Supply both urea units if they differ." },
+                "urine_creatinine": { "type": "number", "exclusiveMinimum": 0, "description": "Urine creatinine. Supply both creatinine units if they differ." },
+                "plasma_creatinine": { "type": "number", "exclusiveMinimum": 0, "description": "Plasma creatinine. Supply both creatinine units if they differ." }
             }
         })
     }

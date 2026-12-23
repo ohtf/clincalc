@@ -509,7 +509,7 @@ export default function App() {
 
   const q = query.trim().toLowerCase();
   // An exact calculator name takes precedence over mentions in other
-  // descriptions (for example FEUrea's comparison with FENa).
+  // descriptions.
   const exact = calcs?.find((c) => c.name === q);
   const filtered = exact ? [exact] : (calcs ?? []).filter((c) => {
     if (!q) return true;

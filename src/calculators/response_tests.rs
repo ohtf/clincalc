@@ -109,6 +109,19 @@ fn explicit_nulls_cannot_select_a_different_calculation() {
         "urine_creatinine":15,"plasma_creatinine":100,
         "urine_creatinine_unit":null,"plasma_creatinine_unit":null});
     rejects("fena", sodium.clone());
+    let mut matching = sodium.clone();
+    matching
+        .as_object_mut()
+        .unwrap()
+        .retain(|_, v| !v.is_null());
+    let legacy = run("fena", matching);
+    assert_eq!(legacy.result, "47.62");
+    assert!(
+        legacy.working["unit_assumption"]
+            .as_str()
+            .unwrap()
+            .contains("creatinine")
+    );
     sodium["urine_creatinine_unit"] = json!("mmol_l");
     sodium["plasma_creatinine_unit"] = json!("umol_l");
     assert_eq!(run("fena", sodium).result, "0.05");
@@ -118,6 +131,16 @@ fn explicit_nulls_cannot_select_a_different_calculation() {
         "urine_creatinine_unit":"mmol_l","plasma_creatinine_unit":"umol_l",
         "urine_urea_unit":null,"plasma_urea_unit":null});
     rejects("feurea", urea.clone());
+    let mut matching = urea.clone();
+    matching
+        .as_object_mut()
+        .unwrap()
+        .retain(|_, v| !v.is_null());
+    let legacy = run("feurea", matching);
+    assert_eq!(legacy.result, "21.4");
+    let assumption = legacy.working["unit_assumption"].as_str().unwrap();
+    assert!(assumption.contains("urea nitrogen"));
+    assert!(!assumption.contains("creatinine"));
     urea["urine_urea_unit"] = json!("mmol_l");
     urea["plasma_urea_unit"] = json!("urea_nitrogen_mg_dl");
     assert_eq!(run("feurea", urea).result, "60.0");
@@ -359,6 +382,89 @@ fn protein_ratio_keeps_units_on_globulin_and_preserves_the_display_band() {
         json!({"total_protein":70,"albumin":69.999,"unit":"g/L"}),
     );
     assert_eq!(r.working["globulin"], 0.001);
+}
+
+#[test]
+fn fractional_excretion_preserves_the_band_and_percentage_in_copies() {
+    // H002/H008/H013: urine creatinine in mmol/L, plasma in µmol/L.
+    // FENa = urine sodium / 70 and FEUrea = urine urea / 4 here.
+    let check = |name: &str, input: Value, expected: &str, category: &str| {
+        let r = run(name, input.clone());
+        assert_eq!(r.result, expected, "{input}");
+        assert_eq!(r.working[&format!("{name}_percent")], expected);
+        assert_eq!(r.working["category"], category);
+        assert!(!r.working.contains_key("unit_assumption"));
+        assert!(r.interpretation.contains(&format!("{expected}%")));
+        assert!(r.interpretation.contains("diuretics"));
+        assert!(r.interpretation.contains("cannot establish the cause"));
+        assert!(
+            r.to_summary_text(&input)
+                .contains(&format!("\nResult: {expected} %\n"))
+        );
+    };
+    for (urine, result, category) in [
+        (0.07, "0.001", "pre_renal"),
+        (69.93, "0.999", "pre_renal"),
+        (70.0, "1.00", "indeterminate"),
+        (140.0, "2.00", "indeterminate"),
+        (140.07, "2.001", "intrinsic"),
+        (7000.07, "100.001", "check_inputs"),
+    ] {
+        check(
+            "fena",
+            json!({"urine_sodium":urine,"plasma_sodium":140,
+            "urine_creatinine":10,"plasma_creatinine":200,
+            "urine_creatinine_unit":"mmol_l","plasma_creatinine_unit":"umol_l"}),
+            result,
+            category,
+        );
+    }
+    for (urine, result, category) in [
+        (0.04, "0.01", "pre_renal"),
+        (139.96, "34.99", "pre_renal"),
+        (140.0, "35.0", "indeterminate"),
+        (199.96, "49.99", "indeterminate"),
+        (200.0, "50.0", "intrinsic"),
+        (400.04, "100.01", "check_inputs"),
+    ] {
+        check(
+            "feurea",
+            json!({"urine_urea":urine,"plasma_urea":28,
+            "urine_urea_unit":"mmol_l","plasma_urea_unit":"urea_nitrogen_mg_dl",
+            "urine_creatinine":10,"plasma_creatinine":250,
+            "urine_creatinine_unit":"mmol_l","plasma_creatinine_unit":"umol_l"}),
+            result,
+            category,
+        );
+    }
+}
+
+#[test]
+fn fractional_excretion_recognises_exact_decimal_cutoffs_after_conversion() {
+    // Rounding the products in binary can move a decimal result just
+    // across a boundary even before choosing display precision.
+    for (sodium, urine_cr, result) in [(75.6, 2.7, "1.00"), (39.2, 0.7, "2.00")] {
+        let r = run(
+            "fena",
+            json!({"urine_sodium":sodium,"plasma_sodium":140,
+            "urine_creatinine":urine_cr,"plasma_creatinine":50,
+            "urine_creatinine_unit":"mmol_l","plasma_creatinine_unit":"umol_l"}),
+        );
+        assert_eq!(r.working["category"], "indeterminate");
+        assert_eq!(r.result, result);
+    }
+    for (plasma_cr, result, category) in
+        [(161, "35.0", "indeterminate"), (230, "50.0", "intrinsic")]
+    {
+        let r = run(
+            "feurea",
+            json!({"urine_urea":350,"plasma_urea":10,
+            "urine_creatinine":16.1,"plasma_creatinine":plasma_cr,
+            "urine_creatinine_unit":"mmol_l","plasma_creatinine_unit":"umol_l"}),
+        );
+        assert_eq!(r.working["category"], category);
+        assert_eq!(r.result, result);
+    }
 }
 
 #[test]

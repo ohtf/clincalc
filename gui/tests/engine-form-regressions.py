@@ -321,7 +321,7 @@ def navigation(page, base):
     expect(page.locator("main")).to_be_focused()
     expect(page.locator(".score-value")).to_have_text("4")
     expect(page).to_have_url(f"{base}/")
-    for term in ("renal", "acute kidney injury"):
+    for term in ("renal", "creatinine", "acute kidney injury"):
         search.fill(term)
         expect(catalogue.locator('a[href="#fena"]')).to_be_visible()
         expect(catalogue.locator('a[href="#feurea"]')).to_be_visible()
@@ -1029,6 +1029,11 @@ def run(page, base):
     assert data["urine_creatinine_unit"] == "mmol_l"
     assert data["plasma_creatinine_unit"] == "umol_l"
     python_example(page, data)
+    fill({"Urine sodium": "69.93", "Plasma sodium": "140", "Urine creatinine": "10", "Plasma creatinine": "200"})
+    expect(state.locator(".score-value")).to_have_text("0.999")
+    expect(summary).to_have_value(re.compile(r"^FENa 0\.999%"))
+    expect(summary).to_have_value(re.compile("cannot establish the cause"))
+    expect(summary).not_to_have_value(re.compile("Consider FEUrea"))
 
     goto("feurea")
     fill({"Urine urea": "100", "Plasma urea": "28", "Urine creatinine": "10", "Plasma creatinine": "250"})
@@ -1037,6 +1042,14 @@ def run(page, base):
     choose("Urine creatinine unit", "mmol/L")
     choose("Plasma creatinine unit", "µmol/L")
     expect(state.locator(".score-value")).to_have_text("25.0")
+    fill({"Urine urea": "139.96"})
+    expect(state.locator(".score-value")).to_have_text("34.99")
+    expect(summary).to_have_value(re.compile(r"^FEUrea 34\.99%"))
+    expect(summary).to_have_value(re.compile("Loop diuretics"))
+    expect(summary).not_to_have_value(re.compile("less affected"))
+    fill({"Urine urea": "140"})
+    expect(state.locator(".score-value")).to_have_text("35.0")
+    expect(summary).to_have_value(re.compile("indeterminate"))
 
     goto("map")
     fill({"Systolic BP": "90", "Diastolic BP": "52.485"})

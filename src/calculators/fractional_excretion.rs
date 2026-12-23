@@ -68,3 +68,34 @@ pub(super) fn align_pair(
 pub(super) fn unit_schema(factors: &[(&str, f64)], description: &str) -> Value {
     json!({ "type": "string", "enum": factors.iter().map(|(unit, _)| *unit).collect::<Vec<_>>(), "description": description })
 }
+
+/// Converting the samples and forming the ratio can move an exact decimal
+/// cutoff by a few floating-point steps. Correct only that small interval,
+/// before classification. Both calculations flag values above 100%.
+pub(super) fn at_cutoff(percent: f64, low: f64, high: f64) -> f64 {
+    for cutoff in [low, high, 100.0] {
+        if (percent - cutoff).abs() <= 4.0 * f64::EPSILON * cutoff {
+            return cutoff;
+        }
+    }
+    percent
+}
+
+/// Preserve the existing fixed-decimal strings unless they change the
+/// reporting group, hide a unit warning or turn a positive value into zero.
+pub(super) fn display_percent<T: PartialEq>(
+    percent: f64,
+    places: usize,
+    band: impl Fn(f64) -> T,
+) -> String {
+    let fixed = format!("{percent:.places$}");
+    let Ok(rounded) = fixed.parse::<f64>() else {
+        return percent.to_string();
+    };
+    let shown = super::within_band(percent, rounded, |p| (p > 0.0, band(p)));
+    if shown == rounded {
+        fixed
+    } else {
+        shown.to_string()
+    }
+}
