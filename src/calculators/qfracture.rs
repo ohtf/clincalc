@@ -257,13 +257,14 @@ pub struct QfractureInput {
     pub parental_osteoporosis: bool,
 }
 
-/// The computed outcome: both fracture risks plus the derived BMI.
+/// The computed outcome: both fracture risks plus the derived BMI. Percentages
+/// use one decimal place unless rounding changes the 10% comparison for major
+/// fractures or whether the hip estimate exceeds the broader estimate.
 #[derive(Debug, Clone, PartialEq)]
 pub struct QfractureOutcome {
-    /// 10-year risk of a major osteoporotic fracture, as a percentage rounded to
-    /// one decimal place.
+    /// 10-year risk of a major osteoporotic fracture, as a percentage.
     pub osteoporotic_percent: f64,
-    /// 10-year risk of a hip fracture, as a percentage rounded to one decimal place.
+    /// 10-year risk of a hip fracture, as a percentage.
     pub hip_percent: f64,
     /// The derived BMI (kg/m^2) used in the model.
     pub bmi: f64,
@@ -588,9 +589,20 @@ fn hip_male_raw(i: &QfractureInput, bmi: f64) -> f64 {
     score(survivor10, a)
 }
 
-/// Round a percentage to one decimal place, as QFracture reports.
-fn r1(x: f64) -> f64 {
-    (x * 10.0).round() / 10.0
+/// The NG259 DXA threshold applies to the major fracture estimate alone.
+/// Round both estimates together so the displayed pair also agrees with
+/// the discordance warning, which compares the two unrounded equations.
+fn reported_risks(major: f64, hip: f64) -> (f64, f64) {
+    let comparisons = |m: f64, h: f64| (m >= 10.0, h > m);
+    let expected = comparisons(major, hip);
+    for scale in [10.0, 100.0, 1000.0] {
+        let m = (major * scale).round() / scale;
+        let h = (hip * scale).round() / scale;
+        if comparisons(m, h) == expected {
+            return (m, h);
+        }
+    }
+    (major, hip)
 }
 
 // Broad software plausibility checks, consistent with our adult BMI calculator.
@@ -634,8 +646,7 @@ pub fn compute(input: &QfractureInput) -> Result<QfractureOutcome, CalcError> {
         Sex::Male => (osteoporotic_male_raw(input, bmi), hip_male_raw(input, bmi)),
     };
 
-    let osteoporotic_percent = super::within_band(osteoporotic, r1(osteoporotic), |p| p >= 10.0);
-    let hip_percent = r1(hip);
+    let (osteoporotic_percent, hip_percent) = reported_risks(osteoporotic, hip);
     let discordance = if hip > osteoporotic {
         " The separate hip estimate exceeds the broader fracture estimate. These model outputs are inconsistent; do not combine them."
     } else {
@@ -1036,6 +1047,45 @@ mod tests {
     }
 
     // --- Validation against ClinRisk's original C algorithm -----------------
+
+    #[test]
+    fn displayed_risks_agree_with_the_dxa_threshold_and_discordance_warning() {
+        // H008, H013. ClinRisk Q74 male 2_1 C at 10 years, 170 cm.
+        // Major 9.97389378%, hip 9.97251440%. Rounding the hip risk alone
+        // to one decimal place made it appear higher than the major risk.
+        let mut i = base(71, Sex::Male);
+        i.weight_kg = 71.3;
+        i.care_home = true;
+        i.dementia = true;
+        i.history_of_falls = true;
+        let r = build_response(&i).unwrap();
+        assert_eq!(r.result, 9.97);
+        assert_eq!(r.working["hip_fracture_percent"], 9.97);
+        assert!(r.interpretation.contains("hip fracture 9.97%"));
+        assert!(!r.interpretation.contains("inconsistent"));
+
+        // Major 13.97883988%, hip 14.03279691%. Both round to 14.0%,
+        // concealing the discordance identified by the unrounded values.
+        let mut i = base(90, Sex::Male);
+        i.weight_kg = 56.1;
+        let r = build_response(&i).unwrap();
+        assert_eq!(r.result, 13.98);
+        assert_eq!(r.working["osteoporotic_fracture_percent"], r.result);
+        assert_eq!(r.working["hip_fracture_percent"], 14.03);
+        assert!(r.interpretation.contains("hip fracture 14.03%"));
+        assert!(r.interpretation.contains("inconsistent"));
+    }
+
+    #[test]
+    fn rounding_preserves_both_comparisons_even_for_near_ties() {
+        for major in [9.99999, 9.999, 10.0, 10.001] {
+            for hip in [major - 0.00001, major, major + 0.00001] {
+                let (m, h) = reported_risks(major, hip);
+                assert_eq!(m >= 10.0, major >= 10.0);
+                assert_eq!(h > m, hip > major);
+            }
+        }
+    }
 
     #[test]
     fn individual_predictors_match_all_four_clinrisk_equations() {

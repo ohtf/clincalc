@@ -703,6 +703,22 @@ def interpretation_safety(page, base):
     expect(summary).to_have_value(re.compile("advises against risk scoring"))
     expect(state).to_contain_text("Outside NICE risk scoring")
 
+    # H008, H013: the summary and both tiles must retain the engine's precision.
+    page.goto(f"{base}/#qfracture")
+    for group in ("Ethnicity", "Smoking", "Alcohol", "Diabetes status", "Sex"):
+        form.get_by_role("radiogroup", name=group, exact=True).get_by_role("radio").first.check()
+    fill({"Age": 90, "Height": 170, "Weight": 56.1})
+    expect(state.locator(".score-value")).to_have_text("13.98")
+    expect(state).to_contain_text("Hip fracture, 10 years: 14.03%")
+    expect(summary).to_have_value(re.compile(r"^QFracture-2012: .*13\.98%, hip fracture 14\.03%.*inconsistent", re.S))
+    fill({"Age": 71, "Weight": 71.3})
+    for label in ("History of falls", "Dementia", "Resident of a care or nursing home"):
+        form.get_by_text(label, exact=True).click()
+    expect(state.locator(".score-value")).to_have_text("9.97")
+    expect(state).to_contain_text("Hip fracture, 10 years: 9.97%")
+    expect(summary).to_have_value(re.compile(r"^QFracture-2012: .*9\.97%, hip fracture 9\.97%"))
+    expect(summary).not_to_have_value(re.compile("inconsistent"))
+
     page.goto(f"{base}/#lund_browder")
     fill({"Age": 2, "Head": 1})
     form.get_by_role("button", name="Mark empty regions unburned (0)").click()

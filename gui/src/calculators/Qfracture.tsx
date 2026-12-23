@@ -320,14 +320,14 @@ function QfractureCalculator() {
       details={(r) => (
         <Facts
           items={[
-            ["Hip fracture, 10 years", `${fmt(r.working.hip_fracture_percent)}%`],
+            ["Hip fracture, 10 years", `${asText(r.working.hip_fracture_percent)}%`],
             ["BMI used", `${fmt(r.working.bmi)} kg/m²`],
           ]}
         />
       )}
       summary={(r) =>
         summaryText({
-          heading: `QFracture-2012: 10-year risk of major osteoporotic fracture ${asText(r.result)}%, hip fracture ${fmt(r.working.hip_fracture_percent)}%`,
+          heading: `QFracture-2012: 10-year risk of major osteoporotic fracture ${asText(r.result)}%, hip fracture ${asText(r.working.hip_fracture_percent)}%`,
           interpretation: r.interpretation,
           findingsTitle: "Inputs",
           findings: [

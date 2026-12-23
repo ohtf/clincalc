@@ -13,9 +13,13 @@ The starting point was the [hazard log](HAZARD-LOG.md): eligibility (H003), defa
 
 ### Verification on 22 December
 
-The corrections are in `0adbcf2d391b81bbb2ce74ec2d2814fe193f2f88`. Use the revision when reproducing the checks. This unreleased build still reports version 0.6.1. Formatting, Clippy and Rust tests passed with the default features, no default features, each of `cli`, `mcp` and `audit-references` separately, and all features. The all-features run passed 1,707 tests with one ignored CLI documentation example. The browser build and Playwright suite passed. The focused interpretation checks also passed at 390, 820 and 1,400 pixels, including the expected rejection of an impossible heparin decrease. A separate scan of all 160 routes found no ready result in an untouched form. This check only covers the initial state.
+The initial corrections are in `0adbcf2d391b81bbb2ce74ec2d2814fe193f2f88`. Use that revision to reproduce the 22 December checks. This unreleased build still reports version 0.6.1. Formatting, Clippy and Rust tests passed with the default features, no default features, each of `cli`, `mcp` and `audit-references` separately, and all features. The all-features run passed 1,707 tests with one ignored CLI documentation example. The browser build and Playwright suite passed. The focused interpretation checks also passed at 390, 820 and 1,400 pixels, including the expected rejection of an impossible heparin decrease. A separate scan of all 160 routes found no ready result in an untouched form. This check only covers the initial state.
 
 The register below matches the v0.6.1 active names exactly once. The corrections affect 41 calculators: 31 engine modules and another ten through forms alone. The screening of the other 119 is recorded by outstanding review question.
+
+### Review on 23 December
+
+[PR #199](https://github.com/ohtf/clincalc/pull/199) adds two QFracture cases checked against the [ClinRisk Q74 male 2_1 C functions](https://github.com/nhsland/clinrisk-modules/tree/8145002092a54cb3b37d4e2631b228921fa6f9a7/qFracture/c) at ten years. Both use height 170 cm, white or unstated ethnicity, no smoking or alcohol and no other risk factors beyond those stated. At age 71 and 71.3 kg with care home residence, dementia and falls, the estimates were 9.973894% for major fracture and 9.972514% for hip fracture. The initial correction displayed 9.97% and 10%, reversing their order. At age 90 and 56.1 kg without those factors, 13.978840% and 14.032797% both displayed as 14% despite the warning. The engine now rounds the pair together to preserve the 10% major fracture threshold and the comparison behind the warning. The form and summary keep that precision. The equations are unchanged.
 
 ## Findings and evidence
 
