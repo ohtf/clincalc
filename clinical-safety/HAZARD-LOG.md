@@ -21,7 +21,7 @@ hazards:
     date-closed:
   - id: H002
     description: "Input unit or scale mismatch - a value is supplied in a different unit from the one the calculator expects and is scored on the raw number"
-    cause: "Ambiguous units at the library boundary (e.g. creatinine µmol/L vs mg/dL, glucose mmol/L vs mg/dL, weight kg vs lb, age years vs months); caller passes a value in local units; schema unit not read"
+    cause: "Ambiguous or unnamed measurements at the library boundary (e.g. creatinine µmol/L vs mg/dL, glucose mmol/L vs mg/dL, weight kg vs lb, age years vs months); caller passes a value in local units; schema unit not read"
     effect: "A physiologically valid but unit-wrong value produces a confident, wrong score with no error raised"
     severity: 2
     likelihood: 3
@@ -57,12 +57,13 @@ hazards:
     date-closed:
   - id: H004
     description: "An unassessed finding is treated as absent or zero"
-    cause: "Deserialisation defaults or an untouched form supplies false for unknown findings, even when the JSON key is required"
+    cause: "An untouched form or a deserialisation default supplies false for an unknown finding. An array can assign observations by position. An object with a null value can be read as a named choice."
     effect: "A plausible result or recommendation prompts inappropriate reassurance, imaging or treatment"
     severity: 2
     likelihood: 3
     risk: high
     controls:
+      - C005
       - C009
       - C010
       - C025
@@ -98,6 +99,7 @@ hazards:
     likelihood: 3
     risk: medium
     controls:
+      - C006
       - C013
       - C014
       - C015
@@ -234,12 +236,12 @@ hazards:
     evidence: "./interpretation-review.md"
   - id: H014
     description: "A dose or rate is applied in the wrong treatment phase"
-    cause: "Incomplete adjustment inputs trigger an initial dose, or a copied rate loses the required hold, timing or prior treatment context"
+    cause: "Unnamed or incomplete adjustment inputs trigger an initial dose, or a copied rate loses the required hold, timing or prior treatment context"
     effect: "Repeat heparin bolus, premature restart or excess fluid administration could cause major bleeding, fluid overload or death"
     severity: null
     likelihood: null
     risk: null
-    controls: [C007, C013, C024, C026]
+    controls: [C005, C007, C013, C014, C024, C026]
     residual-severity: null
     residual-likelihood: null
     residual-risk: null
@@ -260,9 +262,9 @@ controls:
   - id: C004
     description: "The CLI and hosts expose JSON Schema types, descriptions and constraints. Units may be encoded in names or prose."
   - id: C005
-    description: "Strongly-typed Input structs (serde::Deserialize with deny_unknown_fields) reject wrong-shape and unknown input at the boundary; malformed, misspelled, or wrong-type input returns CalcError::InvalidInput rather than being silently ignored or coerced. A registry test enforces this for every closed schema."
+    description: "JSON dispatch requires named objects and rejects object encodings of string choices. Registry tests check top-level and nested object positions and unknown keys on closed schemas. Direct Serde deserialisation bypasses the shape checks. Other schema constraints require separate verification."
   - id: C006
-    description: "Review the units stated in documentation and forms against primary sources. Complete coverage has yet to be checked."
+    description: "Review input and result units against sources. Tests cover selected conversions and displays, including concentration units for globulin and a dimensionless A/G ratio. Complete coverage has yet to be checked."
   - id: C007
     description: "Range and eligibility checks vary by calculator. Examples include age limits, PERC pretest probability and NYHA cardiac disease. Check schema limits against runtime behaviour."
   - id: C008
@@ -348,9 +350,9 @@ controls:
 | H001 | Incorrect scoring logic vs cited primary source | 2 | 3 | HIGH | C001, C002, C003 | LOW | Open |
 | H002 | Input unit / scale mismatch scored on raw number | 2 | 3 | HIGH | C004, C005, C006 | MEDIUM | Open |
 | H003 | Out-of-range / implausible / out-of-population input accepted and scored | 3 | 3 | MEDIUM | C005, C007, C008 | LOW | Open |
-| H004 | Unassessed finding treated as absent or zero | 2 | 3 | HIGH | C009, C010, C025 | MEDIUM | Open |
+| H004 | Unassessed finding treated as absent or zero | 2 | 3 | HIGH | C005, C009, C010, C025 | MEDIUM | Open |
 | H005 | Wrong calculator selected (identity confusion) | 2 | 4 | MEDIUM | C011, C012 | LOW | Open |
-| H006 | Naked result copied without interpretation / inputs | 3 | 3 | MEDIUM | C013, C014, C015 | MEDIUM | Open |
+| H006 | Naked result copied without interpretation / inputs | 3 | 3 | MEDIUM | C006, C013, C014, C015 | MEDIUM | Open |
 | H007 | Guideline drift - engine computes superseded algorithm | 2 | 4 | MEDIUM | C016, C017 | LOW | Open |
 | H008 | Rounding / boundary error at a decision threshold | 2 | 4 | MEDIUM | C018, C019 | LOW | Open |
 | H009 | Model estimate mistaken for a direct measurement despite poor individual agreement | 3 | 3 | MEDIUM | C013, C015, C020 | MEDIUM | Open |
@@ -358,7 +360,7 @@ controls:
 | H011 | Muscle-quantity threshold classification mistaken for a standalone sarcopenia diagnosis or exclusion | 3 | 3 | MEDIUM | C013, C015, C022 | MEDIUM | Open |
 | H012 | Exploratory protein-intake breakpoint mistaken for a validated target range, individual requirement, or safety ceiling | 3 | 3 | MEDIUM | C003, C007, C013, C023 | MEDIUM | Open |
 | H013 | Correct score with unsupported interpretation or action | Pending | Pending | Pending | C013, C016, C017, C024 | Pending | Open |
-| H014 | Dose or rate applied in the wrong treatment phase | Pending | Pending | Pending | C007, C013, C024, C026 | Pending | Open |
+| H014 | Dose or rate applied in the wrong treatment phase | Pending | Pending | Pending | C005, C007, C013, C014, C024, C026 | Pending | Open |
 
 ## Controls
 
@@ -368,8 +370,8 @@ controls:
 | C002 | Published, independently derived and synthetic cases; coverage by published examples unverified |
 | C003 | `license()` mandatory with http(s) evidence URL; registry test rejects calculators lacking it |
 | C004 | JSON Schema types, descriptions and constraints; units may be in names or prose |
-| C005 | Typed `Input` structs reject wrong-shape and unknown input; a registry test enforces closed schemas; `CalcError::InvalidInput` surfaced, no silent ignore/coercion |
-| C006 | Review expected units in documentation and forms against sources; coverage unverified |
+| C005 | [JSON dispatch](../src/calculators/mod.rs) checks named objects and choice representations. [Registry tests](../src/lib.rs) check object positions and unknown keys. Direct Serde calls bypass the shape checks. |
+| C006 | Verify units against sources. [A/G cases](../src/calculators/response_tests.rs) cover g/L, g/dL and the dimensionless ratio. Other conversions and displays need review. |
 | C007 | Calculator-specific limits and context checks, including PERC and NYHA; verify schema and runtime behaviour |
 | C008 | Enum and boolean constraints; numeric bounds vary and need runtime checks |
 | C009 | Definitions for selected predicates; booleans cannot establish that a finding was assessed |

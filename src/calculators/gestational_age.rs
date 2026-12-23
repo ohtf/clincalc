@@ -262,9 +262,10 @@ impl Calculator for GestationalAge {
         })
     }
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: GestationalAgeInput = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_with_nested_objects(
+            input,
+            &["last_menstrual_period", "reference_date"],
+        )?)
     }
 }
 

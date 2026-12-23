@@ -119,11 +119,7 @@ impl Calculator for ProprietaryCalculator {
     }
 
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        if !input.is_object() {
-            return Err(CalcError::InvalidInput("expected an object".into()));
-        }
-        let _: NoInput = serde_json::from_value(input.clone())
-            .map_err(|error| CalcError::InvalidInput(error.to_string()))?;
+        crate::calculators::parse_object::<NoInput>(input)?;
 
         let mut working = Map::new();
         working.insert("status".into(), json!("unavailable-proprietary"));
@@ -184,11 +180,7 @@ impl Calculator for SafetyUnavailableCalculator {
     }
 
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        if !input.is_object() {
-            return Err(CalcError::InvalidInput("expected an object".into()));
-        }
-        let _: NoInput = serde_json::from_value(input.clone())
-            .map_err(|error| CalcError::InvalidInput(error.to_string()))?;
+        crate::calculators::parse_object::<NoInput>(input)?;
 
         let mut working = Map::new();
         working.insert("status".into(), json!("unavailable-clinical-safety"));
@@ -251,11 +243,7 @@ impl Calculator for RightsReviewUnavailableCalculator {
     }
 
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        if !input.is_object() {
-            return Err(CalcError::InvalidInput("expected an object".into()));
-        }
-        let _: NoInput = serde_json::from_value(input.clone())
-            .map_err(|error| CalcError::InvalidInput(error.to_string()))?;
+        crate::calculators::parse_object::<NoInput>(input)?;
 
         let mut working = Map::new();
         working.insert("status".into(), json!("unavailable-rights-review"));

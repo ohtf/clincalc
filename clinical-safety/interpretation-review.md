@@ -11,7 +11,7 @@ The starting point was the [hazard log](HAZARD-LOG.md): eligibility (H003), defa
 3. Prioritise plausible serious harm and claims that depend on information the calculator does not collect. Compare selected claims with the source population, version, endpoint, time horizon, exclusions and guideline pathway. Use only synthetic cases. Look for counterexamples, including low totals with a single dangerous finding, agreement at the wrong threshold and changes of meaning between fields and copy text.
 4. Re-run cases through the engine and affected browser paths. Tests in the [calculator modules](../src/calculators/), [shared JSON cases](../src/calculators/response_tests.rs) and [Playwright suite](../gui/tests/engine-form-regressions.py) protect the selected behaviours. Run `cargo test`, `s/web-build` and `python3 gui/tests/engine-form-regressions.py gui/dist-web`. The [earlier engineering review](engine-findings-review.md) records separate equation and mutation evidence. Neither mutation detection nor an absence of keyword hits establishes clinical validity.
 
-The register below covers each of the 160 active v0.6.1 names once. Calculator-specific changes affect 42 entries: 32 engine modules and another ten through forms alone. Shared changes to rounding, output headings and clipboard provenance also apply outside those 42. The remaining 118 entries are grouped by outstanding review question.
+The register below covers each of the 160 active v0.6.1 names once. Calculator-specific changes affect 42 entries: 32 engine modules and another ten through forms alone. This count excludes shared changes to JSON dispatch, rounding, output headings and clipboard provenance. The remaining 118 entries are grouped by outstanding review question.
 
 ### Verification on 22 December
 
@@ -61,6 +61,8 @@ These are checks of individual claims. They do not establish that every criterio
 | `acmi`, `alvarado`, `canadian_cspine`, `canadian_ct_head`, `glasgow_imrie`, `kocher_criteria`, `ottawa_ankle`, `ottawa_knee`, `ranson`, `rosier` | Untouched forms generated results. | Form changes only. Clinical accuracy of these ten rules was not established here. |
 
 ## Shared checks and saved results
+
+**JSON inputs (C005):** v0.6.1 accepted `[80]` as a heparin request and returned an initial bolus of 6,400 units and a rate of 1,440 units/h. It also accepted positional findings, dates and PASI regions. In the [NIHSS example](../examples/nihss.json), replacing the dysarthria observation with `{"normal":null}` silently scored it as normal. The [shared parser](../src/calculators/mod.rs) requires field names and rejects objects in place of string choices, including in lists and nested fields. Lists of questionnaire responses, medications and evidence remain valid. These controls cover `calculate` and `calculate_for`. Hosts deserialising directly into Rust structs must check the input contract themselves. Reconstruct invalid requests from the source observations. Never guess the meaning of a value from its position.
 
 The ten forms in the final row plus HAS-BLED, NEXUS and both Wells forms previously emitted results on opening. Confirmation now covers these 14 and nine more where basic entries could complete an unreviewed checklist: Caprini, Centor, both AF stroke scores, CHALICE, Charlson, Padua, PSI/PORT and TIMI. A different input or reset invalidates confirmation. No blanket assurance extends to other partial forms or to callers that supply defaults directly. A checkbox cannot establish a clinical assessment occurred.
 

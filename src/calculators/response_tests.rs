@@ -22,6 +22,70 @@ fn rejects(name: &str, input: Value) {
     );
 }
 
+#[test]
+fn positional_values_cannot_supply_named_observations() {
+    // H002/H004/H014: these lengths and types match the field declarations.
+    // Without a shape check, [80] yields an initial heparin bolus.
+    rejects("heparin_nomogram", json!([80]));
+    rejects("heparin_nomogram", json!([80, 1.1, 18]));
+    rejects("centor", json!([25, false, true, false, true, true]));
+    rejects("nexus", json!([false, false, false, false, false]));
+    rejects("curb65", json!([false, 5, 16, 120, 80, 40]));
+
+    // Vectors of answers and medication lists remain valid in named fields.
+    assert_eq!(run("gad7", json!({"responses":[0,0,0,0,0,0,0]})).result, 0);
+    run("acmi", json!({"medications":[]}));
+}
+
+#[test]
+fn nested_objects_also_require_field_names() {
+    let dates = json!({
+        "last_menstrual_period":{"year":2026,"month":1,"day":2},
+        "reference_date":{"year":2026,"month":2,"day":1}
+    });
+    assert_eq!(run("gestational_age", dates.clone()).result, "4w2d");
+    for field in ["last_menstrual_period", "reference_date"] {
+        let mut input = dates.clone();
+        input[field] = json!([2026, 1, 2]);
+        rejects("gestational_age", input);
+    }
+    let regions: Value = serde_json::from_str(include_str!("../../examples/pasi.json")).unwrap();
+    run("pasi", regions.clone());
+    for field in ["head_and_neck", "upper_limbs", "trunk", "lower_limbs"] {
+        let mut input = regions.clone();
+        input[field] = json!([1, 2, 2, 1]);
+        rejects("pasi", input);
+    }
+    let mut stroke: Value =
+        serde_json::from_str(include_str!("../../examples/nihss.json")).unwrap();
+    stroke["unscored_explanations"] = Value::Null;
+    run("nihss", stroke.clone());
+    stroke["unscored_explanations"] = json!([null, null, null, null, null, null]);
+    rejects("nihss", stroke);
+}
+
+#[test]
+fn null_under_an_enum_name_is_not_an_observation() {
+    // H002/H004: Serde can read {"normal": null} as the string "normal".
+    let mut stroke: Value =
+        serde_json::from_str(include_str!("../../examples/nihss.json")).unwrap();
+    stroke["dysarthria"] = json!("normal");
+    assert_eq!(run("nihss", stroke.clone()).result, 8);
+    stroke["dysarthria"] = json!({"normal": null});
+    rejects("nihss", stroke);
+
+    rejects("acmi", json!({"medications": [{"amantadine": null}]}));
+    rejects(
+        "ag_ratio",
+        json!({"total_protein": 70, "albumin": 35, "unit": {"g/L": null}}),
+    );
+    rejects(
+        "oxygenation_index",
+        json!({"mean_airway_pressure_cm_h2o": 12, "fio2_fraction": 0.5,
+               "pao2": {"value": 60, "unit": {"kpa": null}}}),
+    );
+}
+
 // Build a complete request for scores with a checklist of binary findings.
 // A misspelled or removed field must fail rather than create a new JSON key.
 fn checklist(name: &str, present: &[&str]) -> Value {

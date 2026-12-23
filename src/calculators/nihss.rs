@@ -958,9 +958,10 @@ impl Calculator for Nihss {
     }
 
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: NihssInput = serde_json::from_value(input.clone())
-            .map_err(|error| CalcError::InvalidInput(error.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_with_nested_objects(
+            input,
+            &["unscored_explanations"],
+        )?)
     }
 }
 

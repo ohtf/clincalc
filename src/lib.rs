@@ -438,6 +438,58 @@ mod registry_tests {
         }
     }
 
+    /// H002, H003, H004: Serde can read a struct from a sequence in field
+    /// order. An array must fail as an object, even if the length happens
+    /// to be wrong for that particular calculator.
+    #[test]
+    fn every_calculator_requires_a_named_input_object() {
+        use serde_json::json;
+
+        for calc in all() {
+            for input in [
+                json!([]),
+                json!([80]),
+                json!(null),
+                json!(42),
+                json!(false),
+                json!(""),
+            ] {
+                let check = |result: Result<CalculationResponse, CalcError>| {
+                    assert!(
+                        matches!(&result, Err(CalcError::InvalidInput(reason)) if reason.contains("object")),
+                        "{}: expected an object error for {input}, got {result:?}",
+                        calc.name()
+                    );
+                };
+                check(calc.calculate(&input));
+                for &locale in calc.supported_locales() {
+                    check(calc.calculate_for(&input, locale));
+                }
+            }
+        }
+    }
+
+    /// H002/H004: adding an object to a schema also requires a check at
+    /// dispatch, before any unrelated missing field can mask the error.
+    #[test]
+    fn nested_input_objects_reject_positional_arrays() {
+        for calc in all() {
+            let schema = calc.input_schema();
+            for (field, property) in schema["properties"].as_object().unwrap() {
+                if !property["properties"].is_object() {
+                    continue;
+                }
+                let input = serde_json::json!({ (field): [] });
+                let error = calc.calculate(&input).unwrap_err();
+                assert!(
+                    matches!(&error, CalcError::InvalidInput(reason) if reason.contains(field) && reason.contains("object")),
+                    "{}: expected an object error for {field}, got {error}",
+                    calc.name()
+                );
+            }
+        }
+    }
+
     /// Translation availability is a stable, duplicate-free subset of the
     /// bundles compiled into the crate, and always includes source English.
     #[test]

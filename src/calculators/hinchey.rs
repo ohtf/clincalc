@@ -384,9 +384,7 @@ impl Calculator for Hinchey {
     }
 
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: HincheyInput = serde_json::from_value(input.clone())
-            .map_err(|error| CalcError::InvalidInput(error.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 

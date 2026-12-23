@@ -159,9 +159,7 @@ impl Calculator for AaGradient {
             .ok_or_else(|| CalcError::InvalidInput("Expected an input object".into()))?;
         super::blood_gas::convert_kpa(&mut input, "paco2_kpa", "paco2_mm_hg", 10.0, 100.0)?;
         super::blood_gas::convert_kpa(&mut input, "pao2_kpa", "pao2_mm_hg", 20.0, 650.0)?;
-        let parsed: AaGradientInput = serde_json::from_value(Value::Object(input))
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(&Value::Object(input))?)
     }
 }
 

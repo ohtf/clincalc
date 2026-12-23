@@ -384,9 +384,7 @@ impl Calculator for JacksonPollockSkinfold {
             return Err(CalcError::InvalidInput(format!("unknown field `{field}`")));
         }
 
-        let parsed: JacksonPollockSkinfoldInput = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 

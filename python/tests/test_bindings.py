@@ -415,6 +415,11 @@ class TestCalculate:
         with pytest.raises(ValueError, match="invalid input"):
             clincalc.calculate("feverpain", {"fever": "not-a-boolean"})
 
+    @pytest.mark.parametrize("locale", [None, "en"])
+    def test_positional_input_cannot_request_initial_heparin(self, locale):
+        with pytest.raises(ValueError, match="object"):
+            clincalc.calculate("heparin_nomogram", [80], locale=locale)
+
     def test_asrs_scores_six_coded_responses(self):
         result = clincalc.calculate("asrs", {
             "age_at_least_18": True,

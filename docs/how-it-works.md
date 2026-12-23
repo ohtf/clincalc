@@ -54,6 +54,8 @@ pub trait Calculator {
 
 `clincalc::all()` returns every registered calculator; `clincalc::get(name)` resolves one by name. Both are what every surface dispatches through.
 
+Pass external JSON to `calculate` or `calculate_for`. These methods check for named fields, including in nested objects. Direct Serde deserialisation into a Rust `Input` can accept values by position or interpret an object such as `{"normal":null}` as a choice. Use `compute` when you already have typed observations.
+
 **Leaf discipline**: with `default-features = false`, `clincalc` depends only on `serde` and `serde_json` - not on `tokio`, not on a host, not on a network library. The CLI's `clap` / `anyhow` are optional, behind the default `cli` feature, and the leaf build is tested with `--no-default-features`. This is non-negotiable and CI-enforced. It is what makes the calculators trivially auditable and trivially embeddable.
 
 ### The `cli` feature - CLI surface, library module + binary

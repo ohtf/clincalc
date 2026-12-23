@@ -259,9 +259,7 @@ impl Calculator for Barthel {
         json!({ "$schema": "https://json-schema.org/draft/2020-12/schema", "title": "BarthelInput", "type": "object", "additionalProperties": false, "required": ["feeding", "bathing", "grooming", "dressing", "bowels", "bladder", "toilet_use", "transfers", "mobility", "stairs"], "properties": { "feeding": { "type": "string", "enum": ["unable", "needs_help", "independent"] }, "bathing": { "type": "string", "enum": ["dependent", "independent"] }, "grooming": { "type": "string", "enum": ["needs_help", "independent"] }, "dressing": { "type": "string", "enum": ["dependent", "needs_help", "independent"] }, "bowels": { "type": "string", "enum": ["incontinent", "occasional_accident", "continent"] }, "bladder": { "type": "string", "enum": ["incontinent", "occasional_accident", "continent"] }, "toilet_use": { "type": "string", "enum": ["dependent", "needs_help", "independent"] }, "transfers": { "type": "string", "enum": ["unable", "major_help", "minor_help", "independent"] }, "mobility": { "type": "string", "enum": ["immobile", "wheelchair_independent", "walks_with_help", "independent"] }, "stairs": { "type": "string", "enum": ["unable", "needs_help", "independent"] } } })
     }
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: BarthelInput = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 

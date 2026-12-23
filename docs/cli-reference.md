@@ -39,6 +39,8 @@ Locale negotiation is implemented for catalogue and calculator commands, and for
 
 ### `--input <JSON|FILE|->`
 
+Supply a JSON object with named fields, even for a single measurement. Use arrays only for fields that take lists, such as `{"responses":[0,0,0,0,0,0,0]}` for `gad7`. Use strings for named choices. Check `clincalc calc <name> --schema` for units and required fields.
+
 Source of the input JSON. The argument is resolved in this order:
 
 1. `-` reads the whole of standard input.

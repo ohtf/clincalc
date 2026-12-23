@@ -138,6 +138,11 @@ mod tests {
                 .starts_with("input is not valid JSON")
         );
         assert!(calculate("acmi", r#"{"medications":["ibuprofen"]}"#, None).is_err());
+        assert!(
+            calculate("heparin_nomogram", "[80]", None)
+                .unwrap_err()
+                .contains("object")
+        );
     }
 
     #[test]

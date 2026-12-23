@@ -180,9 +180,7 @@ impl Calculator for WintersFormula {
             0.0,
             150.0,
         )?;
-        let parsed: WintersFormulaInput = serde_json::from_value(Value::Object(input))
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(&Value::Object(input))?)
     }
 }
 

@@ -126,14 +126,7 @@ impl Calculator for DailyFluidVolume {
     }
 
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        if !input.is_object() {
-            return Err(CalcError::InvalidInput(
-                "expected an object with named, unit-specific inputs".into(),
-            ));
-        }
-        let parsed: DailyFluidVolumeInput = serde_json::from_value(input.clone())
-            .map_err(|error| CalcError::InvalidInput(error.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 

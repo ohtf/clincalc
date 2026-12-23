@@ -8,11 +8,53 @@
 //! unit struct implementing [`crate::Calculator`]. Register new calculators in
 //! [`crate::all`].
 
+use serde::de::DeserializeOwned;
+use serde_json::Value;
+
+use crate::CalcError;
+
+/// Serde can read structs from positional arrays and unit variants from
+/// objects like `{"normal":null}`. Neither is a valid clinical observation.
+pub(crate) fn parse_object<T: DeserializeOwned>(input: &Value) -> Result<T, CalcError> {
+    parse_with_nested_objects(input, &[])
+}
+
+/// Current schemas allow scalars, lists of scalars and named objects of
+/// scalars. The typed input determines whether omission or null is allowed.
+fn parse_with_nested_objects<T: DeserializeOwned>(
+    input: &Value,
+    object_fields: &[&str],
+) -> Result<T, CalcError> {
+    let fields = input.as_object().ok_or_else(|| {
+        CalcError::InvalidInput("expected a JSON object with named inputs".into())
+    })?;
+    for (field, value) in fields {
+        let expects_object = object_fields.contains(&field.as_str());
+        let unexpected_object = match value {
+            Value::Null => continue,
+            Value::Object(entries) => !expects_object || entries.values().any(Value::is_object),
+            _ if expects_object => {
+                return Err(CalcError::InvalidInput(format!(
+                    "{field} must be an object with named fields"
+                )));
+            }
+            Value::Array(items) => items.iter().any(Value::is_object),
+            _ => false,
+        };
+        if unexpected_object {
+            return Err(CalcError::InvalidInput(format!(
+                "unexpected object in {field}"
+            )));
+        }
+    }
+    T::deserialize(input).map_err(|error| CalcError::InvalidInput(error.to_string()))
+}
+
 /// Match the declared 18-120 input range where used. The upper bound is a
 /// software limit, not evidence of clinical validation at every age.
-fn check_adult_age(age: u8) -> Result<(), crate::calculator::CalcError> {
+fn check_adult_age(age: u8) -> Result<(), CalcError> {
     if !(18..=120).contains(&age) {
-        return Err(crate::calculator::CalcError::InvalidInput(
+        return Err(CalcError::InvalidInput(
             "Age must be between 18 and 120 years for this calculator".into(),
         ));
     }
