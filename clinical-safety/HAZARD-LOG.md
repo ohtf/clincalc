@@ -236,12 +236,12 @@ hazards:
     evidence: "./interpretation-review.md"
   - id: H014
     description: "A dose or rate is applied in the wrong treatment phase"
-    cause: "Unnamed or incomplete adjustment inputs trigger an initial dose, or a copied rate loses the required hold, timing or prior treatment context"
+    cause: "Unnamed or incomplete adjustment inputs trigger an initial dose. A host can drop both observations when cells are empty or column names are wrong. A copied rate can lose the required hold, timing or prior treatment context."
     effect: "Repeat heparin bolus, premature restart or excess fluid administration could cause major bleeding, fluid overload or death"
     severity: null
     likelihood: null
     risk: null
-    controls: [C005, C007, C013, C014, C024, C026]
+    controls: [C005, C007, C010, C013, C014, C024, C026]
     residual-severity: null
     residual-likelihood: null
     residual-risk: null
@@ -272,7 +272,7 @@ controls:
   - id: C009
     description: "Governed definitions document selected predicates. A required boolean alone cannot distinguish an unreviewed default from a confirmed negative."
   - id: C010
-    description: "Reject a missing required observation even when its value can be null. Tests remove each top-level required field from the committed JSON examples. Other calculators and conditional requirements need separate checks."
+    description: "Reject a missing required observation even when its value can be null. Tests remove each top-level required field from the committed JSON examples. Python batch checks selected cells and mapped columns before dispatch. Other calculators and conditional requirements need separate checks."
   - id: C011
     description: "Every calculator has a unique, stable machine name(), a human title(), and a one-line description(); the central tag taxonomy (src/tags.rs) and `clincalc list --tag` support unambiguous selection."
   - id: C012
@@ -304,7 +304,7 @@ controls:
   - id: C025
     description: "Withhold results and copyable text until explicit review on affected forms. Invalidate review on edits and reset. Other hosts and partially completed forms still need assessment."
   - id: C026
-    description: "Require paired heparin adjustment observations, distinguish hold and bolus context, and label historical burn estimates from injury. Hosts must separately establish phase, prior treatment and local protocol. Workflow review outstanding."
+    description: "Require paired heparin adjustment observations and reject missing cells in Python batches. Distinguish hold and bolus context and label historical burn estimates from injury. Hosts must separately establish phase, prior treatment and local protocol. Workflow review outstanding."
 ---
 
 # Hazard Log - clincalc
@@ -360,7 +360,7 @@ controls:
 | H011 | Muscle-quantity threshold classification mistaken for a standalone sarcopenia diagnosis or exclusion | 3 | 3 | MEDIUM | C013, C015, C022 | MEDIUM | Open |
 | H012 | Exploratory protein-intake breakpoint mistaken for a validated target range, individual requirement, or safety ceiling | 3 | 3 | MEDIUM | C003, C007, C013, C023 | MEDIUM | Open |
 | H013 | Correct score with unsupported interpretation or action | Pending | Pending | Pending | C013, C016, C017, C024 | Pending | Open |
-| H014 | Dose or rate applied in the wrong treatment phase | Pending | Pending | Pending | C005, C007, C013, C014, C024, C026 | Pending | Open |
+| H014 | Dose or rate applied in the wrong treatment phase | Pending | Pending | Pending | C005, C007, C010, C013, C014, C024, C026 | Pending | Open |
 
 ## Controls
 
@@ -375,7 +375,7 @@ controls:
 | C007 | Calculator-specific limits and context checks, including PERC and NYHA; verify schema and runtime behaviour |
 | C008 | Enum and boolean constraints; numeric bounds vary and need runtime checks |
 | C009 | Definitions for selected predicates; booleans cannot establish that a finding was assessed |
-| C010 | [Omission tests](../tests/inputs.rs) check top-level required keys in example requests. [Duke-ISCVID](../src/calculators/duke_iscvid.rs) distinguishes omitted temperature from explicit null. |
+| C010 | [Omission tests](../tests/inputs.rs) check top-level required keys. [Duke-ISCVID](../src/calculators/duke_iscvid.rs) distinguishes omitted temperature from explicit null. [Python tests](../python/tests/test_bindings.py) cover missing cells and mapped columns. |
 | C011 | Unique stable `name()`/`title()`/`description()`; central tag taxonomy (`tags.rs`); `clincalc list --tag` |
 | C012 | Docs catalogue (`docs/calculators.md`) + per-calculator reference disambiguate similar scores |
 | C013 | `CalculationResponse.interpretation` + `working` returned with every numeric `result` |
@@ -391,7 +391,7 @@ controls:
 | C023 | Protein intake requires an adult healthy, non-energy-restricted source-context attestation; separates the prudent 2.2 g/kg/day amount from the uncertain breakpoint; retains model and population limits; states that the CI is not a target range and 2.2 is not a safety ceiling |
 | C024 | Review claims and exceptions across engine and surfaces against sources; partial coverage |
 | C025 | Require explicit review on affected forms and invalidate confirmation after changes or reset |
-| C026 | Check heparin adjustment pairs and display treatment context; distinguish historical burn estimates from current rates |
+| C026 | Check heparin adjustment pairs, including missing cells in batches, and display treatment context. Distinguish historical burn estimates from current rates. |
 
 ---
 

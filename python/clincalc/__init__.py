@@ -50,11 +50,12 @@ def batch(
     name:
         Calculator machine name (e.g. ``"egfr"``).
     df:
-        Input ``pandas.DataFrame``; column names must match the calculator's
-        input fields, or supply a mapping via ``input_columns``.
+        Non-empty ``pandas.DataFrame`` with unique column names. Every
+        selected cell must have a value, even for optional inputs.
     input_columns:
         Optional ``{calculator_field: df_column}`` mapping when the DataFrame
-        column names differ from the calculator's field names.
+        column names differ from the calculator's field names. Only mapped
+        columns are used and all must exist.
     locale:
         BCP 47 language tag (e.g. ``"es"``) applied to every row. Defaults to
         English; see :func:`clincalc.pandas.batch` for fallback behaviour.

@@ -98,7 +98,9 @@ results = clincalc.batch(
 )
 ```
 
-Rows with missing values are sent only with the fields that are present, so the engine raises the same validation error it would raise for a missing field in the CLI.
+Use a non-empty DataFrame with unique column names. A mapping selects the input columns. Each mapped column must exist. Without a mapping, every column is an input. `batch()` raises `ValueError` on a missing cell (`None`, `NaN`, `NA` or `NaT`) in a selected column, including an optional one. Row numbers start at zero and count from the first row regardless of the DataFrame index.
+
+Earlier versions silently dropped missing cells. In a heparin adjustment batch, losing both the aPTT ratio and the current rate could return an initial bolus. Recheck earlier results against the source data. Separate rows that need different fields into different batches. If a calculator requires an explicit null, use `calculate()` with `None` after verifying what the null means.
 
 ## Locale
 

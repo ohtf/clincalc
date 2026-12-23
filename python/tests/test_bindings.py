@@ -7,6 +7,7 @@ Requires the extension to be built and installed (``maturin develop``).
 Run with ``pytest`` from the ``python/`` directory.
 """
 
+import json
 from importlib.metadata import distribution
 from pathlib import Path
 
@@ -586,6 +587,66 @@ class TestRoundTrip:
 
 
 class TestPandasBatch:
+    @pytest.mark.parametrize("mapped", [False, True])
+    def test_batch_missing_adjustment_cannot_trigger_an_initial_bolus(self, mapped):
+        pd = pytest.importorskip("pandas")
+        fields = ["weight_kg", "aptt_ratio", "current_infusion_rate_units_kg_hr"]
+        columns = ["weight", "ratio", "rate"] if mapped else fields
+        mapping = dict(zip(fields, columns)) if mapped else None
+        for missing in (None, float("nan"), pd.NA, pd.NaT):
+            rows = pd.DataFrame(
+                [[80, 3.5, 18], [80, missing, missing]], columns=columns, dtype=object
+            )
+            with pytest.raises(ValueError, match="row 1.*aptt_ratio"):
+                clincalc.batch("heparin_nomogram", rows, input_columns=mapping)
+
+        adjustment = pd.DataFrame([[80, 3.5, 18]], columns=columns)
+        result = clincalc.batch("heparin_nomogram", adjustment, input_columns=mapping)
+        assert result.loc[0, "result"] == 1200
+        assert "60-minute hold" in result.loc[0, "working.result_label"]
+        assert "working.initial_bolus_units" not in result.columns
+
+    def test_batch_checks_columns_before_choosing_a_calculation(self):
+        pd = pytest.importorskip("pandas")
+        weights = pd.DataFrame({"weight": [80], "unrelated": [None]})
+        mapping = {"weight_kg": "weight"}
+        initial = clincalc.batch("heparin_nomogram", weights, input_columns=mapping)
+        assert initial.loc[0, "working.initial_bolus_units"] == 6400
+        mapping.update({"aptt_ratio": "ratio", "current_infusion_rate_units_kg_hr": "rate"})
+        with pytest.raises(ValueError, match="missing column.*ratio"):
+            clincalc.batch("heparin_nomogram", weights, input_columns=mapping)
+
+        duplicate = pd.DataFrame([[70, 80]], columns=["weight_kg", "weight_kg"])
+        with pytest.raises(ValueError, match="unique"):
+            clincalc.batch("heparin_nomogram", duplicate)
+        with pytest.raises(ValueError, match="at least one row"):
+            clincalc.batch("heparin_nomogram", pd.DataFrame(columns=["weight_kg"]))
+        with pytest.raises(ValueError, match="at least one field"):
+            clincalc.batch("heparin_nomogram", pd.DataFrame({"weight_kg": [80]}), input_columns={})
+
+    def test_batch_missing_temperature_is_not_an_explicit_observation(self):
+        pd = pytest.importorskip("pandas")
+        example = Path(__file__).resolve().parents[2] / "examples/duke-iscvid.json"
+        case = json.loads(example.read_text())
+        name = "duke_iscvid"
+        key = "maximum_documented_temperature_c"
+        assert clincalc.batch(name, pd.DataFrame([case])).loc[0, "result"] == "possible"
+        case[key] = None
+        assert clincalc.calculate(name, case)["result"] == "rejected"
+        with pytest.raises(ValueError, match=f"row 0.*{key}"):
+            clincalc.batch(name, pd.DataFrame([case]))
+        del case[key]
+        with pytest.raises(ValueError, match=key):
+            clincalc.calculate(name, case)
+
+    def test_batch_missing_optional_value_cannot_silently_default_to_zero(self):
+        pd = pytest.importorskip("pandas")
+        counts = pd.DataFrame({
+            "wbc_x10_9_l": [5.0], "neutrophils_percent": [18], "bands_percent": [None],
+        })
+        with pytest.raises(ValueError, match="bands_percent"):
+            clincalc.batch("anc", counts)
+
     def test_batch_passes_locale_through_to_each_row(self):
         pd = pytest.importorskip("pandas")
         patients = pd.DataFrame({
