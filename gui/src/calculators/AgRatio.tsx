@@ -11,9 +11,7 @@ import {
   inRange,
   NumberField,
   ScoreTile,
-  asNumber,
   asText,
-  fmt,
   summaryText,
   useCalculation,
   useSetting,
@@ -22,7 +20,7 @@ import {
   ChoiceField,
 } from "../kit";
 
-/** Albumin/globulin ratio from total protein and albumin (Busher, Clinical Methods 1990). */
+/** Albumin/globulin ratio from serum total protein and albumin (Park et al., 2020). */
 
 type Unit = "g/L" | "g/dL";
 
@@ -39,8 +37,6 @@ const ALBUMIN: Record<Unit, { min: number; max: number }> = {
   "g/L": { min: 2, max: 140 },
   "g/dL": { min: 0.2, max: 14 },
 };
-
-const fixed2 = (v: unknown) => asNumber(v)?.toFixed(2) ?? asText(v);
 
 const settings = { unit: UNITS };
 
@@ -66,7 +62,7 @@ function AgRatioCalculator() {
       icon={IconTestPipe}
       title="Albumin/globulin ratio"
       badge="Serum proteins"
-      description="Globulin (total protein minus albumin) and the albumin/globulin ratio, a screen for raised globulins or low albumin. It does not identify the cause."
+      description="Globulin is total protein minus albumin. Divide albumin by globulin to get the A/G ratio, which has no units."
       onReset={() => {
         setUnit(null);
         setProtein(null);
@@ -111,24 +107,23 @@ function AgRatioCalculator() {
           </SimpleGrid>
         </>
       }
-      result={(r) => <ScoreTile value={fixed2(r.result)} badge="A/G ratio" />}
+      result={(r) => <ScoreTile value={asText(r.result)} badge="A/G ratio" />}
       details={(r) => (
         <Facts
           items={[
-            ["Globulin", `${fmt(r.working.globulin)} ${asText(r.working.unit)}`],
-            ["Band", asText(r.working.band)],
+            ["Globulin", `${asText(r.working.globulin)} ${asText(r.working.globulin_unit)}`],
           ]}
         />
       )}
       summary={(r) =>
         summaryText({
-          heading: `A/G ratio ${fixed2(r.result)} (${asText(r.working.band)})`,
+          heading: `A/G ratio ${asText(r.result)}`,
           interpretation: r.interpretation,
           findingsTitle: "Measurements",
           findings: [
             `Total protein ${protein} ${unit}`,
             `Albumin ${albumin} ${unit}`,
-            `Globulin ${fmt(r.working.globulin)} ${asText(r.working.unit)}`,
+            `Globulin ${asText(r.working.globulin)} ${asText(r.working.globulin_unit)}`,
           ],
         })
       }

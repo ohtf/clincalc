@@ -4,10 +4,9 @@
 
 //! QRISK3-2017 - 10-year cardiovascular disease risk (Hippisley-Cox et al., BMJ 2017).
 //!
-//! The UK standard for primary cardiovascular risk assessment (NICE NG238): the
-//! predicted percentage probability that a person without prior CVD will have a
-//! heart attack or stroke within 10 years. There is no open equivalent; QRISK3
-//! *is* the recommended tool.
+//! First cardiovascular event in people without prior CVD. NICE NG238
+//! excludes some high-risk groups from risk scoring even though their
+//! predictors are supported by the original equation.
 //!
 //! This is a sex-stratified Cox fractional-polynomial model: separate male and
 //! female equations, each summing fractional-polynomial transforms of age and
@@ -167,8 +166,7 @@ pub struct Qrisk3Input {
     /// Systolic blood pressure, mmHg.
     pub systolic_bp: f64,
     /// Standard deviation of at least two recent systolic BP readings, mmHg.
-    /// Blood-pressure variability is an independent predictor in QRISK3. If
-    /// unknown, 0 disables the term (the model treats it as the centred mean).
+    /// Zero means the readings were identical. It does not disable the term.
     pub systolic_bp_sd: f64,
     /// Townsend deprivation score (area-based; negative = less deprived).
     pub townsend: f64,
@@ -203,7 +201,7 @@ pub struct Qrisk3Input {
 /// The computed outcome.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Qrisk3Outcome {
-    /// 10-year CVD risk, as a percentage rounded to one decimal place.
+    /// 10-year CVD risk, keeping extra precision around the 10% threshold.
     pub risk_percent: f64,
     /// The derived BMI (kg/m^2) used in the model.
     pub bmi: f64,
@@ -465,6 +463,11 @@ pub fn compute(input: &Qrisk3Input) -> Result<Qrisk3Outcome, CalcError> {
             )));
         }
     }
+    if input.cholesterol_hdl_ratio < 1.0 || input.systolic_bp <= 0.0 {
+        return Err(CalcError::InvalidInput(
+            "Total cholesterol / HDL must be at least 1 and systolic BP must be positive".into(),
+        ));
+    }
     if input.systolic_bp_sd < 0.0 {
         return Err(CalcError::InvalidInput(
             "systolic_bp_sd cannot be negative".into(),
@@ -473,27 +476,38 @@ pub fn compute(input: &Qrisk3Input) -> Result<Qrisk3Outcome, CalcError> {
 
     let height_m = input.height_cm / 100.0;
     let bmi = input.weight_kg / (height_m * height_m);
+    if !(bmi * 10.0).is_finite() || bmi <= 0.0 {
+        return Err(CalcError::InvalidInput("BMI outside numeric range".into()));
+    }
 
     let raw = match input.sex {
         Sex::Female => cvd_female_raw(input, bmi),
         Sex::Male => cvd_male_raw(input, bmi),
     };
 
-    let risk_percent = (raw * 10.0).round() / 10.0;
-
-    let band = if risk_percent < 10.0 {
-        "low (<10%)"
-    } else if risk_percent < 20.0 {
-        "moderate (10-20%)"
+    if !raw.is_finite() {
+        return Err(CalcError::InvalidInput(
+            "QRISK3 outside numeric range".into(),
+        ));
+    }
+    let risk_percent = super::within_band(raw, (raw * 10.0).round() / 10.0, |r| r >= 10.0);
+    let context = if input.type1_diabetes || input.ckd_stage_3_5 {
+        "NICE NG238 advises against risk scoring in type 1 diabetes or CKD stages 3-5. \
+Do not use this model output to guide prevention in this case."
     } else {
-        "high (>=20%)"
+        "For primary prevention only. Check NICE NG238 eligibility before interpreting this estimate. \
+Do not use risk scoring for established CVD, type 1 diabetes, eGFR below 60 mL/min/1.73 m2, \
+albuminuria or familial hypercholesterolaemia. This estimate alone cannot determine treatment."
     };
 
+    let variability = if input.systolic_bp_sd == 0.0 {
+        " Zero BP SD assumes identical readings. Do not use zero for missing variability."
+    } else {
+        ""
+    };
     let interpretation = format!(
-        "10-year cardiovascular risk {risk_percent}% ({band}), QRISK3-2017. NICE NG238 advises \
-considering a statin (atorvastatin 20 mg) for primary prevention at a 10-year risk of 10% or more, \
-as part of a shared decision weighing lifestyle, comorbidity, and patient preference. BMI used: \
-{bmi:.1} kg/m2. {DISCLAIMER}"
+        "QRISK3-2017 model: 10-year cardiovascular risk {risk_percent}%. {context}{variability} \
+BMI used: {bmi:.1} kg/m2. {DISCLAIMER}"
     );
 
     Ok(Qrisk3Outcome {
@@ -508,7 +522,16 @@ pub fn build_response(input: &Qrisk3Input) -> Result<CalculationResponse, CalcEr
     let o = compute(input)?;
 
     let mut working = Map::new();
+    working.insert(
+        "result_label".into(),
+        json!("QRISK3 10-year cardiovascular risk"),
+    );
+    working.insert("result_unit".into(), json!("%"));
     working.insert("risk_percent".into(), json!(o.risk_percent));
+    working.insert(
+        "known_ng238_exclusion".into(),
+        json!(input.type1_diabetes || input.ckd_stage_3_5),
+    );
     working.insert("bmi".into(), json!((o.bmi * 10.0).round() / 10.0));
     working.insert("sex".into(), json!(input.sex));
     working.insert("disclaimer".into(), json!(DISCLAIMER));
@@ -535,7 +558,7 @@ impl Calculator for Qrisk3 {
     }
 
     fn description(&self) -> &'static str {
-        "10-year risk of heart attack or stroke (QRISK3-2017), the UK standard for primary CVD risk assessment (NICE NG238)."
+        "Ten-year risk of a first cardiovascular event (QRISK3-2017). Check NICE NG238 exclusions."
     }
 
     fn reference(&self) -> &'static str {
@@ -613,6 +636,7 @@ impl Calculator for Qrisk3 {
                 "weight_kg": { "type": "number", "exclusiveMinimum": 0, "description": "Weight in kilograms (used to derive BMI)" },
                 "cholesterol_hdl_ratio": {
                     "type": "number",
+                    "minimum": 1,
                     "description": "Total cholesterol / HDL ratio (typically 1-11)",
                     "definition": {
                         "concept": "Cholesterol/HDL ratio",
@@ -621,15 +645,15 @@ impl Calculator for Qrisk3 {
                         "status": "draft"
                     }
                 },
-                "systolic_bp": { "type": "number", "description": "Systolic blood pressure, mmHg" },
+                "systolic_bp": { "type": "number", "exclusiveMinimum": 0, "description": "Systolic blood pressure, mmHg" },
                 "systolic_bp_sd": {
                     "type": "number",
                     "minimum": 0,
-                    "description": "Standard deviation of recent systolic BP readings, mmHg (0 if unknown)",
+                    "description": "Standard deviation of at least two recent systolic BP readings, mmHg. Zero means identical readings.",
                     "definition": {
                         "concept": "Systolic BP variability (SD of recent readings)",
                         "statement": "The standard deviation of at least two recent systolic readings. BP variability is an independent QRISK3 predictor.",
-                        "caveats": "This is NOT the systolic value itself. If only one reading is available, pass 0; the model then treats variability as the population mean (no effect).",
+                        "caveats": "This is NOT the systolic value itself. Do not substitute zero for unknown variability. The equation centres the supplied SD, including zero.",
                         "source": { "citation": "Hippisley-Cox J et al. BMJ. 2017;357:j2099.", "url": "https://doi.org/10.1136/bmj.j2099" },
                         "status": "draft"
                     }
@@ -712,9 +736,7 @@ impl Calculator for Qrisk3 {
     }
 
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: Qrisk3Input = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 
@@ -817,24 +839,34 @@ mod tests {
     }
 
     #[test]
-    fn risk_and_interpretation_agree_at_band_changes() {
-        // Risks from the same C source. The labels are ClinCalc's display bands.
-        for (age, sbp, expected, band) in [
-            (64, 163.0, 9.9, "low"),
-            (64, 164.0, 10.0, "moderate"),
-            (77, 123.0, 19.9, "moderate"),
-            (77, 124.0, 20.0, "high"),
+    fn risk_and_interpretation_agree_at_threshold() {
+        // ClinRisk C: 9.9624209749% at age 63 and SBP 172.
+        for (age, sbp, expected) in [
+            (63, 172.0, 9.96),
+            (64, 163.0, 9.9),
+            (64, 164.0, 10.0),
+            (77, 123.0, 19.9),
+            (77, 124.0, 20.0),
         ] {
             let mut input = base(age, Sex::Female);
             input.systolic_bp = sbp;
             input.systolic_bp_sd = 0.0;
             let outcome = compute(&input).unwrap();
             assert_eq!(outcome.risk_percent, expected);
-            assert!(
-                outcome
-                    .interpretation
-                    .contains(&format!("{expected}% ({band} "))
-            );
+            assert!(outcome.interpretation.contains(&format!("{expected}%")));
+            for diabetes in [false, true] {
+                input.type1_diabetes = diabetes;
+                input.ckd_stage_3_5 = !diabetes;
+                let r = build_response(&input).unwrap();
+                assert_eq!(
+                    r.working["result_label"],
+                    "QRISK3 10-year cardiovascular risk"
+                );
+                assert_eq!(r.working["result_unit"], "%");
+                assert_eq!(r.working["known_ng238_exclusion"], true);
+                assert!(r.interpretation.contains("advises against risk scoring"));
+                assert!(!r.interpretation.contains("atorvastatin"));
+            }
         }
     }
 
@@ -979,6 +1011,31 @@ mod tests {
     }
 
     #[test]
+    fn zero_variability_is_a_measurement() {
+        let mut i = base(63, Sex::Female);
+        i.systolic_bp = 172.0;
+        i.systolic_bp_sd = 0.0;
+        let r = build_response(&i).unwrap();
+        assert!(r.interpretation.contains("identical readings"));
+        i.systolic_bp_sd = 9.0;
+        let other = build_response(&i).unwrap();
+        assert_ne!(other.result, r.result);
+        assert!(!other.interpretation.contains("identical readings"));
+    }
+
+    #[test]
+    fn rejects_impossible_measurements() {
+        for (systolic_bp, cholesterol_hdl_ratio) in [(0.0, 4.0), (-1.0, 4.0), (120.0, 0.9)] {
+            let i = Qrisk3Input {
+                systolic_bp,
+                cholesterol_hdl_ratio,
+                ..base(50, Sex::Male)
+            };
+            assert!(compute(&i).is_err());
+        }
+    }
+
+    #[test]
     fn rejects_negative_bp_sd() {
         let mut i = base(50, Sex::Male);
         i.systolic_bp_sd = -1.0;
@@ -986,16 +1043,12 @@ mod tests {
     }
 
     #[test]
-    fn band_thresholds() {
-        // The 10% NICE threshold should land in the interpretation banding.
+    fn risk_estimate_does_not_imply_treatment_eligibility() {
         let mut i = base(64, Sex::Female);
         i.ethnicity = Ethnicity::Indian;
         let o = compute(&i).unwrap();
-        assert!(
-            o.interpretation.contains("moderate"),
-            "{}",
-            o.interpretation
-        );
+        assert!(o.interpretation.contains("eligibility"));
+        assert!(!o.interpretation.contains("atorvastatin"));
     }
 
     #[test]

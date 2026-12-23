@@ -106,6 +106,18 @@ fn top_level_commands_and_legacy_shorthand_work() {
 }
 
 #[test]
+fn positional_heparin_input_fails_without_printing_a_result() {
+    let output = Command::new(clincalc_bin())
+        .args(["calc", "heparin_nomogram", "--input", "[80]"])
+        .env_remove("CLINCALC_LOCALE")
+        .output()
+        .expect("run heparin calculation");
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("object"));
+}
+
+#[test]
 fn markdown_format_is_structured_and_links_the_clinical_reference() {
     let bin = clincalc_bin();
 

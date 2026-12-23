@@ -12,11 +12,11 @@ import {
   YesNoField,
   asText,
   summaryText,
-  useCalculation,
+  useReviewedCalculation,
   type CalculatorModule,
 } from "../kit";
 
-/** Wells score for pulmonary embolism (Wells 2000), guiding D-dimer versus CTPA (NICE NG158). */
+/** Wells score for pulmonary embolism (Wells 2000; NICE NG158). */
 
 const CRITERIA = [
   {
@@ -28,7 +28,7 @@ const CRITERIA = [
   {
     key: "pe_most_likely_diagnosis",
     label: "PE is the most likely diagnosis",
-    hint: "PE is at least as likely as any alternative diagnosis.",
+    hint: "An alternative diagnosis must be less likely. A tie does not count.",
     points: "+3",
   },
   {
@@ -38,7 +38,7 @@ const CRITERIA = [
   },
   {
     key: "immobilisation_or_surgery",
-    label: "Immobilisation >= 3 days, or surgery in the previous 4 weeks",
+    label: "Immobilisation for more than 3 days, or surgery in the previous 4 weeks",
     points: "+1.5",
   },
   {
@@ -79,14 +79,14 @@ function WithPoints({ label, points }: { label: string; points: string }) {
 export function WellsPeCalculator() {
   const [criteria, setCriteria] = useState<Criteria>(noneTicked);
 
-  const calc = useCalculation("wells_pe", criteria);
+  const calc = useReviewedCalculation("wells_pe", criteria);
 
   return (
     <CalculatorPage
       icon={IconStethoscope}
       title="Wells Score (PE)"
       badge="Pulmonary embolism"
-      description="Pretest probability of pulmonary embolism, guiding D-dimer versus CTPA (NICE NG158)."
+      description="Pretest probability of pulmonary embolism in non-pregnant adults (NICE NG158)."
       onReset={() => setCriteria(noneTicked())}
       formTitle="Tick each criterion that applies"
       calc={calc}

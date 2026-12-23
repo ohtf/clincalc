@@ -73,7 +73,7 @@ function FeureaCalculator() {
       icon={IconTestPipe2}
       title="FEUrea"
       badge={calculator.clinicalContext}
-      description="Fractional excretion of urea, to help separate pre-renal from intrinsic renal causes of acute kidney injury (Carvounis 2002). Less affected by loop and thiazide diuretics than FENa."
+      description="Fractional excretion of urea (Carvounis 2002). Loop diuretics can change FEUrea. Consider when the samples were taken in relation to treatment."
       onReset={() => {
         setUrineUrea(null);
         setPlasmaUrea(null);

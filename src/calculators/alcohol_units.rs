@@ -25,10 +25,10 @@ pub struct AlcoholUnitsInput {
     /// Alcohol by volume percentage, e.g. 5 for 5% ABV.
     pub abv_percent: f64,
     /// Number of such servings. Defaults to 1.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub servings: Option<f64>,
     /// Optional frequency per week for weekly units.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub servings_per_week: Option<f64>,
 }
 
@@ -159,9 +159,7 @@ impl Calculator for AlcoholUnits {
         })
     }
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: AlcoholUnitsInput = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 

@@ -8,7 +8,6 @@ import {
   CalculatorPage,
   Facts,
   ScoreTile,
-  asText,
   fmt,
   summaryText,
   useCalculation,
@@ -61,7 +60,7 @@ function GleasonCalculator() {
           />
           <ChoiceField layout="inline"
             label="Secondary pattern"
-            hint="The next most prevalent pattern, written second (the 4 in 3+4)."
+            hint="Use the second pattern from the pathology report (the 4 in 3+4)."
             value={secondary}
             onChange={setSecondary}
             options={PATTERNS}
@@ -69,7 +68,7 @@ function GleasonCalculator() {
         </>
       }
       result={(r) => (
-        <ScoreTile value={fmt(r.working.grade_group)} outOf={5} badge={asText(r.working.risk)} />
+        <ScoreTile value={fmt(r.working.grade_group)} outOf={5} badge="ISUP/WHO Grade Group" />
       )}
       details={(r) => (
         <Facts
@@ -81,7 +80,7 @@ function GleasonCalculator() {
       )}
       summary={(r) =>
         summaryText({
-          heading: `Gleason ${primary}+${secondary} = ${fmt(r.working.gleason_score)}, ISUP/WHO Grade Group ${fmt(r.working.grade_group)} (${asText(r.working.risk)})`,
+          heading: `Gleason ${primary}+${secondary} = ${fmt(r.working.gleason_score)}, ISUP/WHO Grade Group ${fmt(r.working.grade_group)}`,
           interpretation: r.interpretation,
         })
       }

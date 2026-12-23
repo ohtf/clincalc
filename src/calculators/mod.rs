@@ -8,19 +8,84 @@
 //! unit struct implementing [`crate::Calculator`]. Register new calculators in
 //! [`crate::all`].
 
+use serde::de::DeserializeOwned;
+use serde_json::Value;
+
+use crate::CalcError;
+
+/// Serde can read structs from positional arrays and unit variants from
+/// objects like `{"normal":null}`. Neither is a valid clinical observation.
+pub(crate) fn parse_object<T: DeserializeOwned>(input: &Value) -> Result<T, CalcError> {
+    parse_with_fields(input, &[], &[])
+}
+
+/// Current schemas allow scalars, lists of scalars and named objects of
+/// scalars. An optional key need not accept null. Check the two exceptions
+/// to the default shape here, before Serde can turn null into omission.
+/// Registry tests compare both field lists with the published schemas.
+fn parse_with_fields<T: DeserializeOwned>(
+    input: &Value,
+    object_fields: &[&str],
+    nullable_fields: &[&str],
+) -> Result<T, CalcError> {
+    let fields = input.as_object().ok_or_else(|| {
+        CalcError::InvalidInput("expected a JSON object with named inputs".into())
+    })?;
+    for (field, value) in fields {
+        let expects_object = object_fields.contains(&field.as_str());
+        let unexpected_object = match value {
+            Value::Null if nullable_fields.contains(&field.as_str()) => continue,
+            Value::Null => {
+                return Err(CalcError::InvalidInput(format!("{field} cannot be null")));
+            }
+            Value::Object(entries) => !expects_object || entries.values().any(Value::is_object),
+            _ if expects_object => {
+                return Err(CalcError::InvalidInput(format!(
+                    "{field} must be an object with named fields"
+                )));
+            }
+            Value::Array(items) => items.iter().any(Value::is_object),
+            _ => false,
+        };
+        if unexpected_object {
+            return Err(CalcError::InvalidInput(format!(
+                "unexpected object in {field}"
+            )));
+        }
+    }
+    T::deserialize(input).map_err(|error| CalcError::InvalidInput(error.to_string()))
+}
+
+/// Match the declared 18-120 input range where used. The upper bound is a
+/// software limit, not evidence of clinical validation at every age.
+fn check_adult_age(age: u8) -> Result<(), CalcError> {
+    if !(18..=120).contains(&age) {
+        return Err(CalcError::InvalidInput(
+            "Age must be between 18 and 120 years for this calculator".into(),
+        ));
+    }
+    Ok(())
+}
+
 /// Keep a displayed number on the same side of a cut-off as the value
-/// used for classification. Try hundredths before exposing full precision.
+/// used for classification. Prefer a few more decimals to full precision.
 fn within_band<T: PartialEq>(value: f64, rounded: f64, classify: impl Fn(f64) -> T) -> f64 {
     let band = classify(value);
-    if classify(rounded) == band {
+    if rounded.is_finite() && classify(rounded) == band {
         return rounded;
     }
-    let hundredths = (value * 100.0).round() / 100.0;
-    if classify(hundredths) == band {
-        hundredths
-    } else {
-        value
+    for scale in [100.0, 1000.0, 10_000.0] {
+        let candidate = (value * scale).round() / scale;
+        if candidate.is_finite() && classify(candidate) == band {
+            return candidate;
+        }
     }
+    value
+}
+
+#[test]
+fn rounding_does_not_replace_a_finite_value_with_infinity() {
+    assert_eq!(within_band(f64::MAX, f64::INFINITY, |v| v > 0.0), f64::MAX);
 }
 
 #[cfg(test)]

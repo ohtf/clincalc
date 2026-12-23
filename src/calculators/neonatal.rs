@@ -3,20 +3,9 @@
 
 //! Shared numeric and dispatch checks for the neonatal evaluation calculations.
 
-use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::{CalcError, CalculationResponse};
-
-pub(super) fn parse_object<T: DeserializeOwned>(input: &Value) -> Result<T, CalcError> {
-    if !input.is_object() {
-        return Err(CalcError::InvalidInput(
-            "expected named, unit-specific inputs".into(),
-        ));
-    }
-    serde_json::from_value(input.clone())
-        .map_err(|error| CalcError::InvalidInput(error.to_string()))
-}
 
 pub(super) fn positive(name: &str, value: f64) -> Result<(), CalcError> {
     if value.is_finite() && value > 0.0 {

@@ -52,7 +52,7 @@ pub struct WellsDvtInput {
     pub localised_tenderness: bool,
     /// Entire leg swollen.
     pub entire_leg_swollen: bool,
-    /// Calf swelling >3 cm vs the asymptomatic leg, measured 10 cm below the tibial tuberosity.
+    /// Legacy key: NICE NG158 Table 1 includes exactly 3 cm asymmetry.
     pub calf_swelling_over_3cm: bool,
     /// Pitting oedema confined to the symptomatic leg.
     pub pitting_oedema: bool,
@@ -113,18 +113,15 @@ pub fn compute(input: &WellsDvtInput) -> Result<WellsDvtOutcome, CalcError> {
         Probability::Unlikely
     };
 
-    let interpretation = match probability {
-        Probability::Likely => format!(
-            "Score {score}: DVT likely (NICE NG158, score 2 or more). Offer a proximal leg vein \
-ultrasound scan, with the result available within 4 hours if possible; if it cannot be, offer a \
-D-dimer test and interim anticoagulation while awaiting the scan."
-        ),
-        Probability::Unlikely => format!(
-            "Score {score}: DVT unlikely (NICE NG158, score 1 or less). Offer a D-dimer test with \
-the result available within 4 hours if possible; a negative D-dimer makes DVT unlikely and rules \
-it out without imaging."
-        ),
+    let pathway = match probability {
+        Probability::Likely => "DVT likely (2 or more): proximal leg vein ultrasound pathway",
+        Probability::Unlikely => "DVT unlikely (1 or less): D-dimer pathway",
     };
+    let interpretation = format!(
+        "Score {score}: {pathway} (NICE NG158, non-pregnant adults). Calf asymmetry of exactly \
+3 cm counts. This score cannot diagnose or exclude DVT. Follow the full pathway for test timing, \
+delays and suitability for interim anticoagulation."
+    );
 
     Ok(WellsDvtOutcome {
         score,
@@ -272,14 +269,14 @@ impl Calculator for WellsDvt {
                 },
                 "calf_swelling_over_3cm": {
                     "type": "boolean",
-                    "description": "Calf swelling >3 cm vs the asymptomatic leg, measured 10 cm below the tibial tuberosity (+1)",
+                    "description": "Calf swelling at least 3 cm vs the asymptomatic leg, measured 10 cm below the tibial tuberosity (+1). Include exactly 3 cm despite the legacy key.",
                     "definition": {
                         "concept": "Calf circumference asymmetry",
-                        "statement": "Calf circumference more than 3 cm greater than the asymptomatic leg, measured 10 cm below the tibial tuberosity.",
-                        "includes": ["A difference strictly greater than 3 cm at the standard landmark"],
-                        "excludes": ["A difference of 3 cm or less", "Comparison made at a different level than 10 cm below the tibial tuberosity"],
-                        "caveats": "Both calves are measured at the same fixed landmark (10 cm below the tibial tuberosity); the threshold is strictly greater than 3 cm.",
-                        "source": { "citation": "Wells PS et al. N Engl J Med. 2003;349(13):1227-1235.", "url": "https://doi.org/10.1056/NEJMoa023153" },
+                        "statement": "Calf circumference at least 3 cm greater than the asymptomatic leg, measured 10 cm below the tibial tuberosity.",
+                        "includes": ["A difference of exactly 3 cm at the standard landmark"],
+                        "excludes": ["A difference below 3 cm", "Comparison made at a different level than 10 cm below the tibial tuberosity"],
+                        "caveats": "The historical field name says over. NICE NG158 includes exactly 3 cm. Recheck older inputs against the measurements.",
+                        "source": { "citation": "NICE NG158 Table 1; measurement landmark: Wells et al. NEJM 2003.", "url": "https://www.nice.org.uk/guidance/ng158/chapter/Recommendations" },
                         "status": "draft"
                     }
                 },
@@ -333,9 +330,7 @@ impl Calculator for WellsDvt {
     }
 
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: WellsDvtInput = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 
@@ -496,7 +491,7 @@ mod tests {
             def["caveats"]
                 .as_str()
                 .unwrap()
-                .contains("strictly greater than 3 cm")
+                .contains("includes exactly 3 cm")
         );
     }
 

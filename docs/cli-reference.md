@@ -2,6 +2,8 @@
 
 Every command and flag the `clincalc` binary supports, in one place. There are no per-calculator flags - the same registry-backed surface drives every active calculator and proprietary/unavailable stub.
 
+This page follows `main`. The v0.6.1 release lacks some input checks and uses different clinical wording. Check the [migration notes](https://github.com/ohtf/clincalc/blob/main/clinical-safety/interpretation-review.md#shared-checks-and-saved-results) before replaying requests or reusing results.
+
 ```text
 clincalc [COMMAND]
 ```
@@ -39,7 +41,16 @@ Locale negotiation is implemented for catalogue and calculator commands, and for
 
 ### `--input <JSON|FILE|->`
 
-Source of the input JSON. The argument is resolved in this order:
+Supply a JSON object with named fields, even for a single measurement. Use arrays only for fields that take lists, such as `{"responses":[0,0,0,0,0,0,0]}` for `gad7`. Use strings for named choices. Check `clincalc calc <name> --schema` for units and required fields.
+
+Send `null` only when the field's `type` explicitly includes `"null"`. An optional field can be omitted, subject to any conditions in the schema. For example, omit both endoscopy fields for pre-endoscopy Rockall and supply both findings for the full score. A pair of nulls is invalid. Check the original observations before changing a saved request.
+
+Two changes after v0.6.1 require particular care:
+
+- `centor` requires both `tonsillar_swelling` and `tonsillar_exudate`. The old `tonsillar_exudate` could mean either. Check each finding separately.
+- `duke_iscvid` requires `maximum_documented_temperature_c`. Use `null` only when you have confirmed that no valid measurement was documented.
+
+The CLI resolves the input argument in this order:
 
 1. `-` reads the whole of standard input.
 2. An existing file path is read from disk.
@@ -217,14 +228,15 @@ Every computed result, regardless of calculator, has the same JSON shape:
     "level": "delayed",
     "...": "..."
   },
-  "reference": "Little P, Stuart B, Hobbs FDR, et al. Lancet Infect Dis. 2014. ..."
+  "reference": "Little P et al. PRISM. BMJ. 2013;347:f5806. doi:10.1136/bmj.f5806. NICE NG84, 1.1.2 and 1.1.6-1.1.13."
 }
 ```
 
 - `calculator` - the machine name (matches the CLI subcommand and the MCP tool name).
-- `result` - the primary computed value. A number for most scores, a short string for categorical results.
+- `result` - the primary computed value. Usually a number, sometimes a string, boolean or object. In `centor`, `result` holds raw McIsaac points. Read `working.centor_score` for the unmodified Centor score.
 - `interpretation` - the clinician-facing summary line(s).
-- `working` - every intermediate value the score depends on, so the result is auditable without re-running.
+- `working` - calculator-specific details. Keep these with the interpretation. For example, a heparin rate can refer to the period after a hold.
+- `working.result_label` and `working.result_unit` - optional label and unit for the primary value. The text and Markdown headings use them where supplied. Some calculators use `working.unit` for the result unit. The A/G ratio is unitless. Its `working.globulin_unit` applies only to globulin.
 - `working.content_locale` - present on locale-aware calculations; the canonical BCP 47 bundle used for human-readable content.
 - `reference` - the primary citation.
 

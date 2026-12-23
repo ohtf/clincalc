@@ -9,8 +9,7 @@
 //! head scan is recommended, because the presence of any one criterion predicts
 //! a clinically significant intracranial injury. The rule was derived with a
 //! sensitivity of 98% for clinically significant head injury (Dunning et al,
-//! Arch Dis Child 2006), and is reflected in NICE head-injury guidance
-//! (CG176, updated NG232).
+//! Arch Dis Child 2006). NICE NG232 has separate CT and observation criteria.
 //!
 //! Two criteria are age-dependent and easy to get subtly wrong, so age is taken
 //! as a single numeric input from which an `under 1 year` flag is derived:
@@ -35,8 +34,7 @@ pub const NAME: &str = "chalice";
 /// Primary citation.
 pub const REFERENCE: &str = "Dunning J, Daly JP, Lomas J-P, Lecky F, Batchelor J, Mackway-Jones K. Derivation of the \
 children's head injury algorithm for the prediction of important clinical events decision rule for \
-head injury in children. Arch Dis Child. 2006;91(11):885-891. Reflected in NICE head injury \
-guidance (CG176 / NG232).";
+head injury in children. Arch Dis Child. 2006;91(11):885-891. Compare NICE NG232, 1.5.10-1.5.12.";
 
 /// Distribution licence: CHALICE is a published clinical decision rule,
 /// implemented here from the primary literature, which is not subject to
@@ -263,16 +261,15 @@ pub fn compute(input: &ChaliceInput) -> Result<ChaliceOutcome, CalcError> {
     let interpretation = if ct_recommended {
         let labels: Vec<&str> = positive.iter().map(|c| c.label).collect();
         format!(
-            "CT head recommended: {} CHALICE criterion/criteria positive ({}). Any positive \
-criterion predicts a clinically significant intracranial injury, so a CT head scan is \
-recommended (Dunning et al, Arch Dis Child 2006; NICE NG232).",
+            "CHALICE recommends CT head (Dunning 2006). Positive criteria: {} ({}). \
+This is not the NICE NG232 pathway. Some isolated findings, such as three vomiting episodes, \
+may warrant observation instead under NG232. Check all CT indications separately.",
             positive.len(),
             labels.join("; ")
         )
     } else {
-        "CT not indicated by CHALICE: no criterion is positive. The rule does not predict a \
-clinically significant intracranial injury; observe and use clinical judgement, reassessing if \
-the child deteriorates (Dunning et al, Arch Dis Child 2006; NICE NG232)."
+        "CT not indicated by CHALICE alone. A negative rule cannot exclude injury. Check the \
+separate CT and observation criteria in NICE NG232 and reassess if the child deteriorates."
             .to_string()
     };
 
@@ -329,9 +326,7 @@ impl Calculator for Chalice {
     }
 
     fn description(&self) -> &'static str {
-        "Decision rule for CT head in children after head injury: any positive criterion predicts a \
-clinically significant intracranial injury and a CT head scan is recommended (Dunning et al 2006; \
-NICE NG232)."
+        "Paediatric head injury CT rule (Dunning 2006). NICE NG232 has separate CT and observation criteria."
     }
 
     fn reference(&self) -> &'static str {
@@ -455,9 +450,7 @@ NICE NG232)."
     }
 
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: ChaliceInput = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 
@@ -510,6 +503,16 @@ mod tests {
         assert!(!o.ct_recommended);
         assert!(o.positive.is_empty());
         assert!(o.interpretation.contains("CT not indicated"));
+    }
+
+    #[test]
+    fn isolated_vomiting_distinguishes_chalice_from_ng232() {
+        let mut input = base(8);
+        input.vomiting_3_or_more = true;
+        let o = compute(&input).unwrap();
+        assert!(o.ct_recommended);
+        assert!(o.interpretation.contains("observation"));
+        assert!(o.interpretation.contains("not the NICE NG232 pathway"));
     }
 
     #[test]

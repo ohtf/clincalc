@@ -26,7 +26,9 @@ Use a decimal point for measurements. The form rejects entries such as `<10`, `1
 
 FeverPAIN starts without a score. Review all five criteria and tick those that apply. If none do, select **None apply** to calculate 0/5. Clearing the last tick leaves the form incomplete.
 
-**Copy form summary** copies the editable preview, including the reference and engine version unless you edit them out. Changing the form keeps your previous edits in a read-only comparison until you discard them. Reset asks before clearing changed fields or an edited summary. Switching calculators asks before deleting an edited summary. Leaving the page clears local drafts.
+Where a checklist asks you to confirm review, check every criterion first. Leave the form incomplete if a required finding is unknown. Editing the inputs or resetting the form clears confirmation. A separate JSON request does not confirm a form. See the [interpretation review](../clinical-safety/interpretation-review.md) for affected forms and limitations.
+
+**Copy form summary** copies the editable preview, including the reference and engine version unless you edit them out. The playground also includes the web build revision, or `local` when built without `GITHUB_SHA`. Changing the form keeps your previous edits in a read-only comparison until you discard them. Reset asks before clearing changed fields or an edited summary. Switching calculators asks before deleting an edited summary. Leaving the page clears local drafts.
 
 **Template** shows the required JSON shape. Replace the quoted placeholders with values or complete the form. **Following form** shows the current request and response. Editing the request switches to **Independent JSON**. Run it with Ctrl+Enter or Command+Enter. **Restore from form** discards the experiment and shows the latest form request or the empty template. The form and its clipboard summary never use a manual JSON result.
 
@@ -36,7 +38,7 @@ Append a case fragment to the playground URL, for example `#oxygenation_index?ca
 
 **Report a problem** opens an editable GitHub issue draft. For an unchanged case it includes the canonical case link and result. After any edit, or from an ordinary calculator, only the calculator link and build information are supplied. Never copy arbitrary URL parameters, entered data, errors or clipboard text into the draft. GitHub issues are public. A reviewer can paste a cropped screenshot of the synthetic result in GitHub after checking it.
 
-Run `s/web-build` and `python3 gui/tests/engine-form-regressions.py gui/dist-web` from the repository root to check the cases and issue links without posting anything.
+Run `s/web-build` and `python3 gui/tests/engine-form-regressions.py gui/dist-web` from the repository root. The suite opens each active calculator to check that an untouched form produces no result or copyable summary. It also checks selected synthetic cases and issue links without posting anything.
 
 ## Architecture
 
@@ -95,7 +97,8 @@ That is all the wiring: `App.tsx` collects every file's `calculator` export with
 
 - **`CalculatorPage`** is the whole page: header, form card, live result card, and the editable paste-ready summary. You supply the fields, the headline (`result`), optional `details`, and the `summary` text.
 - **`useCalculation(name, input)`** recomputes on every change. Pass `null` until the form is complete: the engine is never called with a partial or out-of-range input, and a result never outlives the input that produced it.
-- **Fields**: `YesNoField` (criteria whose absence is the default), `ChoiceField` (fixed options; show points in labels where the source defines them), `NumberField` (a unit, the schema's `minimum`/`maximum`, and `inRange` for completeness).
+- **`useReviewedCalculation(name, input)`** adds explicit confirmation for checklists where unticked findings count as absent. Pass `null` until the other required inputs are complete. The shared kit clears confirmation on a changed request, invalid numeric entry or reset.
+- **Fields**: `YesNoField` (checklist criteria), `ChoiceField` (fixed options; show points in labels where the source defines them), `NumberField` (a unit, the schema's `minimum`/`maximum`, and `inRange` for completeness).
 - **Results**: `ScoreTile` and `Facts`; `summaryText`, `fmt`, `asText`, and `compact` for text and optional fields.
 
 Rules that keep the forms clinically safe:

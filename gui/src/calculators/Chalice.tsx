@@ -14,7 +14,7 @@ import {
   asText,
   fmt,
   summaryText,
-  useCalculation,
+  useReviewedCalculation,
   type CalculatorModule,
   type Choice,
   ChoiceField,
@@ -109,7 +109,7 @@ function ChaliceCalculator() {
   const set = (key: Key, checked: boolean) => setCriteria((prev) => ({ ...prev, [key]: checked }));
 
   const complete = inRange(age, AGE.min, AGE.max) && Number.isInteger(age) && gcs !== null;
-  const calc = useCalculation(
+  const calc = useReviewedCalculation(
     "chalice",
     complete
       ? {
@@ -131,7 +131,7 @@ function ChaliceCalculator() {
       icon={IconMoodKid}
       title="CHALICE"
       badge="Paediatric head injury"
-      description="Decision rule for CT head in children with a head injury: any one positive criterion predicts a clinically significant intracranial injury and CT is recommended (Dunning 2006; reflected in NICE head injury guidance)."
+      description="Paediatric head injury CT rule (Dunning 2006). NICE NG232 has separate CT and observation criteria."
       onReset={() => {
         setAge(null);
         setGcs(null);
@@ -170,14 +170,14 @@ function ChaliceCalculator() {
             value={fmt(r.working.positive_count)}
             unit={r.working.positive_count === 1 ? "criterion positive" : "criteria positive"}
             colour={ct ? "red" : "teal"}
-            badge={ct ? "CT head recommended" : "CT not indicated"}
+            badge={ct ? "CHALICE positive" : "CHALICE negative"}
           />
         );
       }}
       summary={(r) => {
         const ct = r.working.ct_recommended === true;
         return summaryText({
-          heading: `CHALICE: ${ct ? "CT head recommended" : "CT not indicated"} (${fmt(r.working.positive_count)} criteria positive)`,
+          heading: `CHALICE ${ct ? "positive" : "negative"} (positive criteria: ${fmt(r.working.positive_count)})`,
           interpretation: r.interpretation,
           findingsTitle: "Positive criteria",
           findings: positiveLabels(r),

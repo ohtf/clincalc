@@ -127,9 +127,7 @@ impl Calculator for Bmi {
         json!({ "$schema": "https://json-schema.org/draft/2020-12/schema", "title": "BmiInput", "type": "object", "additionalProperties": false, "required": ["weight_kg", "height_cm"], "properties": { "weight_kg": { "type": "number", "minimum": 20, "maximum": 500 }, "height_cm": { "type": "number", "minimum": 50, "maximum": 250 } } })
     }
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: BmiInput = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 

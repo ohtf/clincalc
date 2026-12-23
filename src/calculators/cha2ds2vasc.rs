@@ -147,6 +147,7 @@ pub fn friberg_2012_stroke_rate_per_100_patient_years(score: u8) -> Option<f64> 
 
 /// Pure scoring.
 pub fn compute(input: &Cha2ds2VascInput) -> Result<Cha2ds2VascOutcome, CalcError> {
+    super::check_adult_age(input.age)?;
     let age_points = age_points(input.age);
     let sex_point = u8::from(input.sex == Sex::Female);
 
@@ -169,24 +170,22 @@ pub fn compute(input: &Cha2ds2VascInput) -> Result<Cha2ds2VascOutcome, CalcError
         Recommendation::Offer
     };
 
-    let interpretation = match recommendation {
+    let guidance = match recommendation {
         Recommendation::NotRecommended => {
             if input.sex == Sex::Female && score == 1 {
-                "Score 1 from female sex alone. Female sex is an age-dependent risk modifier, not an \
-independent indication: this is low risk and anticoagulation is not recommended (NICE NG196)."
-                    .to_string()
+                "Score 1 from female sex alone. No indication for anticoagulation from this score alone."
             } else {
-                "Score 0: low risk. Anticoagulation is not recommended (NICE NG196).".to_string()
+                "Score 0. No indication for anticoagulation from this score alone."
             }
         }
-        Recommendation::Consider => format!(
-            "Score {score}: consider anticoagulation, weighing bleeding risk (e.g. ORBIT or \
-HAS-BLED) and patient preference (NICE NG196)."
-        ),
-        Recommendation::Offer => format!(
-            "Score {score}: offer anticoagulation, taking bleeding risk into account (NICE NG196)."
-        ),
+        Recommendation::Consider => "Score 1 in a man: consider anticoagulation.",
+        Recommendation::Offer => "Score 2 or more: meets the threshold to offer anticoagulation.",
     };
+    let interpretation = format!(
+        "CHA2DS2-VASc {score}/9 in non-valvular AF (NICE NG196). {guidance} \
+Check other indications, contraindications, bleeding risk (NICE recommends ORBIT) and patient \
+preferences. Do not start or stop anticoagulation on this score alone."
+    );
 
     Ok(Cha2ds2VascOutcome {
         score,
@@ -370,9 +369,7 @@ impl Calculator for Cha2ds2Vasc {
     }
 
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: Cha2ds2VascInput = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 
@@ -454,6 +451,8 @@ mod tests {
         let o = compute(&base(70, Sex::Male)).unwrap();
         assert_eq!(o.score, 1);
         assert_eq!(o.recommendation, Recommendation::Consider);
+        assert!(o.interpretation.contains("NICE recommends ORBIT"));
+        assert!(!o.interpretation.contains("or HAS-BLED"));
     }
 
     #[test]

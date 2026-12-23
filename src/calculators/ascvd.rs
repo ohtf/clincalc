@@ -230,9 +230,7 @@ impl Calculator for Ascvd {
         json!({ "$schema": "https://json-schema.org/draft/2020-12/schema", "title": "AscvdInput", "type": "object", "additionalProperties": false, "required": ["age", "sex", "race", "total_cholesterol_mg_dl", "hdl_cholesterol_mg_dl", "systolic_bp_mm_hg", "treated_bp", "current_smoker", "diabetes"], "properties": { "age": { "type": "integer", "minimum": 40, "maximum": 79 }, "sex": { "type": "string", "enum": ["male", "female"] }, "race": { "type": "string", "enum": ["white", "black"], "description": "PCE coefficient set. The original equations provide Black and White coefficient sets only." }, "total_cholesterol_mg_dl": { "type": "number", "minimum": 130, "maximum": 320 }, "hdl_cholesterol_mg_dl": { "type": "number", "minimum": 20, "maximum": 100 }, "systolic_bp_mm_hg": { "type": "number", "minimum": 90, "maximum": 200 }, "treated_bp": { "type": "boolean" }, "current_smoker": { "type": "boolean" }, "diabetes": { "type": "boolean" } } })
     }
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: AscvdInput = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 

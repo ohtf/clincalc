@@ -90,6 +90,7 @@ pub struct CharlsonOutcome {
 }
 
 pub fn compute(input: &CharlsonInput) -> Result<CharlsonOutcome, CalcError> {
+    super::check_adult_age(input.age)?;
     let mut score: u8 = 0;
 
     // 1-point
@@ -278,9 +279,7 @@ impl Calculator for Charlson {
     }
 
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: CharlsonInput = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 

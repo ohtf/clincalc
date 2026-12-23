@@ -81,7 +81,10 @@ pub trait Calculator {
         self.input_schema()
     }
 
-    /// Compute a result from JSON inputs.
+    /// Compute a result from a JSON object with named inputs. Call this
+    /// method or [`calculate_for`](Self::calculate_for) for external JSON.
+    /// Deserialising directly into a Rust struct can also accept positional
+    /// arrays and bypass the calculator's input checks.
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError>;
 
     /// Compute a result whose human-readable prose uses a resolved locale.

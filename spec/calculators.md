@@ -149,18 +149,26 @@ pub struct CalculationResponse {
 {
   "calculator": "feverpain",
   "result": 3,
-  "interpretation": "A score of 3 is associated with 34–40% isolation of streptococcus. A delayed prescribing strategy is appropriate after discussion with the patient.",
+  "interpretation": "A score of 3 is associated with 34–40% isolation of streptococcus. For uncomplicated sore throat: Consider no antibiotic or a back-up prescription (NICE NG84). Systemic illness, serious complications or high risk of complications require separate assessment regardless of score. PRISM studied ages 3 and over. For fever in children under 5, see NICE NG143.",
   "working": {
+    "attend_rapidly_criterion": true,
+    "content_locale": "en",
+    "fever_criterion": true,
+    "inflamed_criterion": false,
+    "no_cough_criterion": false,
+    "purulence_criterion": true,
     "score": 3,
     "level": "delayed",
-    "prescribing_recommendation": "Delayed antibiotic prescribing",
+    "prescribing_recommendation": "Consider no antibiotic or a back-up prescription",
     "streptococcus_rate": "34–40%"
   },
-  "reference": "Little P, Stuart B, Hobbs FDR, et al. Lancet Infect Dis. 2014. ..."
+  "reference": "Little P et al. PRISM. BMJ. 2013;347:f5806. doi:10.1136/bmj.f5806. NICE NG84, 1.1.2 and 1.1.6-1.1.13."
 }
 ```
 
 The shape is timestamp-free and id-free; a recording host adds those when it journals the result, so the same response can be deterministically tested and snapshotted.
+
+Use `working.result_label` when a machine name could misidentify the primary value, for example the raw McIsaac points returned by `centor`. Supply `working.result_unit` for a measured or derived quantity with units. The CLI and `to_summary_text` also recognise `working.unit` on older calculators. Name units for intermediate quantities separately, such as `globulin_unit` for the denominator of the unitless A/G ratio. Preserve the engine's reported precision when displaying a result near a threshold.
 
 ---
 
@@ -183,6 +191,10 @@ pub trait Calculator {
 `license()` is a **required** method (see Licensing): every calculator must declare the terms its algorithm/content is distributed under, with a URL evidencing them, so the basis for shipping it is always on record.
 
 `input_schema()` is the key LLM affordance: it powers `clincalc calc <name> --schema`, the fillable `clincalc calc <name>` template (derived from it via `input_template()`), MCP tool definitions, and any agent that wants to discover the required inputs without parsing prose. Each calculator additionally exposes a typed `compute()` for ergonomic, compile-time-checked use from Rust.
+
+`calculate` and any `calculate_for` override must require a JSON object with named fields. Use `super::parse_object(input)` in the calculator module. For nested objects or nullable fields, use `super::parse_with_fields(input, object_fields, nullable_fields)`, listing the top-level keys in each group. Current lists and nested objects contain scalar values. Extend the shared check and its tests before introducing deeper structures. Serde alone accepts positional arrays for structs and objects such as `{"normal":null}` for string choices. `#[serde(deny_unknown_fields)]` still matters for spelling errors. Check ranges, clinical eligibility and missing observations separately.
+
+An optional key may be absent. A nullable key may have a `null` value. For optional, non-nullable fields, use `#[serde(default, skip_serializing_if = "Option::is_none")]` so typed callers can serialise valid requests. For required nullable fields, use `#[serde(deserialize_with = "Option::deserialize")]` to reject omission. See the [Duke-ISCVID example](../examples/duke-iscvid.json) and [input tests](../tests/inputs.rs).
 
 ---
 

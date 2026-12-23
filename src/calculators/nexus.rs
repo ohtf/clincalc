@@ -4,11 +4,8 @@
 //! NEXUS Criteria - five low-risk criteria for selective cervical-spine
 //! imaging after blunt trauma (Hoffman et al. N Engl J Med 2000).
 //!
-//! Imaging can be safely deferred only when all five findings below are
-//! ABSENT. Each input here is phrased as the finding being present (true),
-//! matching the convention used elsewhere in this registry; cervical-spine
-//! imaging is considered unnecessary only when every one of the five is
-//! false.
+//! The low-risk rule requires all five findings to be absent. True on
+//! an input means the finding is present. True on the result means low risk.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -62,6 +59,7 @@ pub fn compute(input: &NexusInput) -> NexusOutcome {
 pub fn build_response(input: &NexusInput) -> Result<CalculationResponse, CalcError> {
     let o = compute(input);
     let mut working = Map::new();
+    working.insert("result_label".into(), json!("NEXUS low-risk criteria met"));
     working.insert(
         "midline_cervical_tenderness".into(),
         json!(input.midline_cervical_tenderness),
@@ -82,15 +80,11 @@ pub fn build_response(input: &NexusInput) -> Result<CalculationResponse, CalcErr
         "painful_distracting_injury".into(),
         json!(input.painful_distracting_injury),
     );
-    working.insert(
-        "imaging_required".into(),
-        json!(!o.low_probability_of_injury),
-    );
 
     let interpretation = if o.low_probability_of_injury {
-        "All five NEXUS criteria are absent: low probability of cervical-spine injury, and cervical-spine imaging can be deferred. In the validation study this classified patients with 99.6% sensitivity and 99.9% negative predictive value for cervical-spine injury, at the cost of low specificity (12.9%)."
+        "All five NEXUS findings are absent. This suggests a low probability of cervical-spine injury after blunt trauma. Injuries were missed in the validation study. Confirm that all five findings were assessed and follow the local trauma pathway."
     } else {
-        "At least one NEXUS criterion is present: the low-probability rule is not met, and cervical-spine imaging is indicated."
+        "At least one NEXUS finding is present. Cervical-spine injury cannot be excluded by this rule. Assess for imaging under the local trauma pathway."
     }
     .to_string();
 
@@ -112,7 +106,7 @@ impl Calculator for Nexus {
         "NEXUS Criteria (Cervical-Spine Imaging)"
     }
     fn description(&self) -> &'static str {
-        "Five low-risk criteria to determine whether cervical-spine imaging can be deferred after blunt trauma."
+        "Five findings used to identify low risk of cervical-spine injury after blunt trauma."
     }
     fn reference(&self) -> &'static str {
         REFERENCE
@@ -137,9 +131,7 @@ impl Calculator for Nexus {
         })
     }
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: NexusInput = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 
@@ -160,6 +152,11 @@ mod tests {
     #[test]
     fn all_absent_is_low_probability() {
         assert!(compute(&none()).low_probability_of_injury);
+        let r = build_response(&none()).unwrap();
+        assert_eq!(r.result_heading(None), "NEXUS low-risk criteria met = true");
+        assert!(r.interpretation.contains("missed"));
+        assert!(!r.working.contains_key("imaging_required"));
+        assert!(!r.interpretation.contains("99.6%"));
     }
 
     #[test]
@@ -170,10 +167,14 @@ mod tests {
     }
 
     #[test]
-    fn any_single_criterion_requires_imaging() {
+    fn a_single_finding_prevents_low_risk_classification() {
         let mut i = none();
         i.midline_cervical_tenderness = true;
         assert!(!compute(&i).low_probability_of_injury);
+        assert_eq!(
+            build_response(&i).unwrap().result_heading(None),
+            "NEXUS low-risk criteria met = false"
+        );
 
         let mut i = none();
         i.painful_distracting_injury = true;

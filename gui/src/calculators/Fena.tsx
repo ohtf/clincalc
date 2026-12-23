@@ -57,7 +57,7 @@ function FenaCalculator() {
       icon={IconSalt}
       title="FENa"
       badge={calculator.clinicalContext}
-      description="Fractional excretion of sodium, to help separate pre-renal from intrinsic renal causes of acute kidney injury (Espinel 1976). Unreliable after diuretics, in CKD, non-oliguric ATN, or early obstruction."
+      description="Fractional excretion of sodium (Espinel 1976). The original study involved patients with oliguria. Diuretics can raise FENa."
       onReset={() => {
         setUrineNa(null);
         setPlasmaNa(null);

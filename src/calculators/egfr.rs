@@ -131,11 +131,7 @@ pub fn compute(input: &EgfrInput) -> Result<EgfrOutcome, CalcError> {
             "creatinine must be a positive number".into(),
         ));
     }
-    if input.age < 18 {
-        return Err(CalcError::InvalidInput(
-            "CKD-EPI is validated in adults (age 18+)".into(),
-        ));
-    }
+    super::check_adult_age(input.age)?;
 
     // Normalise creatinine to mg/dL.
     let scr_mgdl = match input.creatinine_unit {
@@ -271,9 +267,7 @@ impl Calculator for Egfr {
     }
 
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: EgfrInput = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 

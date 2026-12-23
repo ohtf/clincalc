@@ -317,9 +317,11 @@ impl Calculator for Pasi {
     }
 
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: PasiInput = serde_json::from_value(input.clone())
-            .map_err(|error| CalcError::InvalidInput(error.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_with_fields(
+            input,
+            &["head_and_neck", "upper_limbs", "trunk", "lower_limbs"],
+            &[],
+        )?)
     }
 }
 

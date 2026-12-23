@@ -942,9 +942,7 @@ identifying patients at high risk from routinely available primary-care data."
     }
 
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: QdiabetesInput = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 
@@ -1084,15 +1082,16 @@ mod tests {
             for (sex, [a, b, c]) in [(Sex::Female, female), (Sex::Male, male)] {
                 let mut input = base(63, sex, 165.0, 74.0);
                 input.townsend = 2.5;
-                let mut request = json!(input);
-                request[field] = value.clone();
                 for (model, glucose, hba1c, expected) in [
                     ("A", None, None, a),
                     ("B", Some(5.7), None, b),
                     ("C", None, Some(40.0), c),
                 ] {
-                    request["fasting_glucose_mmol_l"] = json!(glucose);
-                    request["hba1c_mmol_mol"] = json!(hba1c);
+                    // Omit unselected tests as required by the input schema.
+                    input.fasting_glucose_mmol_l = glucose;
+                    input.hba1c_mmol_mol = hba1c;
+                    let mut request = json!(input);
+                    request[field] = value.clone();
                     let response = Qdiabetes.calculate(&request).unwrap();
                     assert_eq!(response.working["model"], model);
                     assert_eq!(

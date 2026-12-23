@@ -37,7 +37,7 @@ pub struct SerumOsmolalityInput {
     pub urea_mmol_l: f64,
     /// Measured serum osmolality (freezing-point depression), mOsm/kg. If
     /// supplied, the osmolar gap is computed.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub measured_osmolality_mosm_kg: Option<f64>,
 }
 
@@ -157,9 +157,7 @@ impl Calculator for SerumOsmolality {
         })
     }
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: SerumOsmolalityInput = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 

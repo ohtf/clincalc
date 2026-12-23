@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Marcus Baw and Baw Medical Ltd
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! Albumin/globulin (A/G) ratio from total protein and albumin, for
-//! liver, kidney, and paraprotein screening.
+//! Dimensionless albumin/globulin (A/G) ratio from serum concentrations.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -12,7 +11,7 @@ use crate::license::CalculatorLicense;
 use crate::response::CalculationResponse;
 
 pub const NAME: &str = "ag_ratio";
-pub const REFERENCE: &str = "Standard clinical chemistry ratio: globulin = total protein - albumin, then A/G ratio = albumin / globulin. Reference range and interpretation per standard clinical chemistry teaching; see e.g. Busher JT. Serum Albumin and Globulin. In: Walker HK, Hall WD, Hurst JW, eds. Clinical Methods: The History, Physical, and Laboratory Examinations. 3rd ed. Butterworths; 1990. Chapter 101.";
+pub const REFERENCE: &str = "A/G = albumin / (total protein - albumin). Park et al. 2020. doi:10.1371/journal.pone.0238421. Reference intervals: Sharma et al. 2024, Table 5. doi:10.1371/journal.pgph.0001865. Screening limitations: Khumalo et al. 2025, Table 2. doi:10.4102/ajlm.v14i1.2505.";
 pub const LICENSE: CalculatorLicense = CalculatorLicense::new(
     "Public-domain method - implemented from standard clinical chemistry",
     "https://www.ncbi.nlm.nih.gov/books/NBK204/",
@@ -39,7 +38,18 @@ pub struct AgRatioInput {
 pub struct AgRatioOutcome {
     pub globulin: f64,
     pub ratio: f64,
+    /// Historical grouping for compatibility. No laboratory interval is inferred.
     pub band: &'static str,
+}
+
+fn reporting_band(ratio: f64) -> &'static str {
+    if ratio < 1.0 {
+        "below 1.0 (legacy grouping)"
+    } else if ratio > 2.5 {
+        "above 2.5 (legacy grouping)"
+    } else {
+        "within 1.0-2.5 (legacy grouping)"
+    }
 }
 
 pub fn compute(input: &AgRatioInput) -> Result<AgRatioOutcome, CalcError> {
@@ -61,19 +71,17 @@ pub fn compute(input: &AgRatioInput) -> Result<AgRatioOutcome, CalcError> {
     }
 
     let globulin = input.total_protein - input.albumin;
-    let ratio = input.albumin / globulin;
-    let band = if ratio < 1.0 {
-        "low (<1.0) - raised globulin and/or low albumin"
-    } else if ratio > 2.5 {
-        "high (>2.5) - low globulin relative to albumin"
-    } else {
-        "within the usual 1.0-2.5 reference range"
-    };
+    let mut ratio = input.albumin / globulin;
+    // Decimal input conversion, subtraction and division can put an exact
+    // 2.5 a few floating-point steps above it (e.g. 4.15 / (5.81 - 4.15)).
+    if (ratio - 2.5).abs() <= 4.0 * f64::EPSILON * 2.5 {
+        ratio = 2.5;
+    }
 
     Ok(AgRatioOutcome {
         globulin,
         ratio,
-        band,
+        band: reporting_band(ratio),
     })
 }
 
@@ -88,25 +96,29 @@ fn validate(value: f64, name: &str, min: f64, max: f64) -> Result<(), CalcError>
 
 pub fn build_response(input: &AgRatioInput) -> Result<CalculationResponse, CalcError> {
     let o = compute(input)?;
+    let ratio = super::within_band(o.ratio, round2(o.ratio), reporting_band);
+    // Report the same concentration precision in either unit. A positive
+    // denominator must never appear to be zero in the working.
+    let scale = match input.unit {
+        ProteinUnit::GPerL => 100.0,
+        ProteinUnit::GPerDl => 1000.0,
+    };
+    let globulin = super::within_band(o.globulin, (o.globulin * scale).round() / scale, |g| {
+        g > 0.0
+    });
     let mut working = Map::new();
-    working.insert("globulin".into(), json!(round2(o.globulin)));
+    working.insert("result_label".into(), json!("A/G ratio"));
+    working.insert("globulin".into(), json!(globulin));
+    working.insert("globulin_unit".into(), json!(input.unit));
     working.insert("band".into(), json!(o.band));
-    working.insert(
-        "unit".into(),
-        json!(match input.unit {
-            ProteinUnit::GPerL => "g/L",
-            ProteinUnit::GPerDl => "g/dL",
-        }),
-    );
 
     let interpretation = format!(
-        "A/G ratio {:.2} ({}). A low ratio can reflect raised globulins (chronic inflammation, infection, paraproteinaemia) or low albumin (liver disease, nephrotic syndrome, malnutrition); a high ratio is less commonly significant but can reflect reduced globulin production. This ratio screens for an abnormality - it does not identify the cause, and a raised globulin fraction with a low A/G ratio should prompt serum protein electrophoresis if a paraprotein is suspected.",
-        o.ratio, o.band
+        "A/G ratio {ratio}. Interpret the ratio and protein concentrations using the reporting laboratory's reference intervals. The ratio alone cannot identify or exclude a paraprotein."
     );
 
     Ok(CalculationResponse {
         calculator: NAME.to_string(),
-        result: json!(round2(o.ratio)),
+        result: json!(ratio),
         interpretation,
         working,
         reference: REFERENCE.to_string(),
@@ -126,7 +138,7 @@ impl Calculator for AgRatio {
         "Albumin/Globulin (A/G) Ratio"
     }
     fn description(&self) -> &'static str {
-        "Albumin/globulin ratio from total protein and albumin, for liver, kidney, and paraprotein screening."
+        "Calculates globulin and the unitless albumin/globulin ratio from serum total protein and albumin."
     }
     fn reference(&self) -> &'static str {
         REFERENCE
@@ -150,9 +162,7 @@ impl Calculator for AgRatio {
         })
     }
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: AgRatioInput = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 
@@ -161,7 +171,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn normal_range_si_units() {
+    fn historical_middle_band_in_si_units() {
         let out = compute(&AgRatioInput {
             total_protein: 72.0,
             albumin: 42.0,
@@ -170,7 +180,7 @@ mod tests {
         .unwrap();
         assert_eq!(out.globulin, 30.0);
         assert_eq!(out.ratio, 1.4);
-        assert_eq!(out.band, "within the usual 1.0-2.5 reference range");
+        assert_eq!(out.band, "within 1.0-2.5 (legacy grouping)");
     }
 
     #[test]
@@ -183,7 +193,7 @@ mod tests {
         .unwrap();
         assert_eq!(out.globulin, 50.0);
         assert_eq!(out.ratio, 0.6);
-        assert_eq!(out.band, "low (<1.0) - raised globulin and/or low albumin");
+        assert_eq!(out.band, "below 1.0 (legacy grouping)");
     }
 
     #[test]

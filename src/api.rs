@@ -982,6 +982,20 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn positional_heparin_input_does_not_generate_a_bolus() {
+        let (status, body) = send(
+            router(SupportedLocale::En),
+            Method::POST,
+            "/calculators/heparin_nomogram",
+            Some("[80]"),
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(body["error"].as_str().unwrap().contains("object"));
+        assert!(body.get("result").is_none());
+    }
+
+    #[tokio::test]
     async fn malformed_json_returns_json_400() {
         let request = Request::builder()
             .method(Method::POST)

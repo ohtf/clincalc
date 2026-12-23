@@ -24,7 +24,7 @@ Computing always needs an explicit `--input`, so a bare `clincalc calc <name>` i
 
 ## 1. FeverPAIN - five yes/no criteria
 
-FeverPAIN is a five-criterion score for acute sore throat that guides antibiotic prescribing. It's the gentlest possible introduction: every input is a boolean.
+FeverPAIN uses five yes/no criteria for acute sore throat. These examples follow `main`. The text in the v0.6.1 release differs. See the [interpretation review](https://github.com/ohtf/clincalc/blob/main/clinical-safety/interpretation-review.md) before reusing earlier results.
 
 === "Discover"
 
@@ -35,9 +35,9 @@ FeverPAIN is a five-criterion score for acute sore throat that guides antibiotic
     Example output:
 
     ``` { .text .no-copy }
-    feverpain     FeverPAIN Score
-    centor        Centor / McIsaac Score (Strep Pharyngitis)
-    alvarado      Alvarado Score (Appendicitis)
+    feverpain             FeverPAIN Score                                   [primary-care, infectious-diseases, respiratory]
+    centor                Centor / McIsaac Score (Strep Pharyngitis)        [primary-care, infectious-diseases]
+    alvarado              Alvarado Score (Appendicitis)                     [emergency, surgery, risk]
     ```
 
 === "Ask for a template"
@@ -50,8 +50,8 @@ FeverPAIN is a five-criterion score for acute sore throat that guides antibiotic
 
     ``` { .text .no-copy }
     {
-      "absence_of_cough": "<boolean> No cough or coryza",
-      "attend_rapidly": "<boolean> Symptom onset within 3 days (≤ 3 days)",
+      "absence_of_cough": "<boolean> Both cough and coryza are absent",
+      "attend_rapidly": "<boolean> Attended within 3 days of symptom onset",
       "fever": "<boolean> Fever in the last 24 hours",
       "inflamed_tonsils": "<boolean> Severely inflamed tonsils",
       "purulence": "<boolean> Purulence (pus on the tonsils)"
@@ -68,7 +68,7 @@ FeverPAIN is a five-criterion score for acute sore throat that guides antibiotic
     --8<-- "examples/feverpain.json"
     ```
 
-    Pipe it in:
+    Pass the file to the CLI:
 
     ```bash
     clincalc calc feverpain --input examples/feverpain.json
@@ -79,23 +79,33 @@ FeverPAIN is a five-criterion score for acute sore throat that guides antibiotic
     ``` { .text .no-copy }
     feverpain = 3
 
-    A score of 3 is associated with 34–40% isolation of streptococcus. A delayed prescribing strategy is appropriate after discussion with the patient.
+    A score of 3 is associated with 34–40% isolation of streptococcus. For uncomplicated sore throat: Consider no antibiotic or a back-up prescription (NICE NG84). Systemic illness, serious complications or high risk of complications require separate assessment regardless of score. PRISM studied ages 3 and over. For fever in children under 5, see NICE NG143.
+
+    Inputs:
+      absence_of_cough: false
+      attend_rapidly: true
+      fever: true
+      inflamed_tonsils: false
+      purulence: true
 
     Working:
       attend_rapidly_criterion: true
+      content_locale: en
       fever_criterion: true
       inflamed_criterion: false
       level: delayed
       no_cough_criterion: false
-      prescribing_recommendation: Delayed antibiotic prescribing
+      prescribing_recommendation: Consider no antibiotic or a back-up prescription
       purulence_criterion: true
       score: 3
       streptococcus_rate: 34–40%
 
-    Reference: Little P, Stuart B, Hobbs FDR, et al. Lancet Infect Dis. 2014. Little P, Hobbs FR, Moore M, et al. Health Technol Assess. 2014;18(6):1-102.
+    Reference: Little P et al. PRISM. BMJ. 2013;347:f5806. doi:10.1136/bmj.f5806. NICE NG84, 1.1.2 and 1.1.6-1.1.13.
+
+    clincalc <version> - feverpain
     ```
 
-That text block is the headline. It is a clean, paste-able clinical summary - the result, the interpretation, every intermediate value as `working`, and the primary citation. Drop it straight into a letter, a record, or a message.
+The last line shows the installed version in place of `<version>`. `level` is a historical score band identifier. For example, `delayed` covers scores 2 and 3 and does not mandate prescribing. Keep the interpretation with the result when evaluating the example.
 
 !!! note "Soft interoperability"
     Copy-and-paste is often derided as a kludge, but it is what clinicians actually use. `clincalc` treats this textual summary as a **first-class output**, not an afterthought.

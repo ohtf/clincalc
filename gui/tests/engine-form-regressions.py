@@ -275,7 +275,7 @@ def feverpain_review(page, base):
         expect(form.locator("[data-result-state]")).to_have_attribute("data-result-state", "incomplete")
         expect(score).to_have_count(0)
         expect(form.locator(".clipboard-preview")).to_have_count(0)
-        expect(form.get_by_text("No antibiotic prescribing")).to_have_count(0)
+        expect(form.get_by_text("Usually no antibiotic", exact=False)).to_have_count(0)
         expect(page.get_by_text("Template", exact=True)).to_be_visible()
         expect(none).not_to_be_checked()
 
@@ -291,6 +291,7 @@ def feverpain_review(page, base):
     expect(none).not_to_be_checked()
     expect(none).to_be_disabled()
     expect(score).to_have_text("1")
+    expect(form.get_by_label("Paste-ready summary")).to_have_value(re.compile("under 5, see NICE NG143"))
     reset.click()
     expect(dialog.get_by_role("button", name="Cancel")).to_be_focused()
     page.keyboard.press("Escape")
@@ -320,7 +321,7 @@ def navigation(page, base):
     expect(page.locator("main")).to_be_focused()
     expect(page.locator(".score-value")).to_have_text("4")
     expect(page).to_have_url(f"{base}/")
-    for term in ("renal", "acute kidney injury"):
+    for term in ("renal", "creatinine", "acute kidney injury"):
         search.fill(term)
         expect(catalogue.locator('a[href="#fena"]')).to_be_visible()
         expect(catalogue.locator('a[href="#feurea"]')).to_be_visible()
@@ -401,6 +402,11 @@ def independent_json_and_summary(page, base):
     original = summary.input_value()
     assert original.startswith("FENa 1.78%") and "Reference: Espinel" in original
     assert re.search(r"clincalc \d+\.\d+\.\d+ \(fena\)", original)
+    # H006: the playground can be ahead of a release with the same engine version.
+    report = page.get_by_role("link", name="Report a problem").get_attribute("href")
+    body = parse_qs(urlsplit(report).query)["body"][0]
+    build = re.search(r"\(WASM\), build: (local|[0-9a-f]{40})\n", body)
+    assert build and original.endswith(f"\nWeb build: {build.group(1)}")
     edited = original + "\nSynthetic review"
     summary.fill(edited)
     page.locator('nav a[href="#qrisk3"]').click()
@@ -538,9 +544,369 @@ def diabetes_status(page, base):
             assert form.locator(".score-value").bounding_box()["y"] >= page.locator("header").first.bounding_box()["height"]
             page.set_viewport_size({"width": 1600, "height": 1000})
             data = json.loads(request.input_value())
+        else:
+            age = form.get_by_role("textbox", name="Age", exact=True)
+            age.fill("95")
+            expect(age).to_have_attribute("aria-invalid", "true")
+            expect(form.get_by_label("Paste-ready summary")).to_have_count(0)
+            age.fill("90")
+            expect(form.get_by_label("Paste-ready summary")).to_have_value(re.compile("consider DXA"))
+            data = json.loads(request.input_value())
         request.fill(json.dumps(dict(data, type1_diabetes=True)))
         request.press("Control+Enter")
         expect(page.locator(".engine-io [role=alert]")).to_contain_text("Choose one diabetes status")
+
+
+def duke_iscvid_review(page, base):
+    # H004: two positive S. aureus sets plus documented fever give possible
+    # IE. Clearing the temperature must not silently change the classification.
+    page.goto(f"{base}/#duke_iscvid")
+    form = page.locator(".calc-layout-form")
+    state = form.locator("[data-result-state]")
+    summary = form.get_by_label("Paste-ready summary")
+    review = form.get_by_role("checkbox", name=re.compile("^I have reviewed"))
+    request = page.get_by_label("Request JSON")
+    for group, option in [
+        ("Pathologic evidence", "None"),
+        ("Organism in positive blood cultures", "Staphylococcus aureus"),
+        ("Other laboratory evidence (major)", "None"),
+        ("Other microbiology (minor)", "None"),
+        ("Echocardiography or cardiac CT", "None or non-qualifying"),
+        ("FDG PET/CT", "None or non-qualifying"),
+        ("Surgical inspection", "None or non-qualifying"),
+        ("Auscultation", "None or non-qualifying"),
+    ]:
+        form.get_by_role("radiogroup", name=group, exact=True).get_by_text(option, exact=True).click()
+    form.get_by_role("textbox", name="Positive blood-culture sets", exact=True).fill("2")
+    temperature = form.get_by_role("textbox", name="Maximum documented temperature", exact=True)
+
+    def unreviewed():
+        expect(state).to_have_attribute("data-result-state", "incomplete")
+        expect(summary).to_have_count(0)
+        expect(review).not_to_be_checked()
+        expect(page.get_by_text("Template", exact=True)).to_be_visible()
+
+    unreviewed()
+    temperature.fill("38.6")
+    unreviewed()
+    review.check()
+    expect(summary).to_have_value(re.compile(r"possible IE \(1 major and 1 minor criterion\)"))
+    assert json.loads(request.input_value())["maximum_documented_temperature_c"] == 38.6
+    temperature.fill("")
+    unreviewed()
+    expect(review).to_have_accessible_name(re.compile("No valid temperature"))
+    review.check()
+    expect(summary).to_have_value(re.compile("rejected by criteria; IE not excluded"))
+    expect(state).to_contain_text("IE not excluded")
+    expect(state).not_to_contain_text("below_possible_clinical_criteria")
+    expect(summary).to_have_value(re.compile("No valid temperature measurement documented"))
+    assert json.loads(request.input_value())["maximum_documented_temperature_c"] is None
+    temperature.fill(">38")
+    expect(review).to_have_count(0)
+    expect(summary).to_have_count(0)
+    temperature.fill("")
+    unreviewed()
+    review.check()
+    form.get_by_text("Previous infective endocarditis", exact=True).click()
+    unreviewed()
+    review.check()
+    expect(summary).to_have_value(re.compile("possible IE"))
+
+
+def sodium_change(page, base):
+    # H004/H008: the potassium concentration can reverse the direction of
+    # the prediction. A blank field must not imply potassium-free fluid.
+    page.goto(f"{base}/#sodium_correction_rate")
+    form = page.locator(".calc-layout-form")
+    state = form.locator("[data-result-state]")
+    summary = form.get_by_label("Paste-ready summary")
+    for field, value in [("Weight", "70"), ("Current sodium", "120"),
+                         ("Total-body-water fraction", "0.6"), ("Infusate sodium", "118")]:
+        form.get_by_role("textbox", name=field, exact=True).fill(value)
+    potassium = form.get_by_role("textbox", name="Infusate potassium", exact=True)
+    expect(state).to_have_attribute("data-result-state", "incomplete")
+    for value, result, badge in [("0", "-0.05", "Predicted fall"),
+                                 ("2", "0", "No change predicted"),
+                                 ("4", "+0.05", "Predicted rise")]:
+        potassium.fill(value)
+        expect(state.locator(".score-value")).to_have_text(result)
+        expect(state).to_contain_text(badge)
+        expect(summary).to_have_value(re.compile(rf"^Predicted serum sodium change {re.escape(result)} mmol/L per litre"))
+        assert f"Infusate potassium {value} mmol/L" in summary.input_value()
+        assert json.loads(page.get_by_label("Request JSON").input_value())["infusate_potassium_mmol_l"] == int(value)
+    potassium.fill("")
+    expect(summary).to_have_count(0)
+
+
+def untouched_forms(page, base):
+    """H004: opening a calculator must not assert negative findings."""
+    page.goto(f"{base}/")
+    catalogue = page.get_by_role("navigation")
+    links = catalogue.get_by_role("link").filter(has_not=page.get_by_text("unavailable", exact=True))
+    expect(links.first).to_be_visible()
+    routes = links.evaluate_all("links => links.map(a => [a.hash, a.textContent.includes('JSON only')])")
+    form = page.locator(".calc-layout-form")
+    state = form.locator("[data-result-state]")
+    for fragment, json_only in routes:
+        page.goto(f"{base}/{fragment}")
+        expect(catalogue.locator('a[aria-current="page"]')).to_have_attribute("href", fragment)
+        if json_only:
+            expect(form).to_contain_text("Form coming soon")
+            expect(state).to_have_count(0)
+        else:
+            expect(state, fragment).to_have_attribute("data-result-state", "incomplete")
+        expect(form.locator(".clipboard-preview"), fragment).to_have_count(0)
+        expect(page.locator(".engine-io pre"), fragment).to_have_count(0)
+
+
+def interpretation_safety(page, base):
+    form = page.locator(".calc-layout-form")
+    state = form.locator("[data-result-state]")
+    summary = form.get_by_label("Paste-ready summary")
+    review = form.get_by_role("checkbox", name=re.compile("^I have reviewed"))
+
+    def fill(values):
+        for field, value in values.items():
+            form.get_by_role("textbox", name=field, exact=True).fill(str(value))
+
+    def choose(group, label):
+        form.get_by_role("radiogroup", name=group, exact=True).get_by_text(label, exact=True).click()
+
+    def unreviewed():
+        expect(review).not_to_be_checked()
+        expect(state).to_have_attribute("data-result-state", "incomplete")
+        expect(summary).to_have_count(0)
+        expect(page.get_by_text("Template", exact=True)).to_be_visible()
+
+    # H004: every one of these previously generated a summary on opening.
+    for name in ("acmi", "alvarado", "canadian_cspine", "canadian_ct_head", "glasgow_imrie",
+                 "hasbled", "kocher_criteria", "ottawa_ankle", "ottawa_knee", "ranson",
+                 "rosier", "wells_dvt", "wells_pe", "nexus"):
+        page.goto(f"{base}/#{name}")
+        unreviewed()
+        review.check()
+        expect(summary).to_be_visible()
+        if name == "acmi":
+            assert json.loads(page.get_by_label("Request JSON").input_value()) == {"medications": []}
+            form.get_by_placeholder("Search by drug name…").click()
+            page.get_by_role("option", name="Alverine", exact=True).click()
+            page.keyboard.press("Escape")
+            unreviewed()
+            review.check()
+            expect(summary).to_have_value(re.compile("Alverine", re.I))
+        if name == "canadian_cspine":
+            form.get_by_text("Simple rear-end motor vehicle collision", exact=True).click()
+            expect(review).to_have_count(0)
+            expect(summary).to_have_count(0)
+            form.get_by_text("Able to rotate 45 degrees left and right", exact=True).click()
+            unreviewed()
+            review.check()
+            expect(summary).to_be_visible()
+            danger = form.get_by_text("Dangerous mechanism", exact=True)
+            danger.click()
+            unreviewed()
+            danger.click()
+            expect(review).to_have_count(0)
+            expect(form.get_by_role("radio", checked=True)).to_have_count(0)
+        if name == "hasbled":
+            expect(summary).to_have_value(re.compile("recommends ORBIT"))
+        if name == "wells_pe":
+            expect(form).to_contain_text("A tie does not count")
+            expect(form).to_contain_text("more than 3 days")
+        if name == "wells_dvt":
+            expect(form).to_contain_text("at least 3 cm")
+    expect(summary).to_have_value(re.compile("Injuries were missed"))
+    review.uncheck()
+    unreviewed()
+    review.check()
+    tenderness = form.get_by_role("checkbox", name=re.compile("Posterior midline"))
+    tenderness.check()
+    unreviewed()
+    tenderness.uncheck()
+    unreviewed()
+    review.focus()
+    page.keyboard.press("Space")
+    expect(summary).to_be_visible()
+    form.get_by_role("button", name="Reset the form").click()
+    page.get_by_role("button", name="Reset and discard edits").click()
+    unreviewed()
+
+    for name in ("caprini", "centor", "timi", "padua", "cha2ds2_va", "cha2ds2vasc"):
+        page.goto(f"{base}/#{name}")
+        if name == "caprini":
+            choose("Age", "40 or under (0)")
+        else:
+            fill({"Age": 65})
+        if name == "cha2ds2vasc":
+            choose("Sex", "Male")
+        unreviewed()
+        review.check()
+        expect(summary).to_be_visible()
+        if name == "cha2ds2vasc":
+            expect(summary).to_have_value(re.compile("NICE recommends ORBIT"))
+        if name == "centor":
+            # NICE NG84: swelling without exudate must not change Centor 2 to 3.
+            fill({"Age": 25})
+            for label in ("Tonsillar swelling", "Temperature above 38 °C", "No cough"):
+                form.get_by_text(label, exact=True).click()
+            unreviewed()
+            review.check()
+            expect(summary).to_have_value(re.compile(r"^McIsaac raw points 3 \(Centor 2/4\)"))
+            expect(summary).to_have_value(re.compile("Tonsillar swelling"))
+            expect(state).to_contain_text("Centor: 2 / 4")
+            request = json.loads(page.get_by_label("Request JSON").input_value())
+            assert request["tonsillar_swelling"] is True and request["tonsillar_exudate"] is False
+            form.get_by_text("Tonsillar exudate", exact=True).click()
+            unreviewed()
+            review.check()
+            expect(summary).to_have_value(re.compile(r"^McIsaac raw points 3 \(Centor 3/4\)"))
+        if name == "cha2ds2_va":
+            # ESC 2024 section 6 and Table 10: sex modifies risk but adds no points.
+            expect(form).to_contain_text("age-dependent stroke risk modifier")
+            expect(form).to_contain_text("Current antihypertensive treatment")
+            expect(form).to_contain_text("at least two occasions")
+            expect(form).to_contain_text("glucose-lowering")
+            expect(summary).to_have_value(re.compile(r"^CHA₂DS₂-VA score 1 / 8.*should be considered", re.S))
+            assert "sex" not in json.loads(page.get_by_label("Request JSON").input_value())
+            form.get_by_text("Chronic heart failure (+1)", exact=True).click()
+            unreviewed()
+            review.check()
+            expect(summary).to_have_value(re.compile("LVEF of 40% or less"))
+            expect(summary).to_have_value(re.compile(r"^CHA₂DS₂-VA score 2 / 8.*is recommended", re.S))
+        if name == "timi":
+            fill({"Age": 60})
+            unreviewed()
+
+    page.goto(f"{base}/#chalice")
+    fill({"Age": 8})
+    choose("Glasgow Coma Scale", "15")
+    form.get_by_text("3 or more discrete episodes of vomiting after the injury", exact=True).click()
+    unreviewed()
+    review.check()
+    expect(summary).to_have_value(re.compile("CHALICE positive.*observation", re.S))
+
+    # H013: check the text that can be copied, as well as the headline.
+    page.goto(f"{base}/#heart")
+    fill({"Age": 40})
+    choose("History", "Slightly suspicious (0)")
+    choose("ECG", "Normal (0)")
+    choose("Risk factors", "None known (0)")
+    choose("Initial troponin", "More than 3 times the normal limit (2)")
+    expect(summary).to_have_value(re.compile(r"^HEART score 2 .*cannot establish safe discharge", re.S))
+    expect(state).not_to_contain_text("Supports discharge")
+    page.goto(f"{base}/#fib4")
+    fill({"Age": 25, "AST": 40, "ALT": 25, "Platelets": 200})
+    expect(summary).to_have_value(re.compile("low under age 35"))
+    expect(state).not_to_contain_text("Cut-offs applied")
+    fill({"Age": 50, "AST": 26, "Platelets": 201})
+    expect(state.locator(".score-value")).to_have_text("1.29")
+    fill({"Platelets": 200})
+    expect(summary).to_have_value(re.compile(r"1\.3 \(indeterminate"))
+    # H006/H008: the A/G result is dimensionless. Rounding the value or
+    # globulin again in the form can contradict the engine's grouping.
+    for unit, total, albumin, globulin, ratio in [
+        ("g/L", 70, 34.99, "35.01", "0.999"),
+        ("g/dL", 7, 5.001, "1.999", "2.502"),
+    ]:
+        page.goto(f"{base}/#ag_ratio?unit={unit}")
+        fill({"Total protein": total, "Albumin": albumin})
+        expect(state.locator(".score-value")).to_have_text(ratio)
+        expect(state).to_contain_text(f"Globulin: {globulin} {unit}")
+        expect(summary).to_have_value(re.compile(rf"^A/G ratio {re.escape(ratio)}\n"))
+        assert f"Globulin {globulin} {unit}" in summary.input_value()
+        assert "laboratory" in summary.input_value()
+    page.goto(f"{base}/#gleason")
+    for group in ("Primary pattern", "Secondary pattern"):
+        choose(group, "3")
+    expect(summary).to_have_value(re.compile("PSA and clinical stage"))
+    expect(summary).not_to_have_value(re.compile("low risk"))
+    page.goto(f"{base}/#bode")
+    fill({"BMI (B)": 19, "FEV1 (O)": 25, "Six-minute walk distance (E)": 120})
+    form.get_by_text("mMRC 4", exact=False).first.click()
+    expect(summary).to_have_value(re.compile("quartile 7-10"))
+    expect(summary).not_to_have_value(re.compile(r"% 4-year survival"))
+    page.goto(f"{base}/#qrisk3")
+    fill({"Age": 63, "Height": 178, "Weight": 80, "Systolic BP": 172,
+          "Systolic BP SD": 0, "Cholesterol / HDL ratio": 4})
+    for field, option in (("Ethnicity", "White or not stated"), ("Smoking", "Non-smoker")):
+        form.get_by_role("combobox", name=field).click()
+        page.get_by_role("option", name=option, exact=True).click()
+    choose("Townsend score known?", "Not known")
+    choose("Sex", "Female")
+    choose("Diabetes status", "None")
+    expect(summary).to_have_value(re.compile(r"^QRISK3 10-year CVD risk: 9\.96%"))
+    expect(state.locator(".score-value")).to_have_text("9.96")
+    expect(summary).to_have_value(re.compile("Zero BP SD assumes identical readings"))
+    fill({"Systolic BP SD": 9})
+    expect(state.locator(".score-value")).to_have_text("10.7")
+    fill({"Systolic BP": 0})
+    expect(summary).to_have_count(0)
+    fill({"Systolic BP": 172, "Cholesterol / HDL ratio": 0.9})
+    expect(summary).to_have_count(0)
+    fill({"Cholesterol / HDL ratio": 4})
+    choose("Diabetes status", "Type 1")
+    expect(summary).to_have_value(re.compile("advises against risk scoring"))
+    expect(state).to_contain_text("Outside NICE risk scoring")
+
+    # H008, H013: the summary and both tiles must retain the engine's precision.
+    page.goto(f"{base}/#qfracture")
+    for group in ("Ethnicity", "Smoking", "Alcohol", "Diabetes status", "Sex"):
+        form.get_by_role("radiogroup", name=group, exact=True).get_by_role("radio").first.check()
+    fill({"Age": 90, "Height": 170, "Weight": 56.1})
+    expect(state.locator(".score-value")).to_have_text("13.98")
+    expect(state).to_contain_text("Hip fracture, 10 years: 14.03%")
+    expect(summary).to_have_value(re.compile(r"^QFracture-2012: .*13\.98%, hip fracture 14\.03%.*inconsistent", re.S))
+    fill({"Age": 71, "Weight": 71.3})
+    for label in ("History of falls", "Dementia", "Resident of a care or nursing home"):
+        form.get_by_text(label, exact=True).click()
+    expect(state.locator(".score-value")).to_have_text("9.97")
+    expect(state).to_contain_text("Hip fracture, 10 years: 9.97%")
+    expect(summary).to_have_value(re.compile(r"^QFracture-2012: .*9\.97%, hip fracture 9\.97%"))
+    expect(summary).not_to_have_value(re.compile("inconsistent"))
+
+    page.goto(f"{base}/#lund_browder")
+    fill({"Age": 2, "Head": 1})
+    form.get_by_role("button", name="Mark empty regions unburned (0)").click()
+    expect(summary).to_have_value(re.compile("paediatric burns protocol"))
+    expect(summary).not_to_have_value(re.compile("Parkland"))
+
+    page.goto(f"{base}/#parkland")
+    fill({"Age": 35, "Weight": 70, "Burn area": 40})
+    expect(summary).to_have_value(re.compile(r"^Parkland historical estimate: 11200 mL in 24 hours from injury"))
+    expect(summary).not_to_have_value(re.compile("mL/h"))
+    expect(state).to_contain_text("elapsed time, fluid already given")
+
+    page.goto(f"{base}/#heparin_nomogram")
+    choose("Calculation", "Adjust from an aPTT result")
+    fill({"Weight": 80, "aPTT ratio": 3.5, "Current infusion rate": 18})
+    expect(state).to_contain_text("Rate after 60-minute hold")
+    expect(summary).to_have_value(re.compile(r"^Historical heparin nomogram: Rate after 60-minute hold"))
+    expect(summary).to_have_value(re.compile(r"hold for 60 minutes.*1200 units/hr"))
+    fill({"Current infusion rate": 1})
+    expect(state).to_have_attribute("data-result-state", "error")
+    expect(state).to_contain_text("no positive rate")
+    expect(summary).to_have_count(0)
+    fill({"Current infusion rate": 18, "aPTT ratio": 1.1})
+    expect(summary).to_have_value(re.compile(r"^Historical heparin nomogram: Rate with rebolus"))
+
+    for name in ("braden", "findrisc", "cage"):
+        page.goto(f"{base}/#{name}")
+        groups = form.get_by_role("radiogroup")
+        expect(groups).to_have_count({"braden": 6, "findrisc": 6, "cage": 4}[name])
+        for group in groups.all():
+            group.get_by_role("radio").nth(1 if name == "cage" else 0).check()
+        if name == "findrisc":
+            fill({"Age": 40, "BMI": 24, "Waist circumference": 90})
+            expect(summary).to_have_value(re.compile(r"^FINDRISC 7 / 26 \(Slightly elevated risk; approximately 1 in 25"))
+            expect(summary).to_have_value(re.compile("Current or past regular medication"))
+            form.get_by_text("Grandparent, aunt, uncle or first cousin only (3)", exact=True).click()
+            expect(summary).to_have_value(re.compile(r"^FINDRISC 10 / 26.*first cousin", re.S))
+            assert json.loads(page.get_by_label("Request JSON").input_value())["family_history"] == "second_degree"
+        elif name == "braden":
+            expect(summary).to_have_value(re.compile("individualise prevention"))
+            expect(summary).not_to_have_value(re.compile("q1-2h"))
+        else:
+            expect(summary).to_have_value(re.compile("Performance varies by setting"))
 
 
 def run(page, base):
@@ -548,11 +914,15 @@ def run(page, base):
     page.on("pageerror", lambda error: errors.append(str(error)))
     external = []
     page.on("request", lambda req: external.append(req.url) if not req.url.startswith(base + "/") else None)
+    untouched_forms(page, base)
     feverpain_review(page, base)
     navigation(page, base)
     independent_json_and_summary(page, base)
     numeric_entry(page, base)
     diabetes_status(page, base)
+    duke_iscvid_review(page, base)
+    sodium_change(page, base)
+    interpretation_safety(page, base)
     form = page.locator(".calc-layout-form")
     state = form.locator("[data-result-state]")
     request = page.get_by_label("Request JSON")
@@ -593,6 +963,8 @@ def run(page, base):
     goto("charlson")
     fill({"Age": "70"})
     choose("Include the age adjustment", "Yes")
+    expect(summary).to_have_count(0)
+    form.get_by_role("checkbox", name=re.compile("^I have reviewed")).check()
     expect(state.locator(".score-value")).to_have_text("3")
     expect(summary).not_to_have_value(re.compile(r"\d+%"))
 
@@ -602,7 +974,10 @@ def run(page, base):
     expect(state.locator(".score-value")).to_have_count(0)
     fill({"Age": "50"})
     form.get_by_text("Nursing-home resident", exact=False).first.click()
+    expect(summary).to_have_count(0)
+    form.get_by_role("checkbox", name=re.compile("^I have reviewed")).check()
     expect(summary).to_have_value(re.compile(r"^PSI/PORT class I \(step 1\)"))
+    expect(summary).to_have_value(re.compile("cannot determine admission"))
     expect(form.get_by_text("Yes", exact=True)).to_have_count(0)
     fill({"Age": "51"})
     expect(form.get_by_text("Yes", exact=True)).to_have_count(7)
@@ -619,6 +994,15 @@ def run(page, base):
     expect(state.locator(".score-value")).to_have_text("1")
     expect(summary).to_have_value(re.compile(r"^Rockall 1 \(pre-endoscopy\)"))
     expect(summary).not_to_have_value(re.compile("early discharge"))
+    fill({"Age": "15"})
+    expect(summary).to_have_count(0)
+    fill({"Age": "16"})
+    form.get_by_role("switch", name="Endoscopy performed").check()
+    choose("Endoscopic diagnosis", "All other diagnoses (1)")
+    expect(summary).to_have_count(0)
+    choose("Major stigmata of recent haemorrhage", "No")
+    expect(summary).to_have_value(re.compile("poor performance for predicting rebleeding"))
+    expect(summary).to_have_value(re.compile("Major stigmata of recent haemorrhage: no"))
 
     goto("serum_osmolality")
     fill({"Sodium": "140", "Glucose": "5", "Urea": "5", "Measured osmolality": "300"})
@@ -667,6 +1051,11 @@ def run(page, base):
     assert data["urine_creatinine_unit"] == "mmol_l"
     assert data["plasma_creatinine_unit"] == "umol_l"
     python_example(page, data)
+    fill({"Urine sodium": "69.93", "Plasma sodium": "140", "Urine creatinine": "10", "Plasma creatinine": "200"})
+    expect(state.locator(".score-value")).to_have_text("0.999")
+    expect(summary).to_have_value(re.compile(r"^FENa 0\.999%"))
+    expect(summary).to_have_value(re.compile("cannot establish the cause"))
+    expect(summary).not_to_have_value(re.compile("Consider FEUrea"))
 
     goto("feurea")
     fill({"Urine urea": "100", "Plasma urea": "28", "Urine creatinine": "10", "Plasma creatinine": "250"})
@@ -675,6 +1064,14 @@ def run(page, base):
     choose("Urine creatinine unit", "mmol/L")
     choose("Plasma creatinine unit", "µmol/L")
     expect(state.locator(".score-value")).to_have_text("25.0")
+    fill({"Urine urea": "139.96"})
+    expect(state.locator(".score-value")).to_have_text("34.99")
+    expect(summary).to_have_value(re.compile(r"^FEUrea 34\.99%"))
+    expect(summary).to_have_value(re.compile("Loop diuretics"))
+    expect(summary).not_to_have_value(re.compile("less affected"))
+    fill({"Urine urea": "140"})
+    expect(state.locator(".score-value")).to_have_text("35.0")
+    expect(summary).to_have_value(re.compile("indeterminate"))
 
     goto("map")
     fill({"Systolic BP": "90", "Diastolic BP": "52.485"})
@@ -738,5 +1135,5 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=sys.a
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path="/usr/bin/chromium")
         run(browser.new_page(viewport={"width": 1600, "height": 1000}), f"http://127.0.0.1:{server.server_port}")
-        print("PASS: FeverPAIN review, reset protection, keyboard navigation, drafts, independent JSON, diabetes status, Python, units, MAP, dates, EPDS, bookmarks, synthetic cases and issue drafts")
+        print("PASS: untouched forms, interpretation and checklist review, reset protection, keyboard navigation, drafts, independent JSON, diabetes status, Python, units, MAP, dates, EPDS, bookmarks, synthetic cases and issue drafts")
     server.shutdown()

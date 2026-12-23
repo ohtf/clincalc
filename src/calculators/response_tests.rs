@@ -22,6 +22,130 @@ fn rejects(name: &str, input: Value) {
     );
 }
 
+#[test]
+fn positional_values_cannot_supply_named_observations() {
+    // H002/H004/H014: these lengths and types match the field declarations.
+    // Without a shape check, [80] yields an initial heparin bolus.
+    rejects("heparin_nomogram", json!([80]));
+    rejects("heparin_nomogram", json!([80, 1.1, 18]));
+    rejects("centor", json!([25, false, true, false, true, true]));
+    rejects("nexus", json!([false, false, false, false, false]));
+    rejects("curb65", json!([false, 5, 16, 120, 80, 40]));
+
+    // Vectors of answers and medication lists remain valid in named fields.
+    assert_eq!(run("gad7", json!({"responses":[0,0,0,0,0,0,0]})).result, 0);
+    run("acmi", json!({"medications":[]}));
+}
+
+#[test]
+fn nested_objects_also_require_field_names() {
+    let dates = json!({
+        "last_menstrual_period":{"year":2026,"month":1,"day":2},
+        "reference_date":{"year":2026,"month":2,"day":1}
+    });
+    assert_eq!(run("gestational_age", dates.clone()).result, "4w2d");
+    for field in ["last_menstrual_period", "reference_date"] {
+        let mut input = dates.clone();
+        input[field] = json!([2026, 1, 2]);
+        rejects("gestational_age", input);
+    }
+    let regions: Value = serde_json::from_str(include_str!("../../examples/pasi.json")).unwrap();
+    run("pasi", regions.clone());
+    for field in ["head_and_neck", "upper_limbs", "trunk", "lower_limbs"] {
+        let mut input = regions.clone();
+        input[field] = json!([1, 2, 2, 1]);
+        rejects("pasi", input);
+    }
+    let mut stroke: Value =
+        serde_json::from_str(include_str!("../../examples/nihss.json")).unwrap();
+    stroke["unscored_explanations"] = Value::Null;
+    run("nihss", stroke.clone());
+    stroke["unscored_explanations"] = json!([null, null, null, null, null, null]);
+    rejects("nihss", stroke);
+}
+
+#[test]
+fn null_under_an_enum_name_is_not_an_observation() {
+    // H002/H004: Serde can read {"normal": null} as the string "normal".
+    let mut stroke: Value =
+        serde_json::from_str(include_str!("../../examples/nihss.json")).unwrap();
+    stroke["dysarthria"] = json!("normal");
+    assert_eq!(run("nihss", stroke.clone()).result, 8);
+    stroke["dysarthria"] = json!({"normal": null});
+    rejects("nihss", stroke);
+
+    rejects("acmi", json!({"medications": [{"amantadine": null}]}));
+    rejects(
+        "ag_ratio",
+        json!({"total_protein": 70, "albumin": 35, "unit": {"g/L": null}}),
+    );
+    rejects(
+        "oxygenation_index",
+        json!({"mean_airway_pressure_cm_h2o": 12, "fio2_fraction": 0.5,
+               "pao2": {"value": 60, "unit": {"kpa": null}}}),
+    );
+}
+
+#[test]
+fn explicit_nulls_cannot_select_a_different_calculation() {
+    // H002/H004: null pairs previously selected the pre-endoscopy score
+    // or silently treated the measurements as having matching units.
+    let mut rockall = json!({"age":41,"systolic_bp_mm_hg":130,"heart_rate_bpm":80,
+        "comorbidity":"nil_major"});
+    let initial = run("rockall", rockall.clone());
+    assert_eq!(initial.result, 0);
+    assert_eq!(initial.working["score_kind"], "PreEndoscopy");
+    rockall["diagnosis"] = Value::Null;
+    rejects("rockall", rockall.clone());
+    rockall["major_stigmata_of_recent_haemorrhage"] = Value::Null;
+    rejects("rockall", rockall.clone());
+    rockall["diagnosis"] = json!("upper_gi_malignancy");
+    rockall["major_stigmata_of_recent_haemorrhage"] = json!(true);
+    let full = run("rockall", rockall);
+    assert_eq!(full.result, 4);
+    assert_eq!(full.working["score_kind"], "Full");
+
+    let mut sodium = json!({"urine_sodium":10,"plasma_sodium":140,
+        "urine_creatinine":15,"plasma_creatinine":100,
+        "urine_creatinine_unit":null,"plasma_creatinine_unit":null});
+    rejects("fena", sodium.clone());
+    let mut matching = sodium.clone();
+    matching
+        .as_object_mut()
+        .unwrap()
+        .retain(|_, v| !v.is_null());
+    let legacy = run("fena", matching);
+    assert_eq!(legacy.result, "47.62");
+    assert!(
+        legacy.working["unit_assumption"]
+            .as_str()
+            .unwrap()
+            .contains("creatinine")
+    );
+    sodium["urine_creatinine_unit"] = json!("mmol_l");
+    sodium["plasma_creatinine_unit"] = json!("umol_l");
+    assert_eq!(run("fena", sodium).result, "0.05");
+
+    let mut urea = json!({"urine_urea":240,"plasma_urea":28,
+        "urine_creatinine":10,"plasma_creatinine":250,
+        "urine_creatinine_unit":"mmol_l","plasma_creatinine_unit":"umol_l",
+        "urine_urea_unit":null,"plasma_urea_unit":null});
+    rejects("feurea", urea.clone());
+    let mut matching = urea.clone();
+    matching
+        .as_object_mut()
+        .unwrap()
+        .retain(|_, v| !v.is_null());
+    let legacy = run("feurea", matching);
+    assert_eq!(legacy.result, "21.4");
+    let assumption = legacy.working["unit_assumption"].as_str().unwrap();
+    assert!(assumption.contains("urea nitrogen"));
+    assert!(!assumption.contains("creatinine"));
+    urea["urine_urea_unit"] = json!("mmol_l");
+    urea["plasma_urea_unit"] = json!("urea_nitrogen_mg_dl");
+    assert_eq!(run("feurea", urea).result, "60.0");
+}
+
 // Build a complete request for scores with a checklist of binary findings.
 // A misspelled or removed field must fail rather than create a new JSON key.
 fn checklist(name: &str, present: &[&str]) -> Value {
@@ -37,6 +161,50 @@ fn checklist(name: &str, present: &[&str]) -> Value {
         v[field] = json!(true);
     }
     v
+}
+
+#[test]
+fn declared_adult_limits_also_apply_outside_the_gui() {
+    // H003: serde accepts out-of-schema ages that fit into a u8.
+    for name in [
+        "fib4",
+        "heart",
+        "cha2ds2_va",
+        "cha2ds2vasc",
+        "findrisc",
+        "charlson",
+        "padua",
+        "timi",
+        "egfr",
+        "cockcroft_gault",
+    ] {
+        let mut request = checklist(name, &[]);
+        let extra = match name {
+            "fib4" => json!({"alt":25,"ast":20,"platelets":200}),
+            "heart" => {
+                json!({"ecg":"normal","history":"slightly_suspicious","risk_factors":"none","troponin":"normal"})
+            }
+            "cha2ds2vasc" => json!({"sex":"male"}),
+            "findrisc" => json!({"bmi":25,"family_history":"none","sex":"male","waist_cm":90}),
+            "egfr" => json!({"creatinine":1,"creatinine_unit":"mg/dL","sex":"male"}),
+            "cockcroft_gault" => {
+                json!({"creatinine":1,"creatinine_unit":"mg/dL","sex":"male","weight_kg":70})
+            }
+            _ => json!({}),
+        };
+        request
+            .as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        for age in [17, 18, 120, 121] {
+            request["age"] = json!(age);
+            if (18..=120).contains(&age) {
+                run(name, request.clone());
+            } else {
+                rejects(name, request.clone());
+            }
+        }
+    }
 }
 
 #[test]
@@ -169,8 +337,8 @@ fn protein_ratio_uses_derived_globulin() {
     for (albumin, ratio, band) in [
         (35.0, 1.0, "within"),
         (50.0, 2.5, "within"),
-        (51.0, 2.68, "high"),
-        (10.0, 0.17, "low"),
+        (51.0, 2.68, "above"),
+        (10.0, 0.17, "below"),
     ] {
         let r = run("ag_ratio", panel(albumin));
         assert_eq!(r.result, ratio);
@@ -178,6 +346,125 @@ fn protein_ratio_uses_derived_globulin() {
         assert!(r.working["band"].as_str().unwrap().starts_with(band));
     }
     rejects("ag_ratio", panel(1.0));
+}
+
+#[test]
+fn protein_ratio_keeps_units_on_globulin_and_preserves_the_display_band() {
+    // H006/H008. Park et al. (2020): albumin / (total protein - albumin).
+    // A/G is dimensionless in both systems. The historical grouping is
+    // descriptive only; local laboratory intervals vary (Sharma et al., 2024).
+    for (total, albumin, unit, globulin, ratio, band) in [
+        (70.0, 34.99, "g/L", 35.01, 0.999, "below"),
+        (70.0, 50.01, "g/L", 19.99, 2.502, "above"),
+        (7.0, 3.499, "g/dL", 3.501, 0.999, "below"),
+        (7.0, 5.001, "g/dL", 1.999, 2.502, "above"),
+        (6.3, 4.5, "g/dL", 1.8, 2.5, "within"),
+        (63.0, 45.0, "g/L", 18.0, 2.5, "within"),
+        (5.81, 4.15, "g/dL", 1.66, 2.5, "within"),
+        (58.1, 41.5, "g/L", 16.6, 2.5, "within"),
+    ] {
+        let input = json!({"total_protein":total,"albumin":albumin,"unit":unit});
+        let r = run("ag_ratio", input.clone());
+        assert_eq!(r.result, ratio, "{input}");
+        assert_eq!(r.working["globulin"], globulin);
+        assert_eq!(r.working["globulin_unit"], unit);
+        assert!(!r.working.contains_key("unit"));
+        assert!(r.working["band"].as_str().unwrap().starts_with(band));
+        assert!(r.interpretation.contains(&format!("A/G ratio {ratio}.")));
+        assert!(r.interpretation.contains("laboratory"));
+        assert!(
+            r.to_summary_text(&input)
+                .contains(&format!("\nResult: A/G ratio = {ratio}\n"))
+        );
+    }
+    let r = run(
+        "ag_ratio",
+        json!({"total_protein":70,"albumin":69.999,"unit":"g/L"}),
+    );
+    assert_eq!(r.working["globulin"], 0.001);
+}
+
+#[test]
+fn fractional_excretion_preserves_the_band_and_percentage_in_copies() {
+    // H002/H008/H013: urine creatinine in mmol/L, plasma in µmol/L.
+    // FENa = urine sodium / 70 and FEUrea = urine urea / 4 here.
+    let check = |name: &str, input: Value, expected: &str, category: &str| {
+        let r = run(name, input.clone());
+        assert_eq!(r.result, expected, "{input}");
+        assert_eq!(r.working[&format!("{name}_percent")], expected);
+        assert_eq!(r.working["category"], category);
+        assert!(!r.working.contains_key("unit_assumption"));
+        assert!(r.interpretation.contains(&format!("{expected}%")));
+        assert!(r.interpretation.contains("diuretics"));
+        assert!(r.interpretation.contains("cannot establish the cause"));
+        assert!(
+            r.to_summary_text(&input)
+                .contains(&format!("\nResult: {expected} %\n"))
+        );
+    };
+    for (urine, result, category) in [
+        (0.07, "0.001", "pre_renal"),
+        (69.93, "0.999", "pre_renal"),
+        (70.0, "1.00", "indeterminate"),
+        (140.0, "2.00", "indeterminate"),
+        (140.07, "2.001", "intrinsic"),
+        (7000.07, "100.001", "check_inputs"),
+    ] {
+        check(
+            "fena",
+            json!({"urine_sodium":urine,"plasma_sodium":140,
+            "urine_creatinine":10,"plasma_creatinine":200,
+            "urine_creatinine_unit":"mmol_l","plasma_creatinine_unit":"umol_l"}),
+            result,
+            category,
+        );
+    }
+    for (urine, result, category) in [
+        (0.04, "0.01", "pre_renal"),
+        (139.96, "34.99", "pre_renal"),
+        (140.0, "35.0", "indeterminate"),
+        (199.96, "49.99", "indeterminate"),
+        (200.0, "50.0", "intrinsic"),
+        (400.04, "100.01", "check_inputs"),
+    ] {
+        check(
+            "feurea",
+            json!({"urine_urea":urine,"plasma_urea":28,
+            "urine_urea_unit":"mmol_l","plasma_urea_unit":"urea_nitrogen_mg_dl",
+            "urine_creatinine":10,"plasma_creatinine":250,
+            "urine_creatinine_unit":"mmol_l","plasma_creatinine_unit":"umol_l"}),
+            result,
+            category,
+        );
+    }
+}
+
+#[test]
+fn fractional_excretion_recognises_exact_decimal_cutoffs_after_conversion() {
+    // Rounding the products in binary can move a decimal result just
+    // across a boundary even before choosing display precision.
+    for (sodium, urine_cr, result) in [(75.6, 2.7, "1.00"), (39.2, 0.7, "2.00")] {
+        let r = run(
+            "fena",
+            json!({"urine_sodium":sodium,"plasma_sodium":140,
+            "urine_creatinine":urine_cr,"plasma_creatinine":50,
+            "urine_creatinine_unit":"mmol_l","plasma_creatinine_unit":"umol_l"}),
+        );
+        assert_eq!(r.working["category"], "indeterminate");
+        assert_eq!(r.result, result);
+    }
+    for (plasma_cr, result, category) in
+        [(161, "35.0", "indeterminate"), (230, "50.0", "intrinsic")]
+    {
+        let r = run(
+            "feurea",
+            json!({"urine_urea":350,"plasma_urea":10,
+            "urine_creatinine":16.1,"plasma_creatinine":plasma_cr,
+            "urine_creatinine_unit":"mmol_l","plasma_creatinine_unit":"umol_l"}),
+        );
+        assert_eq!(r.working["category"], category);
+        assert_eq!(r.result, result);
+    }
 }
 
 #[test]
@@ -290,16 +577,26 @@ fn water_deficit_reports_litres() {
 
 #[test]
 fn predicted_sodium_change_retains_sign_and_measured_volume_basis() {
-    // Adrogué-Madias: (infusate Na + K - serum Na) / (TBW + 1).
-    for (sodium, change, meaning) in [(154, 0.8, "rise of 0.8"), (77, -1.0, "fall of 1.0")] {
+    // Adrogué-Madias, Spasovski §7.1: (infusate Na + K - serum Na) / (TBW + 1).
+    // H008: ±2/43 rounds to signed zero at one decimal place.
+    for (sodium, potassium, change, meaning) in [
+        (154, 0, 0.8, "rise of 0.8"),
+        (77, 0, -1.0, "fall of 1.0"),
+        (118, 0, -0.05, "fall of 0.05"),
+        (118, 2, 0.0, "no change"),
+        (118, 4, 0.05, "rise of 0.05"),
+    ] {
         let r = run(
             "sodium_correction_rate",
             json!({"weight_kg":70,"total_body_water_fraction":0.6,
-            "current_sodium_mmol_l":120,"infusate_sodium_mmol_l":sodium,"infusate_potassium_mmol_l":0}),
+            "current_sodium_mmol_l":120,"infusate_sodium_mmol_l":sodium,"infusate_potassium_mmol_l":potassium}),
         );
         assert_eq!(r.working["estimated_total_body_water_l"], 42.0);
         assert_eq!(r.result, change);
-        assert!(r.interpretation.contains(meaning));
+        assert!(r.interpretation.contains(meaning), "{}", r.interpretation);
+        assert!(r.result_heading(None).contains("mmol/L per litre"));
+        assert!(r.interpretation.contains("osmotic demyelination"));
+        assert!(!r.interpretation.contains("maximum of 8"));
     }
 }
 

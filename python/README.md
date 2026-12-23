@@ -70,6 +70,8 @@ results = clincalc.batch(
 )
 ```
 
+Use non-empty batches with unique column names. Each mapped column must exist and each selected cell must have a value. With no mapping, all columns are selected. Missing values raise `ValueError` even for optional inputs. Earlier versions dropped them, which could change a heparin adjustment into an initial calculation. Separate batches by input fields and use `calculate()` for deliberate, schema-permitted nulls.
+
 ## License
 
 Original clincalc code is licensed under AGPL-3.0-or-later. The QRISK3 and QFracture modules retain ClinRisk's LGPL-3.0-or-later licence. Wheels and source distributions include the applicable licence texts and third-party notices.

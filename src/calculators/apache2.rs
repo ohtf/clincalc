@@ -51,9 +51,9 @@ pub struct Apache2Input {
     pub heart_rate: f64,
     pub respiratory_rate: f64,
     pub fio2: f64,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pao2_mm_hg: Option<f64>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aa_gradient_mm_hg: Option<f64>,
     pub arterial_ph: f64,
     pub sodium_mmol_l: f64,
@@ -480,9 +480,7 @@ impl Calculator for Apache2 {
         })
     }
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: Apache2Input = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 

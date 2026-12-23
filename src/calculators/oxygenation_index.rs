@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::blood_gas::MMHG_PER_KPA;
-use super::neonatal::{parse_object, positive, response, within};
+use super::neonatal::{positive, response, within};
 use crate::{CalcError, CalculationResponse, Calculator, CalculatorLicense};
 
 pub const NAME: &str = "oxygenation_index";
@@ -142,15 +142,7 @@ impl Calculator for OxygenationIndex {
         })
     }
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        if input
-            .get("pao2")
-            .is_some_and(|pressure| !pressure.is_object())
-        {
-            return Err(CalcError::InvalidInput(
-                "pao2 must be an object with a value and unit".into(),
-            ));
-        }
-        build_response(&parse_object(input)?)
+        build_response(&super::parse_with_fields(input, &["pao2"], &[])?)
     }
 }
 

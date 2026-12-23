@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::neonatal::{parse_object, positive, response, within};
+use super::neonatal::{positive, response, within};
 use crate::{CalcError, CalculationResponse, Calculator, CalculatorLicense};
 
 pub const NAME: &str = "mean_airway_pressure";
@@ -113,7 +113,7 @@ impl Calculator for MeanAirwayPressure {
         })
     }
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        build_response(&parse_object(input)?)
+        build_response(&super::parse_object(input)?)
     }
 }
 

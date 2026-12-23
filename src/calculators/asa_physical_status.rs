@@ -122,9 +122,7 @@ impl Calculator for AsaPhysicalStatus {
         json!({ "$schema": "https://json-schema.org/draft/2020-12/schema", "title": "AsaPhysicalStatusInput", "type": "object", "additionalProperties": false, "required": ["asa_class"], "properties": { "asa_class": { "type": "string", "enum": ["asa1", "asa2", "asa3", "asa4", "asa5", "asa6"], "description": "ASA class 1-6 using ASA definitions" }, "emergency": { "type": "boolean", "description": "Append E suffix for emergency operation" } } })
     }
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: AsaPhysicalStatusInput = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 

@@ -539,9 +539,7 @@ impl Calculator for Curb65 {
     }
 
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: Curb65Input = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 
     fn calculate_for(
@@ -549,9 +547,7 @@ impl Calculator for Curb65 {
         input: &Value,
         locale: SupportedLocale,
     ) -> Result<CalculationResponse, CalcError> {
-        let parsed: Curb65Input = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response_for(&parsed, locale)
+        build_response_for(&super::parse_object(input)?, locale)
     }
 }
 

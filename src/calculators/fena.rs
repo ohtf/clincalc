@@ -11,19 +11,15 @@
 //! mmol/L - numerically identical) and both creatinine values in the same
 //! unit (mg/dL or µmol/L).
 //!
-//! Interpretation:
-//! - FENa < 1%: pre-renal aetiology (or contrast nephropathy, myoglobinuria)
-//! - FENa 1–2%: indeterminate
-//! - FENa > 2%: intrinsic renal failure (ATN, etc.)
-//!
-//! Caveat: FENa is unreliable in patients on diuretics, CKD, non-oliguric ATN,
-//! or early obstruction. FEUrea may be more useful after diuretic use.
+//! The category names preserve historical reporting groups. Espinel (1976)
+//! observed values below 1% and above 3% in selected oliguric patients.
+//! That study does not validate a diagnostic threshold of 2%.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 pub use super::fractional_excretion::CreatinineUnit;
-use super::fractional_excretion::{align_pair, unit_schema};
+use super::fractional_excretion::{align_pair, at_cutoff, display_percent, unit_schema};
 use crate::calculator::{CalcError, Calculator};
 use crate::license::CalculatorLicense;
 use crate::response::CalculationResponse;
@@ -32,11 +28,12 @@ pub const NAME: &str = "fena";
 
 pub const LICENSE: CalculatorLicense = CalculatorLicense::new(
     "Public-domain method - implemented from the primary literature",
-    "https://doi.org/10.1001/jama.1976.03270060029020",
+    "https://doi.org/10.1001/jama.1976.03270060029022",
 );
 
 pub const REFERENCE: &str = "Espinel CH. The FENa test. Use in the differential diagnosis of acute renal failure. \
-JAMA. 1976;236(6):579-581. doi:10.1001/jama.1976.03270060029020";
+JAMA. 1976;236(6):579-581. doi:10.1001/jama.1976.03270060029022. \
+Limitations: Espinel and Gregory 1980, PMID 7363517; Pépin et al. 2007, PMID 17900456.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -45,9 +42,9 @@ pub struct FenaInput {
     pub urine_sodium: f64,
     /// Plasma sodium (mEq/L or mmol/L - same unit as urine_sodium)
     pub plasma_sodium: f64,
-    /// Urine creatinine (any unit, but same as plasma_creatinine)
+    /// Urine creatinine. Supply both units if they differ.
     pub urine_creatinine: f64,
-    /// Plasma creatinine (any unit, but same as urine_creatinine)
+    /// Plasma creatinine. Supply both units if they differ.
     pub plasma_creatinine: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub urine_creatinine_unit: Option<CreatinineUnit>,
@@ -58,11 +55,37 @@ pub struct FenaInput {
 #[derive(Debug, Clone, PartialEq)]
 pub struct FenaOutcome {
     pub fena_percent: f64,
+    /// Historical reporting group. Do not infer a diagnosis from this field.
     pub category: &'static str,
     pub interpretation: String,
 }
 
+const LOW: f64 = 1.0;
+const HIGH: f64 = 2.0;
+
+fn band(percent: f64) -> (&'static str, &'static str) {
+    if percent > 100.0 {
+        (
+            "check_inputs",
+            "above 100%; check the units and that samples are paired",
+        )
+    } else if percent < LOW {
+        (
+            "pre_renal",
+            "below 1%. This can occur in pre-renal states or acute glomerulonephritis",
+        )
+    } else if percent <= HIGH {
+        ("indeterminate", "1-2% (indeterminate)")
+    } else {
+        ("intrinsic", "above 2% (historically labelled 'intrinsic')")
+    }
+}
+
 pub fn compute(input: &FenaInput) -> Result<FenaOutcome, CalcError> {
+    report(input).map(|(outcome, _)| outcome)
+}
+
+fn report(input: &FenaInput) -> Result<(FenaOutcome, String), CalcError> {
     if input.urine_sodium <= 0.0 || !input.urine_sodium.is_finite() {
         return Err(CalcError::InvalidInput(
             "urine_sodium must be positive".into(),
@@ -98,54 +121,38 @@ pub fn compute(input: &FenaInput) -> Result<FenaOutcome, CalcError> {
         ));
     }
 
-    let (category, meaning) = if fena > 100.0 {
-        (
-            "check_inputs",
-            "above 100%; check the units and that samples are paired. No clinical classification is given",
-        )
-    } else if fena < 1.0 {
-        (
-            "pre_renal",
-            "consistent with pre-renal aetiology, or certain other conditions (contrast nephropathy, myoglobinuria, early obstruction)",
-        )
-    } else if fena <= 2.0 {
-        (
-            "indeterminate",
-            "indeterminate; clinical context and trend are required",
-        )
-    } else {
-        (
-            "intrinsic",
-            "consistent with intrinsic renal failure (e.g. acute tubular necrosis)",
-        )
-    };
-
+    let fena = at_cutoff(fena, LOW, HIGH);
+    let (category, meaning) = band(fena);
+    let display = display_percent(fena, 2, band);
     let interpretation = format!(
-        "FENa {:.2}% - {}. Note: FENa is unreliable after diuretics, in CKD, \
-non-oliguric ATN, or early obstruction. Consider FEUrea in patients on diuretics.",
-        fena, meaning
+        "FENa {display}% - {meaning}. FENa alone cannot establish the cause of acute kidney injury. \
+Recent diuretics can raise FENa."
     );
 
-    Ok(FenaOutcome {
+    let outcome = FenaOutcome {
         fena_percent: fena,
         category,
         interpretation,
-    })
+    };
+    Ok((outcome, display))
 }
 
 pub fn build_response(input: &FenaInput) -> Result<CalculationResponse, CalcError> {
-    let o = compute(input)?;
-
+    let (o, display) = report(input)?;
     let mut working = Map::new();
     working.insert("category".into(), json!(o.category));
-    working.insert(
-        "fena_percent".into(),
-        json!(format!("{:.2}", o.fena_percent)),
-    );
+    working.insert("result_unit".into(), json!("%"));
+    working.insert("fena_percent".into(), json!(display));
+    if input.urine_creatinine_unit.is_none() {
+        working.insert(
+            "unit_assumption".into(),
+            json!("Matching urine and plasma creatinine units"),
+        );
+    }
 
     Ok(CalculationResponse {
         calculator: NAME.to_string(),
-        result: json!(format!("{:.2}", o.fena_percent)),
+        result: json!(display),
         interpretation: o.interpretation,
         working,
         reference: REFERENCE.to_string(),
@@ -164,7 +171,7 @@ impl Calculator for Fena {
     }
 
     fn description(&self) -> &'static str {
-        "Differentiates pre-renal from intrinsic renal failure using urine and plasma sodium and creatinine."
+        "Calculates fractional renal excretion of sodium from paired sodium and creatinine measurements. Diuretics can raise FENa."
     }
 
     fn reference(&self) -> &'static str {
@@ -214,9 +221,7 @@ impl Calculator for Fena {
     }
 
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: FenaInput = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 

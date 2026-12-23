@@ -11,7 +11,7 @@ import {
   YesNoField,
   fmt,
   summaryText,
-  useCalculation,
+  useReviewedCalculation,
   type CalculatorModule,
 } from "../kit";
 
@@ -45,7 +45,7 @@ const signed = (v: unknown) => {
 function RosierCalculator() {
   const [criteria, setCriteria] = useState<Criteria>(noneTicked);
 
-  const calc = useCalculation("rosier", criteria);
+  const calc = useReviewedCalculation("rosier", criteria);
 
   const field = (c: (typeof ITEMS)[number]) => (
     <YesNoField

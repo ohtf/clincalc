@@ -16,7 +16,7 @@ import {
   type CalculatorModule,
 } from "../kit";
 
-/** FeverPAIN for acute sore throat (Little et al, Lancet Infect Dis 2014). */
+/** FeverPAIN for acute sore throat (PRISM; NICE NG84). */
 
 const CRITERIA = [
   {
@@ -32,7 +32,7 @@ const CRITERIA = [
   {
     key: "attend_rapidly",
     label: "Attended within 3 days of symptom onset",
-    hint: "Rapid attendance suggests more severe disease.",
+    hint: "Include attendance exactly 3 days after symptoms began.",
   },
   {
     key: "inflamed_tonsils",
@@ -42,7 +42,7 @@ const CRITERIA = [
   {
     key: "absence_of_cough",
     label: "No cough or coryza",
-    hint: "Absence of cough/coryza tilts toward bacterial cause.",
+    hint: "Tick only if both symptoms are absent.",
   },
 ] as const;
 
@@ -52,7 +52,7 @@ type Criteria = Record<Key, boolean>;
 const noneTicked = (): Criteria =>
   Object.fromEntries(CRITERIA.map((c) => [c.key, false])) as Criteria;
 
-// The engine's `level` follows Little 2014: 0-1 no antibiotic, 2-3 delayed, 4-5 immediate considered.
+// Historical level identifiers are score bands. The interpretation gives the options.
 const LEVEL_COLOUR: Record<string, string> = { "no-rx": "teal", delayed: "yellow", immediate: "red" };
 
 export function FeverPainCalculator() {
@@ -66,7 +66,7 @@ export function FeverPainCalculator() {
       icon={IconThermometer}
       title="FeverPAIN"
       badge="Acute sore throat"
-      description="Five-item score guiding antibiotic prescribing in acute sore throat (Little et al, Lancet Infect Dis 2014). Validated in adults and children aged 3+."
+      description="Five-item score for acute sore throat in adults and children aged 3 and over (PRISM; NICE NG84). Assess systemic illness and complications separately."
       onReset={() => setCriteria(null)}
       formTitle="Tick each criterion that applies. Unticked criteria count as absent."
       incomplete="Review all five criteria. Tick those that apply or select “None apply”."
@@ -101,7 +101,7 @@ export function FeverPainCalculator() {
           value={asText(r.result)}
           outOf={5}
           colour={LEVEL_COLOUR[asText(r.working.level)] ?? "teal"}
-          badge={asText(r.working.prescribing_recommendation)}
+          badge={`${asText(r.working.streptococcus_rate)} strep isolation`}
         />
       )}
       details={(r) => (
@@ -120,7 +120,6 @@ export function FeverPainCalculator() {
           findings: ticked,
           extra: [
             ticked.length === 0 && "No criteria met.\n",
-            `Prescribing: ${asText(r.working.prescribing_recommendation) || "(not stated)"}`,
             `Streptococcus isolation: ${asText(r.working.streptococcus_rate) || "(not stated)"}`,
           ],
         });

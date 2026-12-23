@@ -10,7 +10,7 @@ import {
   ScoreTile,
   asNumber,
   summaryText,
-  useCalculation,
+  useReviewedCalculation,
   type CalculatorModule,
 } from "../kit";
 
@@ -132,7 +132,7 @@ const score = (v: unknown) => asNumber(v) ?? 0;
 export function AcmiCalculator() {
   const [selected, setSelected] = useState<string[]>([]);
 
-  const calc = useCalculation("acmi", { medications: selected });
+  const calc = useReviewedCalculation("acmi", { medications: selected }, "I have reviewed the medication list and selected all that apply.");
 
   return (
     <CalculatorPage

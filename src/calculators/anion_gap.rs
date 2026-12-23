@@ -23,9 +23,9 @@ pub struct AnionGapInput {
     pub sodium_mmol_l: f64,
     pub chloride_mmol_l: f64,
     pub bicarbonate_mmol_l: f64,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub potassium_mmol_l: Option<f64>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub albumin_g_l: Option<f64>,
 }
 
@@ -147,9 +147,7 @@ impl Calculator for AnionGap {
         })
     }
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: AnionGapInput = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 

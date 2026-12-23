@@ -3,8 +3,7 @@
 
 //! HAS-BLED - bleeding risk in atrial fibrillation on anticoagulation.
 //!
-//! The bleeding-risk counterpart to CHA2DS2-VASc: the two are weighed together
-//! when deciding whether to anticoagulate (NICE NG196). HAS-BLED does not by
+//! NICE NG196 recommends ORBIT for bleeding risk. HAS-BLED does not by
 //! itself contraindicate anticoagulation - a high score flags modifiable
 //! bleeding risk factors to address and signals the need for closer review.
 //!
@@ -32,7 +31,7 @@ pub const NAME: &str = "hasbled";
 /// Primary citation.
 pub const REFERENCE: &str = "Pisters R, Lane DA, Nieuwlaat R, de Vos CB, Crijns HJM, Lip GYH. A novel user-friendly score \
 (HAS-BLED) to assess 1-year risk of major bleeding in patients with atrial fibrillation: the Euro \
-Heart Survey. Chest. 2010;138(5):1093-1100. Used alongside CHA2DS2-VASc per NICE NG196.";
+Heart Survey. Chest. 2010;138(5):1093-1100. Compare NICE NG196, 1.2.2-1.2.3.";
 
 /// Distribution licence: the score is a published clinical method, implemented
 /// here from the primary literature.
@@ -115,18 +114,15 @@ pub fn compute(input: &HasBledInput) -> Result<HasBledOutcome, CalcError> {
         Risk::Low
     };
 
-    let interpretation = match risk {
-        Risk::Low => format!(
-            "Score {score}: low bleeding risk. A HAS-BLED score below 3 does not preclude \
-anticoagulation; weigh against stroke risk (CHA2DS2-VASc) per NICE NG196."
-        ),
-        Risk::High => format!(
-            "Score {score}: HIGH bleeding risk (>=3). This does not by itself contraindicate \
-anticoagulation - it flags the need for caution, correction of modifiable bleeding risk factors \
-(e.g. uncontrolled hypertension, labile INR, concomitant antiplatelets/NSAIDs, harmful alcohol \
-use), and more regular review, weighed against stroke risk (CHA2DS2-VASc) per NICE NG196."
-        ),
+    let band = match risk {
+        Risk::Low => "below the high-risk threshold of 3",
+        Risk::High => "high bleeding risk (>=3), warranting closer review",
     };
+    let interpretation = format!(
+        "HAS-BLED {score}: {band}. Address modifiable bleeding risks. This score alone cannot \
+determine whether to give or withhold anticoagulation. NICE NG196 recommends ORBIT to assess \
+bleeding risk in atrial fibrillation."
+    );
 
     Ok(HasBledOutcome {
         score,
@@ -196,7 +192,7 @@ impl Calculator for HasBled {
     }
 
     fn description(&self) -> &'static str {
-        "Bleeding risk in atrial fibrillation on anticoagulation, used alongside CHA2DS2-VASc (NICE NG196)."
+        "Major bleeding risk in atrial fibrillation (Pisters 2010). NICE NG196 recommends ORBIT."
     }
 
     fn reference(&self) -> &'static str {
@@ -354,9 +350,7 @@ impl Calculator for HasBled {
     }
 
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: HasBledInput = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 
@@ -436,7 +430,11 @@ mod tests {
         let three = compute(&i).unwrap();
         assert_eq!(three.score, 3);
         assert_eq!(three.risk, Risk::High);
-        assert!(three.interpretation.contains("HIGH"));
+        assert!(two.interpretation.contains("below the high-risk threshold"));
+        assert!(three.interpretation.contains("high bleeding risk"));
+        for outcome in [two, three] {
+            assert!(outcome.interpretation.contains("recommends ORBIT"));
+        }
     }
 
     #[test]

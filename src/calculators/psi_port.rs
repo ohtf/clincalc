@@ -20,7 +20,7 @@ use crate::license::CalculatorLicense;
 use crate::response::CalculationResponse;
 
 pub const NAME: &str = "psi_port";
-pub const REFERENCE: &str = "Fine MJ, Auble TE, Yealy DM, et al. A prediction rule to identify low-risk patients with community-acquired pneumonia. N Engl J Med. 1997;336(4):243-250.";
+pub const REFERENCE: &str = "Fine MJ, Auble TE, Yealy DM, et al. A prediction rule to identify low-risk patients with community-acquired pneumonia. N Engl J Med. 1997;336(4):243-250. Site of care: ATS/IDSA 2019, questions 6 and 7.";
 pub const LICENSE: CalculatorLicense = CalculatorLicense::new(
     "Public-domain decision rule - implemented from the primary literature",
     "https://doi.org/10.1056/NEJM199701233360402",
@@ -230,27 +230,16 @@ pub fn build_response(input: &PsiPortInput) -> Result<CalculationResponse, CalcE
         working.insert("points".into(), json!(points));
     }
 
-    let disposition = match o.risk_class {
-        RiskClass::I | RiskClass::II => "Outpatient management is usually appropriate",
-        RiskClass::III => "Brief inpatient observation is often appropriate",
-        RiskClass::IV => "Inpatient admission is indicated",
-        RiskClass::V => "Inpatient admission is indicated, with assessment for ICU-level care",
+    let class = match o.points {
+        Some(points) => format!("Class {} ({points} points)", o.risk_class.slug()),
+        None => "Class I by Step 1 clinical rule (no points calculation needed)".to_string(),
     };
-
-    let interpretation = match o.points {
-        Some(points) => format!(
-            "PSI/PORT Class {} ({} points): 30-day mortality {}% in the MedisGroups validation cohort (Fine et al. 1997). {}. PSI predicts mortality, not the need for vasopressors or mechanical ventilation - a low-mortality class does not exclude a need for closer monitoring if other severity markers are present.",
-            o.risk_class.slug(),
-            points,
-            o.risk_class.mortality_percent(),
-            disposition
-        ),
-        None => format!(
-            "PSI/PORT Class I by Step 1 clinical rule (age 18-50, no listed comorbidity, no abnormal vital sign or mental status) - no points calculation needed. 30-day mortality {}% in the MedisGroups validation cohort. {}. Check for other clinical or social reasons for admission.",
-            o.risk_class.mortality_percent(),
-            disposition
-        ),
-    };
+    let interpretation = format!(
+        "PSI/PORT {class}. 30-day mortality {}% in the MedisGroups validation cohort (Fine et al. 1997). \
+This class alone cannot determine admission or level of care. Assess acute severity, oxygenation, \
+ability to take oral treatment and social circumstances separately (ATS/IDSA 2019).",
+        o.risk_class.mortality_percent()
+    );
 
     Ok(CalculationResponse {
         calculator: NAME.to_string(),
@@ -311,9 +300,7 @@ impl Calculator for PsiPort {
         })
     }
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: PsiPortInput = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 
@@ -438,6 +425,7 @@ mod tests {
             assert_eq!(r.result, class);
             assert_eq!(r.working["mortality_30_day_percent"], percent);
             assert!(r.interpretation.contains(&format!("{percent}%")));
+            assert!(r.interpretation.contains("cannot determine admission"));
         }
     }
 

@@ -23,7 +23,7 @@ const AGE = { min: 16, max: 120 };
 const WEIGHT = { min: 20, max: 400 };
 const TBSA = { min: 1, max: 100 };
 
-const ml = (v: unknown) => fmt(v, 0);
+const ml = (v: unknown) => fmt(v, 1);
 
 function ParklandCalculator() {
   const [age, setAge] = useState<number | null>(null);
@@ -44,7 +44,7 @@ function ParklandCalculator() {
       icon={IconDropletHalf}
       title="Parkland formula"
       badge="Major burns"
-      description="Adult first-24-hour crystalloid volume after a major burn: 4 mL x kg x % TBSA, half in the first 8 hours from the time of burn (Baxter & Shires 1968). A starting estimate to titrate to response; not for children, and excludes maintenance fluid."
+      description="Historical adult estimate from the time of injury (Baxter & Shires 1968). It cannot determine a current infusion rate or account for fluids already given."
       onReset={() => {
         setAge(null);
         setWeight(null);
@@ -57,7 +57,7 @@ function ParklandCalculator() {
           <SimpleGrid cols={2} spacing="md">
             <NumberField
               label="Age"
-              hint="Adults only (16 and over)."
+              hint="Minimum age 16. Check whether an adult protocol applies."
               unit="years"
               value={age}
               onChange={setAge}
@@ -88,18 +88,18 @@ function ParklandCalculator() {
           />
         </>
       }
-      result={(r) => <ScoreTile value={ml(r.result)} unit="mL over 24 h" />}
+      result={(r) => <ScoreTile value={ml(r.result)} unit="mL over 24 h" badge="Historical estimate" />}
       details={(r) => (
         <Facts
           items={[
-            ["First 8 h", `${ml(r.working.first_8h_ml)} mL (${ml(r.working.first_8h_ml_per_hour)} mL/h)`],
-            ["Next 16 h", `${ml(r.working.next_16h_ml)} mL (${ml(r.working.next_16h_ml_per_hour)} mL/h)`],
+            ["First 8 h from injury", `${ml(r.working.first_8h_ml)} mL`],
+            ["Next 16 h", `${ml(r.working.next_16h_ml)} mL`],
           ]}
         />
       )}
       summary={(r) =>
         summaryText({
-          heading: `Parkland formula: ${ml(r.result)} mL crystalloid over the first 24 hours`,
+          heading: `Parkland historical estimate: ${ml(r.result)} mL in 24 hours from injury`,
           interpretation: r.interpretation,
           findingsTitle: "Inputs",
           findings: [`Age ${age} years`, `Weight ${weight} kg`, `Burn area ${tbsa}% TBSA`],

@@ -15,6 +15,7 @@ import {
   NumberField,
   ScoreTile,
   YesNoField,
+  asText,
   fmt,
   summaryText,
   useCalculation,
@@ -161,7 +162,7 @@ const SECTIONS: Array<{ title: string; flags: Flag[] }> = [
 const FLAGS = SECTIONS.flatMap((s) => s.flags);
 type Flags = Record<string, boolean>;
 
-const AGE = { min: 30, max: 100 };
+const AGE = { min: 30, max: 90 };
 const HEIGHT = { min: 50, max: 250 };
 const WEIGHT = { min: 20, max: 500 };
 
@@ -216,7 +217,7 @@ function QfractureCalculator() {
       icon={IconBone}
       title="QFracture-2012"
       badge="Fracture risk"
-      description="10-year risk of a major osteoporotic fracture (hip, vertebral, proximal humerus, or distal radius) and, separately, of a hip fracture, for ages 30-100 (Hippisley-Cox & Coupland 2012). The open UK alternative to FRAX; QFracture-2012 algorithm © 2012 ClinRisk Ltd., LGPL-3.0-or-later."
+      description="Separate ten-year estimates for major osteoporotic fracture and hip fracture, ages 30-90 (Hippisley-Cox & Coupland 2012). QFracture-2012 algorithm © 2012 ClinRisk Ltd., LGPL-3.0-or-later."
       onReset={() => {
         setAge(null);
         setSex(null);
@@ -237,7 +238,7 @@ function QfractureCalculator() {
           <SimpleGrid cols={2} spacing="md">
             <NumberField
               label="Age"
-              hint="Validated for ages 30-100."
+              hint="Ages 30-90. This calculator cannot shorten the forecast to end at age 100."
               unit="years"
               value={age}
               onChange={setAge}
@@ -314,19 +315,19 @@ function QfractureCalculator() {
         </>
       }
       result={(r) => (
-        <ScoreTile value={fmt(r.result)} unit="%" badge="Major osteoporotic fracture, 10 years" />
+        <ScoreTile value={asText(r.result)} unit="%" badge="Major osteoporotic fracture, 10 years" />
       )}
       details={(r) => (
         <Facts
           items={[
-            ["Hip fracture, 10 years", `${fmt(r.working.hip_fracture_percent)}%`],
+            ["Hip fracture, 10 years", `${asText(r.working.hip_fracture_percent)}%`],
             ["BMI used", `${fmt(r.working.bmi)} kg/m²`],
           ]}
         />
       )}
       summary={(r) =>
         summaryText({
-          heading: `QFracture-2012: 10-year risk of major osteoporotic fracture ${fmt(r.result)}%, hip fracture ${fmt(r.working.hip_fracture_percent)}%`,
+          heading: `QFracture-2012: 10-year risk of major osteoporotic fracture ${asText(r.result)}%, hip fracture ${asText(r.working.hip_fracture_percent)}%`,
           interpretation: r.interpretation,
           findingsTitle: "Inputs",
           findings: [

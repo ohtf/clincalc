@@ -34,7 +34,7 @@ pub struct AaGradientInput {
     pub pao2_mm_hg: f64,
     /// Optional age, for the commonly cited age-adjusted expected room-air
     /// gradient (age/4 + 4). Only meaningful when fio2 is 0.21 (room air).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub age_years: Option<f64>,
 }
 
@@ -159,9 +159,7 @@ impl Calculator for AaGradient {
             .ok_or_else(|| CalcError::InvalidInput("Expected an input object".into()))?;
         super::blood_gas::convert_kpa(&mut input, "paco2_kpa", "paco2_mm_hg", 10.0, 100.0)?;
         super::blood_gas::convert_kpa(&mut input, "pao2_kpa", "pao2_mm_hg", 20.0, 650.0)?;
-        let parsed: AaGradientInput = serde_json::from_value(Value::Object(input))
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(&Value::Object(input))?)
     }
 }
 

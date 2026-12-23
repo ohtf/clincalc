@@ -28,12 +28,11 @@ use crate::response::CalculationResponse;
 /// Machine name.
 pub const NAME: &str = "rockall";
 
-/// Primary citation and the validation study behind the commonly-cited risk
-/// bands used in [`compute`]'s interpretation.
+/// Derivation, external validation and UK assessment sequence.
 pub const REFERENCE: &str = "Rockall TA, Logan RF, Devlin HB, Northfield TC. Risk assessment after acute upper \
-gastrointestinal haemorrhage. Gut. 1996;38(3):316-321. doi:10.1136/gut.38.3.316. Risk bands per: Vreeburg EM, \
+gastrointestinal haemorrhage. Gut. 1996;38(3):316-321. doi:10.1136/gut.38.3.316. Vreeburg EM, \
 Terwee CB, Snel P, et al. Validation of the Rockall risk scoring system in upper gastrointestinal bleeding. Gut. \
-1999;44(3):331-335. doi:10.1136/gut.44.3.331.";
+1999;44(3):331-335. doi:10.1136/gut.44.3.331. NICE CG141, 1.1.";
 
 /// Distribution licence: independently implemented from the published method.
 pub const LICENSE: CalculatorLicense = CalculatorLicense::new(
@@ -163,30 +162,17 @@ fn shock_points(systolic_bp_mm_hg: f64, heart_rate_bpm: f64) -> u8 {
 fn render_interpretation(score_kind: ScoreKind, total_score: u8) -> String {
     match score_kind {
         ScoreKind::PreEndoscopy => {
-            let band = if total_score == 0 {
-                "Rockall's own cohort found a pre-endoscopy score of 0 identified a low-risk group \
-(around 15% of all presentations) potentially suitable for early discharge or outpatient management, \
-subject to clinical judgement and local pathway"
-            } else {
-                "a non-zero pre-endoscopy score does not by itself determine admission or discharge; \
-continue assessment and proceed to endoscopy"
-            };
             format!(
                 "Rockall pre-endoscopy score {total_score} of 7 (age + shock + comorbidity only; \
-endoscopic diagnosis and stigmata not yet supplied). {band}."
+endoscopic diagnosis and stigmata not yet supplied). This score alone cannot establish safe discharge. \
+NICE CG141 uses Glasgow-Blatchford at first assessment and full Rockall after endoscopy."
             )
         }
         ScoreKind::Full => {
-            let band = match total_score {
-                0..=2 => "low risk",
-                3..=5 => "intermediate risk",
-                _ => "high risk",
-            };
             format!(
-                "Rockall full score {total_score} of 11 (post-endoscopy): {band} of rebleeding and \
-mortality, per the Vreeburg et al validation bands (0-2 low, 3-5 intermediate, 6 or more high). The \
-score informs risk stratification alongside clinical judgement; it does not by itself determine \
-disposition or treatment."
+                "Rockall full score {total_score} of 11 (post-endoscopy). Higher scores indicate \
+greater mortality risk. Vreeburg et al found poor performance for predicting rebleeding. \
+This score alone cannot determine disposition or treatment."
             )
         }
     }
@@ -195,6 +181,11 @@ disposition or treatment."
 /// Pure scoring: the pre-endoscopy score always; the full score additionally
 /// when both `diagnosis` and `major_stigmata_of_recent_haemorrhage` are supplied.
 pub fn compute(input: &RockallInput) -> Result<RockallOutcome, CalcError> {
+    if !(16..=130).contains(&input.age) {
+        return Err(CalcError::InvalidInput(
+            "Rockall requires age 16-130 (NICE CG141 population, software upper limit 130)".into(),
+        ));
+    }
     if !input.systolic_bp_mm_hg.is_finite() || !input.heart_rate_bpm.is_finite() {
         return Err(CalcError::InvalidInput(
             "systolic_bp_mm_hg and heart_rate_bpm must be finite numbers".into(),
@@ -262,6 +253,13 @@ pub fn build_response(input: &RockallInput) -> Result<CalculationResponse, CalcE
     }
     working.insert("pre_endoscopy_score".into(), json!(o.pre_endoscopy_score));
     working.insert("score_kind".into(), json!(o.score_kind));
+    working.insert(
+        "result_label".into(),
+        json!(match o.score_kind {
+            ScoreKind::PreEndoscopy => "Rockall pre-endoscopy score",
+            ScoreKind::Full => "Rockall full score",
+        }),
+    );
 
     Ok(CalculationResponse {
         calculator: NAME.to_string(),
@@ -285,8 +283,7 @@ impl Calculator for Rockall {
     }
 
     fn description(&self) -> &'static str {
-        "Pre-endoscopy and full (post-endoscopy) risk of rebleeding and mortality after acute upper \
-gastrointestinal haemorrhage (Rockall 1996), complementing the pre-endoscopy-only Glasgow-Blatchford score."
+        "Mortality risk after acute upper GI bleeding, ages 16 and over. NICE CG141 uses full Rockall after endoscopy."
     }
 
     fn reference(&self) -> &'static str {
@@ -304,8 +301,12 @@ gastrointestinal haemorrhage (Rockall 1996), complementing the pre-endoscopy-onl
             "type": "object",
             "additionalProperties": false,
             "required": ["age", "systolic_bp_mm_hg", "heart_rate_bpm", "comorbidity"],
+            "dependentRequired": {
+                "diagnosis": ["major_stigmata_of_recent_haemorrhage"],
+                "major_stigmata_of_recent_haemorrhage": ["diagnosis"]
+            },
             "properties": {
-                "age": { "type": "integer", "minimum": 0, "maximum": 130, "description": "Age in years" },
+                "age": { "type": "integer", "minimum": 16, "maximum": 130, "description": "Age in years (NICE CG141 covers ages 16 and over)" },
                 "systolic_bp_mm_hg": { "type": "number", "exclusiveMinimum": 0, "description": "Systolic blood pressure, mmHg, at presentation" },
                 "heart_rate_bpm": { "type": "number", "exclusiveMinimum": 0, "description": "Heart rate, beats per minute, at presentation" },
                 "comorbidity": {
@@ -331,9 +332,7 @@ gastrointestinal haemorrhage (Rockall 1996), complementing the pre-endoscopy-onl
     }
 
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: RockallInput = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 
@@ -371,14 +370,20 @@ mod tests {
         for (sbp, pulse, points) in [(100.0, 99.0, 0), (100.0, 100.0, 1), (99.0, 100.0, 2)] {
             let r = build_response(&base(40, sbp, pulse)).unwrap();
             assert_eq!(r.result, points);
+            assert_eq!(r.working["result_label"], "Rockall pre-endoscopy score");
             assert_eq!(r.working["shock_points"], points);
-            assert_eq!(r.interpretation.contains("early discharge"), points == 0);
+            assert!(r.interpretation.contains("cannot establish safe discharge"));
+            assert!(r.interpretation.contains("Glasgow-Blatchford"));
         }
         let mut i = base(60, 100.0, 100.0);
         i.diagnosis = Some(Diagnosis::AllOtherDiagnoses);
         i.major_stigmata_of_recent_haemorrhage = Some(false);
         let o = compute(&i).unwrap();
         assert_eq!((o.pre_endoscopy_score, o.total_score), (2, 3));
+        assert_eq!(
+            build_response(&i).unwrap().result_heading(None),
+            "Rockall full score = 3"
+        );
         assert!(compute(&base(40, f64::NAN, 100.0)).is_err());
         assert!(compute(&base(40, 100.0, f64::NAN)).is_err());
     }
@@ -491,25 +496,41 @@ mod tests {
     }
 
     #[test]
-    fn interpretation_bands_match_vreeburg_cutoffs() {
+    fn cg141_population_and_timing() {
+        for age in [15, 131] {
+            assert!(compute(&base(age, 120.0, 80.0)).is_err());
+        }
+        for age in [16, 130] {
+            let o = compute(&base(age, 120.0, 80.0)).unwrap();
+            assert!(o.interpretation.contains("Glasgow-Blatchford"));
+            assert!(o.interpretation.contains("cannot establish safe discharge"));
+        }
+    }
+
+    #[test]
+    fn full_score_distinguishes_mortality_from_rebleeding() {
         let mut i = base(40, 120.0, 80.0);
         i.diagnosis = Some(Diagnosis::MalloryWeissOrNoLesionIdentified);
         i.major_stigmata_of_recent_haemorrhage = Some(false);
         let low = compute(&i).unwrap();
-        assert!(low.interpretation.contains("low risk"));
+        assert_eq!(low.total_score, 0);
 
         i.comorbidity = Comorbidity::CardiacFailureIschaemicHeartDiseaseOrOtherMajor;
         i.diagnosis = Some(Diagnosis::AllOtherDiagnoses);
         let intermediate = compute(&i).unwrap(); // 0+0+2 + 1+0 = 3
         assert_eq!(intermediate.total_score, 3);
-        assert!(intermediate.interpretation.contains("intermediate risk"));
 
         i.comorbidity = Comorbidity::RenalFailureLiverFailureOrDisseminatedMalignancy;
         i.diagnosis = Some(Diagnosis::UpperGiMalignancy);
         i.major_stigmata_of_recent_haemorrhage = Some(true);
         let high = compute(&i).unwrap(); // 0+0+3 + 2+2 = 7
         assert_eq!(high.total_score, 7);
-        assert!(high.interpretation.contains("high risk"));
+        for o in [low, intermediate, high] {
+            assert!(
+                o.interpretation
+                    .contains("poor performance for predicting rebleeding")
+            );
+        }
     }
 
     #[test]
@@ -538,5 +559,9 @@ mod tests {
         for field in ["age", "systolic_bp_mm_hg", "heart_rate_bpm", "comorbidity"] {
             assert!(required.iter().any(|v| v == field));
         }
+        let paired = &schema["dependentRequired"];
+        let stigmata = "major_stigmata_of_recent_haemorrhage";
+        assert_eq!(paired["diagnosis"], json!([stigmata]));
+        assert_eq!(paired[stigmata], json!(["diagnosis"]));
     }
 }

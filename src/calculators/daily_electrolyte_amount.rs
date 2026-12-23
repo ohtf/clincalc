@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::neonatal::{parse_object, positive, response};
+use super::neonatal::{positive, response};
 use crate::{CalcError, CalculationResponse, Calculator, CalculatorLicense};
 
 pub const NAME: &str = "daily_electrolyte_amount";
@@ -125,7 +125,7 @@ impl Calculator for DailyElectrolyteAmount {
         })
     }
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        build_response(&parse_object(input)?)
+        build_response(&super::parse_object(input)?)
     }
 }
 

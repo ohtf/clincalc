@@ -3,7 +3,7 @@
 
 //! BODE Index - multidimensional prognosis in COPD.
 //!
-//! The BODE index (Celli et al., NEJM 2004) predicts ~4-year survival in COPD
+//! The BODE index (Celli et al., NEJM 2004) predicts mortality in COPD
 //! better than FEV1 alone, by combining four domains: Body-mass index (B),
 //! airflow Obstruction (O, FEV1 % predicted), Dyspnoea (D), and Exercise
 //! capacity (E, six-minute walk distance). Each domain contributes a sub-score
@@ -55,7 +55,7 @@ pub struct BodeInput {
     pub six_minute_walk_distance_m: f64,
 }
 
-/// Four-year survival quartile (Celli et al. 2004).
+/// Score quartile (Celli et al. 2004).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Quartile {
     /// BODE 0-2.
@@ -87,17 +87,6 @@ impl Quartile {
             Quartile::Two => "3-4",
             Quartile::Three => "5-6",
             Quartile::Four => "7-10",
-        }
-    }
-
-    /// Approximate four-year survival for the quartile (Celli et al. 2004,
-    /// Figure 3 / Table 3): 80%, 67%, 57%, 18% respectively.
-    fn approx_four_year_survival_percent(self) -> u8 {
-        match self {
-            Quartile::One => 80,
-            Quartile::Two => 67,
-            Quartile::Three => 57,
-            Quartile::Four => 18,
         }
     }
 }
@@ -194,14 +183,13 @@ The classic MRC scale (1-5) is a different instrument - subtract 1 to convert",
     let quartile = Quartile::from_score(score);
 
     let interpretation = format!(
-        "BODE index {score} of 10 (quartile {}). Approximate four-year survival ~{}% (Celli et al. \
-2004). A higher index predicts worse survival and hospitalisation risk in COPD, integrating body \
-mass, airflow obstruction, dyspnoea, and exercise capacity. The dyspnoea component is the modified \
+        "BODE index {score} of 10 (quartile {}). Higher scores were associated with higher \
+mortality in stable COPD (Celli et al. 2004). The index does not give an individual survival \
+probability. The dyspnoea component is the modified \
 MRC (mMRC, 0-4), not the classic MRC (1-5). This is a prognostic index, not a diagnostic or staging \
 tool, and assumes stable COPD with the spirometry, mMRC grade, and a standardised six-minute walk \
 all to hand.",
-        quartile.slug(),
-        quartile.approx_four_year_survival_percent()
+        quartile.slug()
     );
 
     Ok(BodeOutcome {
@@ -226,10 +214,6 @@ pub fn build_response(input: &BodeInput) -> Result<CalculationResponse, CalcErro
     working.insert("dyspnoea_points".into(), json!(o.dyspnoea_points));
     working.insert("exercise_points".into(), json!(o.exercise_points));
     working.insert("survival_quartile".into(), json!(o.quartile.slug()));
-    working.insert(
-        "approx_four_year_survival_percent".into(),
-        json!(o.quartile.approx_four_year_survival_percent()),
-    );
 
     Ok(CalculationResponse {
         calculator: NAME.to_string(),
@@ -253,7 +237,7 @@ impl Calculator for Bode {
     }
 
     fn description(&self) -> &'static str {
-        "Multidimensional prognostic index in COPD from BMI, FEV1, mMRC dyspnoea, and six-minute walk distance; predicts ~4-year survival."
+        "Prognostic index in stable COPD from BMI, FEV1, mMRC dyspnoea and six-minute walk distance."
     }
 
     fn reference(&self) -> &'static str {
@@ -334,9 +318,7 @@ impl Calculator for Bode {
     }
 
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: BodeInput = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 
@@ -359,6 +341,8 @@ mod tests {
         assert_eq!(r.working["fev1_points"], 3);
         assert_eq!(r.working["exercise_points"], 3);
         assert_eq!(r.working["survival_quartile"], "5-6");
+        assert!(!r.working.contains_key("approx_four_year_survival_percent"));
+        assert!(!r.interpretation.contains('%'));
     }
 
     #[test]
@@ -371,7 +355,6 @@ mod tests {
         assert_eq!(o.dyspnoea_points, 0);
         assert_eq!(o.exercise_points, 0);
         assert_eq!(o.quartile, Quartile::One);
-        assert_eq!(o.quartile.approx_four_year_survival_percent(), 80);
     }
 
     #[test]
@@ -384,7 +367,7 @@ mod tests {
         assert_eq!(o.exercise_points, 2);
         assert_eq!(o.score, 7);
         assert_eq!(o.quartile, Quartile::Four);
-        assert_eq!(o.quartile.approx_four_year_survival_percent(), 18);
+        assert!(!o.interpretation.contains('%'));
     }
 
     #[test]

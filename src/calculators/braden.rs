@@ -13,12 +13,12 @@
 //!
 //! Total range: 6-23 (lower = higher risk).
 //!
-//! Risk bands (Bergstrom et al.):
+//! Descriptive bands used here (thresholds vary by setting):
 //!  - ≤9:   Very high risk
 //!  - 10-12: High risk
 //!  - 13-14: Moderate risk
 //!  - 15-18: Mild risk
-//!  - ≥19:  Low / no risk
+//!  - ≥19:  Lower risk
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -31,11 +31,11 @@ pub const NAME: &str = "braden";
 
 pub const LICENSE: CalculatorLicense = CalculatorLicense::new(
     "Public-domain method - implemented from the primary literature",
-    "https://doi.org/10.1097/00006199-198709000-00015",
+    "https://pubmed.ncbi.nlm.nih.gov/3299278/",
 );
 
 pub const REFERENCE: &str = "Bergstrom N, Braden BJ, Laguzza A, Holman V. The Braden Scale for predicting \
-pressure sore risk. Nurs Res. 1987;36(4):205-210. doi:10.1097/00006199-198709000-00015";
+pressure sore risk. Nurs Res. 1987;36(4):205-210. PMID 3299278. Prevention: NICE CG179, 1.1.";
 
 /// Sensory perception subscale (1-4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -212,27 +212,14 @@ pub fn compute(input: &BradenInput) -> Result<BradenOutcome, CalcError> {
         10..=12 => "High risk",
         13..=14 => "Moderate risk",
         15..=18 => "Mild risk",
-        _ => "Low / no risk",
+        _ => "Lower risk",
     };
 
-    let recommendation = match score {
-        6..=9 => {
-            "Intensive prevention protocol: frequent repositioning (q1-2h), \
-pressure-redistributing mattress, barrier creams, nutritional support."
-        }
-        10..=12 => {
-            "High-risk prevention: repositioning q2h, pressure-relief surface, \
-skin inspection at each care episode."
-        }
-        13..=14 => {
-            "Prevention measures indicated: regular repositioning, skin inspection, \
-optimise nutrition and hydration."
-        }
-        15..=18 => "Standard preventive care; monitor for changes in risk factors.",
-        _ => "Routine skin care; reassess if condition changes.",
-    };
-
-    let interpretation = format!("Braden score {score}/23 - {risk_level}. {recommendation}");
+    let interpretation = format!(
+        "Braden score {score}/23 - {risk_level} on this adult pressure ulcer scale. \
+Thresholds vary by setting. A score alone cannot rule out risk or set a repositioning schedule. \
+Use clinical judgement, assess skin and mobility and individualise prevention (NICE CG179)."
+    );
 
     Ok(BradenOutcome {
         score,
@@ -331,9 +318,7 @@ impl Calculator for Braden {
     }
 
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: BradenInput = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 
@@ -374,25 +359,26 @@ mod tests {
     fn maximum_score_is_23() {
         let o = compute(&best()).unwrap();
         assert_eq!(o.score, 23);
-        assert_eq!(o.risk_level, "Low / no risk");
+        assert_eq!(o.risk_level, "Lower risk");
     }
 
     #[test]
-    fn prevention_advice_tracks_risk_level() {
+    fn risk_bands_do_not_set_a_repositioning_schedule() {
         let mut i = worst();
-        let check = |i: &BradenInput, score, level, advice: &str| {
+        let check = |i: &BradenInput, score, level| {
             let o = compute(i).unwrap();
             assert_eq!((o.score, o.risk_level), (score, level));
-            assert!(o.interpretation.contains(advice));
+            assert!(o.interpretation.contains("individualise prevention"));
+            assert!(!o.interpretation.contains("q2h") && !o.interpretation.contains("q1-2h"));
         };
-        check(&i, 6, "Very high risk", "Intensive prevention");
+        check(&i, 6, "Very high risk");
         i.nutrition = Nutrition::Excellent;
         i.activity = Activity::Chairfast;
-        check(&i, 10, "High risk", "pressure-relief");
+        check(&i, 10, "High risk");
         i.moisture = Moisture::RarelyMoist;
-        check(&i, 13, "Moderate risk", "hydration");
+        check(&i, 13, "Moderate risk");
         i.activity = Activity::WalksFrequently;
-        check(&i, 15, "Mild risk", "Standard preventive care");
+        check(&i, 15, "Mild risk");
     }
 
     #[test]

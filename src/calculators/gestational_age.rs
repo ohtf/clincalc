@@ -44,7 +44,7 @@ pub struct GestationalAgeInput {
     /// Optional usual menstrual cycle length in days, to adjust the dating
     /// estimate (Naegele's rule assumes a 28-day cycle). Omit if
     /// unknown.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cycle_length_days: Option<u8>,
 }
 
@@ -262,9 +262,11 @@ impl Calculator for GestationalAge {
         })
     }
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: GestationalAgeInput = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_with_fields(
+            input,
+            &["last_menstrual_period", "reference_date"],
+            &[],
+        )?)
     }
 }
 

@@ -422,7 +422,7 @@ mod registry_tests {
     #[test]
     fn every_closed_schema_rejects_unknown_fields() {
         const SENTINEL: &str = "__unexpected_clincalc_field";
-        let input = serde_json::json!({ (SENTINEL): null });
+        let input = serde_json::json!({ (SENTINEL): 0 });
 
         for calc in all() {
             if calc.input_schema()["additionalProperties"] != false {
@@ -435,6 +435,90 @@ mod registry_tests {
                 "{}: closed schema did not reject {SENTINEL}: {error}",
                 calc.name()
             );
+        }
+    }
+
+    /// H002, H003, H004: Serde can read a struct from a sequence in field
+    /// order. An array must fail as an object, even if the length happens
+    /// to be wrong for that particular calculator.
+    #[test]
+    fn every_calculator_requires_a_named_input_object() {
+        use serde_json::json;
+
+        for calc in all() {
+            for input in [
+                json!([]),
+                json!([80]),
+                json!(null),
+                json!(42),
+                json!(false),
+                json!(""),
+            ] {
+                let check = |result: Result<CalculationResponse, CalcError>| {
+                    assert!(
+                        matches!(&result, Err(CalcError::InvalidInput(reason)) if reason.contains("object")),
+                        "{}: expected an object error for {input}, got {result:?}",
+                        calc.name()
+                    );
+                };
+                check(calc.calculate(&input));
+                for &locale in calc.supported_locales() {
+                    check(calc.calculate_for(&input, locale));
+                }
+            }
+        }
+    }
+
+    /// H002/H004: adding an object to a schema also requires a check at
+    /// dispatch, before any unrelated missing field can mask the error.
+    #[test]
+    fn nested_input_objects_reject_positional_arrays() {
+        for calc in all() {
+            let schema = calc.input_schema();
+            for (field, property) in schema["properties"].as_object().unwrap() {
+                if !property["properties"].is_object() {
+                    continue;
+                }
+                let input = serde_json::json!({ (field): [] });
+                let error = calc.calculate(&input).unwrap_err();
+                assert!(
+                    matches!(&error, CalcError::InvalidInput(reason) if reason.contains(field) && reason.contains("object")),
+                    "{}: expected an object error for {field}, got {error}",
+                    calc.name()
+                );
+            }
+        }
+    }
+
+    /// H002/H004: omission and explicit null have different meanings.
+    /// A missing *other* input must not mask acceptance of a null field.
+    #[test]
+    fn only_declared_nullable_fields_pass_the_input_shape_check() {
+        for calc in all() {
+            let schema = calc.input_schema();
+            for (field, property) in schema["properties"].as_object().unwrap() {
+                let nullable = property["type"]
+                    .as_array()
+                    .is_some_and(|types| types.iter().any(|t| t == "null"));
+                let input = serde_json::json!({ (field): null });
+                // Blood gas unit conversion can reject a non-number before
+                // the shared parser. Either error must name this field.
+                let prefix = format!("{field} ");
+                let check = |result: Result<CalculationResponse, CalcError>| {
+                    let rejected_field = matches!(&result,
+                        Err(CalcError::InvalidInput(reason)) if reason.starts_with(&prefix));
+                    assert_eq!(
+                        rejected_field,
+                        !nullable,
+                        "{}: {field} nullable={nullable}, got {result:?}",
+                        calc.name()
+                    );
+                };
+                check(calc.calculate(&input));
+                for &locale in calc.supported_locales() {
+                    check(calc.calculate_for(&input, locale));
+                }
+            }
         }
     }
 

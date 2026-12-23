@@ -13,7 +13,7 @@ import {
   asText,
   fmt,
   summaryText,
-  useCalculation,
+  useReviewedCalculation,
   type CalculatorModule,
   type Choice,
 } from "../kit";
@@ -117,7 +117,7 @@ function CapriniCalculator() {
   const [age, setAge] = useState<AgeBand | null>(null);
   const [criteria, setCriteria] = useState<Criteria>(noneTicked);
 
-  const calc = useCalculation(
+  const calc = useReviewedCalculation(
     "caprini",
     age !== null
       ? {
@@ -134,7 +134,7 @@ function CapriniCalculator() {
       icon={IconDroplet}
       title="Caprini VTE risk"
       badge="Peri-operative VTE"
-      description="Weighted risk factors for peri-operative venous thromboembolism, from very low (0) to high (5 or more) risk (Caprini 2005; validated by Bahl 2010)."
+      description="Peri-operative venous thromboembolism risk (Caprini 2005). The bands apply to general and abdominal-pelvic surgery (CHEST 2012)."
       onReset={() => {
         setAge(null);
         setCriteria(noneTicked());

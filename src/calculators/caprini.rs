@@ -6,7 +6,7 @@
 //! Weighted risk-factor scoring for peri-operative venous thromboembolism (VTE).
 //! Based on Caprini (2005) with subsequent validation (Bahl et al. 2010).
 //!
-//! Risk bands:
+//! General and abdominal-pelvic surgery bands (CHEST 2012, section 3.6):
 //!  - Score 0:   Very low  (~0.5% VTE risk without prophylaxis)
 //!  - Score 1-2: Low       (~1.5%)
 //!  - Score 3-4: Moderate  (~3%)
@@ -29,7 +29,8 @@ pub const LICENSE: CalculatorLicense = CalculatorLicense::new(
 pub const REFERENCE: &str = "Caprini JA. Thrombosis risk assessment as a guide to quality patient care. \
 Dis Mon. 2005;51(2-3):70-78. doi:10.1016/j.dmon.2005.02.003 | \
 Bahl V et al. A validation study of a retrospective venous thromboembolism risk scoring method. \
-Ann Surg. 2010;251(2):344-350. doi:10.1097/SLA.0b013e3181b7fca6";
+Ann Surg. 2010;251(2):344-350. doi:10.1097/SLA.0b013e3181b7fca6. \
+Bands: Gould et al. CHEST 2012, section 3.6.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -253,31 +254,17 @@ pub fn compute(input: &CapriniInput) -> Result<CapriniOutcome, CalcError> {
         score += 5;
     }
 
-    let (risk_level, recommendation) = match score {
-        0 => (
-            "Very low",
-            "Early ambulation; mechanical prophylaxis not routinely required.",
-        ),
-        1..=2 => (
-            "Low",
-            "Mechanical prophylaxis (intermittent pneumatic compression). \
-Pharmacological prophylaxis generally not indicated.",
-        ),
-        3..=4 => (
-            "Moderate",
-            "Mechanical prophylaxis; consider pharmacological prophylaxis \
-(LMWH or UFH) after weighing bleeding risk.",
-        ),
-        _ => (
-            "High",
-            "Combined mechanical and pharmacological prophylaxis (LMWH or UFH). \
-Extended prophylaxis post-discharge may be indicated.",
-        ),
+    let risk_level = match score {
+        0 => "Very low",
+        1..=2 => "Low",
+        3..=4 => "Moderate",
+        _ => "High",
     };
 
     let interpretation = format!(
-        "Caprini VTE score {score} - {risk_level} risk. {recommendation} \
-(Prophylaxis decisions must also account for individual bleeding risk and institutional protocols.)"
+        "Caprini VTE score {score} - {risk_level} risk using general and abdominal-pelvic surgery bands. \
+Risk varies by procedure. This score alone cannot select prophylaxis or duration. Assess bleeding risk \
+and contraindications using the appropriate surgical pathway."
     );
 
     Ok(CapriniOutcome {
@@ -396,9 +383,7 @@ impl Calculator for Caprini {
     }
 
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: CapriniInput = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 
@@ -581,6 +566,8 @@ mod tests {
         .unwrap();
         assert_eq!(o.score, 5);
         assert_eq!(o.risk_level, "High");
+        assert!(o.interpretation.contains("bleeding risk"));
+        assert!(!o.interpretation.contains("LMWH"));
     }
 
     #[test]

@@ -4,9 +4,8 @@
 //! HEART Score - risk of major adverse cardiac events (MACE) in ED chest pain.
 //!
 //! Stratifies patients presenting to the emergency department with chest pain by
-//! their 6-week risk of MACE (acute MI, PCI, CABG, or death), to guide discharge
-//! versus admission versus early invasive management (Six AJ et al. 2008;
-//! validated in Backus BE et al. 2013).
+//! their 6-week risk of MACE (acute MI, PCI, CABG, or death). This initial
+//! score does not implement a chest pain pathway with serial troponin testing.
 //!
 //! Five components - History, ECG, Age, Risk factors, Troponin - each scored 0,
 //! 1, or 2, for a total of 0-10. Two of these are encoded with input definitions
@@ -149,14 +148,14 @@ pub struct HeartInput {
     pub troponin: Troponin,
 }
 
-/// Management band by total score (Backus BE et al. 2013).
+/// Cohort event rates by total score (Backus BE et al. 2013).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RiskBand {
-    /// Score 0-3: low risk (~1.7% MACE); consider discharge.
+    /// Score 0-3: low risk (~1.7% MACE).
     Low,
-    /// Score 4-6: moderate risk (~16.6% MACE); admit for observation.
+    /// Score 4-6: moderate risk (~16.6% MACE).
     Moderate,
-    /// Score 7-10: high risk (~50.1% MACE); early invasive strategy.
+    /// Score 7-10: high risk (~50.1% MACE).
     High,
 }
 
@@ -193,6 +192,7 @@ fn age_points(age: u8) -> u8 {
 
 /// Pure scoring.
 pub fn compute(input: &HeartInput) -> Result<HeartOutcome, CalcError> {
+    super::check_adult_age(input.age)?;
     let age_points = age_points(input.age);
 
     let score = input.history.points()
@@ -209,20 +209,18 @@ pub fn compute(input: &HeartInput) -> Result<HeartOutcome, CalcError> {
         RiskBand::High
     };
 
-    let interpretation = match band {
-        RiskBand::Low => format!(
-            "Score {score}: low risk (~1.7% 6-week MACE). Supports discharge from the ED with \
-appropriate safety-netting (Backus BE et al. 2013)."
-        ),
-        RiskBand::Moderate => format!(
-            "Score {score}: moderate risk (~16.6% 6-week MACE). Admit for clinical observation and \
-further investigation (Backus BE et al. 2013)."
-        ),
-        RiskBand::High => format!(
-            "Score {score}: high risk (~50.1% 6-week MACE). Supports an early invasive strategy \
-(Backus BE et al. 2013)."
-        ),
+    let rate = match band {
+        RiskBand::Low => "1.7%",
+        RiskBand::Moderate => "16.6%",
+        RiskBand::High => "50.1%",
     };
+    let interpretation = format!(
+        "HEART {score}/10. This initial score cannot establish safe discharge or determine treatment. \
+Elevated troponin or significant ST deviation requires urgent assessment even with a low total. \
+Follow the local chest pain pathway, including serial troponin testing where indicated. \
+In the Backus 2013 validation cohort, {rate} of the {} risk group had a major adverse cardiac event within 6 weeks.",
+        band.slug()
+    );
 
     Ok(HeartOutcome {
         score,
@@ -267,8 +265,7 @@ impl Calculator for Heart {
     }
 
     fn description(&self) -> &'static str {
-        "6-week MACE risk for emergency department chest pain, guiding discharge versus admission \
-versus early invasive management (Six AJ et al. 2008)."
+        "Six-week major adverse cardiac event risk in adults with ED chest pain. The initial score alone cannot establish safe discharge."
     }
 
     fn reference(&self) -> &'static str {
@@ -341,9 +338,7 @@ versus early invasive management (Six AJ et al. 2008)."
     }
 
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: HeartInput = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 
@@ -358,6 +353,30 @@ mod tests {
             age: 40,
             risk_factors: RiskFactors::None,
             troponin: Troponin::Normal,
+        }
+    }
+
+    #[test]
+    fn low_totals_can_include_high_risk_features() {
+        // H013: the HEART Pathway trial (Mahler 2015) required negative serial troponins.
+        for (ecg, troponin) in [
+            (Ecg::Normal, Troponin::OverThreeTimes),
+            (Ecg::SignificantStDeviation, Troponin::Normal),
+        ] {
+            let r = build_response(&HeartInput {
+                ecg,
+                troponin,
+                ..base()
+            })
+            .unwrap();
+            assert_eq!(r.result, 2);
+            assert!(r.interpretation.contains("urgent assessment"));
+            assert!(r.interpretation.contains("cannot establish safe discharge"));
+            assert!(r.interpretation.contains("1.7%"));
+            assert!(!r.interpretation.contains("Supports discharge"));
+        }
+        for age in [17, 121] {
+            assert!(compute(&HeartInput { age, ..base() }).is_err());
         }
     }
 

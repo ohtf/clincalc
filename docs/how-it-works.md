@@ -1,6 +1,6 @@
 # How it works
 
-`clincalc` is **one scoring engine behind many surfaces**. A FeverPAIN score computed at the command line, inside a Tauri GUI, or by an LLM tool call is the same code path producing byte-identical output. This page explains the design that makes that true, and how to embed `clincalc` in your own application.
+The CLI, desktop GUI and MCP tools call the same Rust scoring engine. Each interface collects inputs and presents results differently. This page explains how to embed `clincalc` and what the host must handle.
 
 ## One core, many surfaces
 
@@ -28,8 +28,8 @@ The dependency arrows all point **into** `clincalc`; the core never depends on a
 
 ### Why this matters
 
-- A calculator added to `clincalc::all()` surfaces **everywhere** with no per-surface code: a new CLI subcommand, a new MCP tool, a new GUI entry.
-- Results are **identical by construction** across surfaces - there is no parallel implementation to drift.
+- Registering a calculator in `clincalc::all()` makes it available to `clincalc calc`, MCP and the GUI's JSON panel. A custom form takes additional work.
+- Each host must preserve the meaning of inputs, units, thresholds and warnings when displaying or copying a result.
 - `clincalc` is **embeddable**. It has no opinions about your host, no global state, no clock, and no I/O.
 
 ## The crate
@@ -53,6 +53,8 @@ pub trait Calculator {
 ```
 
 `clincalc::all()` returns every registered calculator; `clincalc::get(name)` resolves one by name. Both are what every surface dispatches through.
+
+Pass external JSON to `calculate` or `calculate_for`. These methods check for named fields, including in nested objects. Direct Serde deserialisation into a Rust `Input` can accept values by position or interpret an object such as `{"normal":null}` as a choice. Use `compute` when you already have typed observations.
 
 **Leaf discipline**: with `default-features = false`, `clincalc` depends only on `serde` and `serde_json` - not on `tokio`, not on a host, not on a network library. The CLI's `clap` / `anyhow` are optional, behind the default `cli` feature, and the leaf build is tested with `--no-default-features`. This is non-negotiable and CI-enforced. It is what makes the calculators trivially auditable and trivially embeddable.
 
@@ -81,7 +83,11 @@ MCP dependencies live behind the `mcp` feature. They do not affect the `default-
 
 The [web playground](https://ohtf.github.io/clincalc/try/) uses the desktop GUI's frontend and the same Rust engine compiled to WebAssembly (`clincalc-wasm`, built with `default-features = false`). Scoring runs locally in your browser.
 
+The playground can include changes since the latest release. The unedited form summary includes the web build revision so you can identify the source even if the version number is unchanged. Keep the revision when reporting a problem with a synthetic case.
+
 It is an evaluation tool for exploring `clincalc`, not for clinical decisions about real patients, and says so on every page.
+
+Some forms ask you to confirm that you have reviewed each criterion. Leave the form incomplete if a required finding is unknown. Changing the findings clears confirmation. When sending JSON directly, check each value yourself. A `false` value can change the result.
 
 The **JSON input** panel shows the engine request and response alongside command line, REST and Python examples. **Template** means the request still needs values. Complete the form to see **Following form**, or replace the placeholders with synthetic values in the editor. Editing the request switches to **Independent JSON**. Select **Run** to calculate separately. **Restore from form** discards the experiment. **Copy form summary** always copies the editable form preview, even if the independent JSON result differs.
 

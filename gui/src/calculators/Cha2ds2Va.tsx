@@ -13,7 +13,7 @@ import {
   YesNoField,
   fmt,
   summaryText,
-  useCalculation,
+  useReviewedCalculation,
   type CalculatorModule,
 } from "../kit";
 
@@ -22,32 +22,33 @@ import {
 const CRITERIA = [
   {
     key: "congestive_heart_failure",
-    label: "Congestive heart failure (+1)",
-    summary: "Congestive heart failure or LVEF below 40%",
-    hint: "Heart failure, or LVEF below 40%.",
+    label: "Chronic heart failure (+1)",
+    summary: "Heart failure symptoms and signs or LVEF of 40% or less",
+    hint: "Symptoms and signs of heart failure at any LVEF, or asymptomatic LVEF of 40% or less.",
   },
   {
     key: "hypertension",
     label: "Hypertension (+1)",
-    summary: "Hypertension",
-    hint: "Treated, or resting BP above 140/90 mmHg on two occasions.",
+    summary: "Hypertension criterion met",
+    hint: "Current antihypertensive treatment or resting BP above 140/90 mmHg on at least two occasions.",
   },
   {
     key: "diabetes",
     label: "Diabetes mellitus (+1)",
-    summary: "Diabetes mellitus",
+    summary: "Diabetes or glucose-lowering therapy",
+    hint: "Type 1 or type 2 diabetes, or glucose-lowering therapy. Verify the treatment indication.",
   },
   {
     key: "stroke_tia_thromboembolism",
-    label: "Prior stroke, TIA, or thromboembolism (+2)",
-    summary: "Prior stroke, TIA, or systemic thromboembolism",
-    hint: "Prior stroke, transient ischaemic attack, or systemic thromboembolism.",
+    label: "Prior stroke, TIA, or arterial thromboembolism (+2)",
+    summary: "Prior stroke, TIA, or arterial thromboembolism",
+    hint: "Includes transient ischaemic attack. Excludes venous thromboembolism.",
   },
   {
     key: "vascular_disease",
     label: "Vascular disease (+1)",
     summary: "Vascular disease",
-    hint: "Prior myocardial infarction, peripheral artery disease, or aortic plaque.",
+    hint: "Coronary or peripheral vascular disease (ESC 2024 Table 10). Includes angina, prior coronary revascularisation, significant coronary disease on imaging and complex aortic plaque.",
   },
 ] as const;
 
@@ -63,14 +64,14 @@ function Cha2ds2VaCalculator() {
   const [age, setAge] = useState<number | null>(null);
 
   const complete = inRange(age, AGE.min, AGE.max) && Number.isInteger(age);
-  const calc = useCalculation("cha2ds2_va", complete ? { age, ...criteria } : null);
+  const calc = useReviewedCalculation("cha2ds2_va", complete ? { age, ...criteria } : null);
 
   return (
     <CalculatorPage
       icon={IconBrain}
       title="CHA₂DS₂-VA"
       badge="Atrial fibrillation"
-      description="Stroke risk in atrial fibrillation using the 2024 ESC sex-free update of CHA₂DS₂-VASc (score 0-8). Female sex is no longer a risk modifier."
+      description="Stroke risk in clinical atrial fibrillation (ESC 2024). Sex adds no points. Female sex remains an age-dependent stroke risk modifier."
       onReset={() => {
         setCriteria(noneTicked());
         setAge(null);
@@ -84,7 +85,7 @@ function Cha2ds2VaCalculator() {
             <YesNoField
               key={c.key}
               label={c.label}
-              hint={"hint" in c ? c.hint : undefined}
+              hint={c.hint}
               checked={criteria[c.key]}
               onChange={(checked) => setCriteria((prev) => ({ ...prev, [c.key]: checked }))}
             />

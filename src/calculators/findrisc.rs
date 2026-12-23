@@ -4,7 +4,7 @@
 //! FINDRISC - Finnish Diabetes Risk Score.
 //!
 //! Eight-item questionnaire predicting 10-year risk of type 2 diabetes.
-//! Developed and validated by Lindstrom & Tuomilehto (2003).
+//! Uses the eight-item assessment form. The 2003 study described an earlier score.
 //!
 //! Items and points:
 //!  1. Age: <45=0, 45-54=2, 55-64=3, ≥65=4
@@ -14,9 +14,10 @@
 //!     Women: <80 cm=0, 80-88=3, >88=4
 //!  4. Physical activity ≥30 min/day: yes=0, no=2
 //!  5. Daily fruit/vegetables/berries: yes=0, no=1
-//!  6. Antihypertensive medication: no=0, yes=2
+//!  6. Ever taken regular medication for high blood pressure: no=0, yes=2
 //!  7. History of high blood glucose: no=0, yes=5
-//!  8. Family history of diabetes: none=0, 2nd-degree only=3, 1st-degree or both=5
+//!  8. Type 1 or type 2 diabetes in a parent, sibling or child=5;
+//!     otherwise grandparent, aunt, uncle or first cousin=3; otherwise 0
 //!
 //! Score 0-26, five risk bands.
 
@@ -31,11 +32,11 @@ pub const NAME: &str = "findrisc";
 
 pub const LICENSE: CalculatorLicense = CalculatorLicense::new(
     "Public-domain method - implemented from the primary literature",
-    "https://doi.org/10.2337/diacare.26.3.725",
+    "https://carpha.org/Portals/0/FINDRISC.pdf",
 );
 
-pub const REFERENCE: &str = "Lindstrom J, Tuomilehto J. The diabetes risk score: a practical tool to predict \
-type 2 diabetes risk. Diabetes Care. 2003;26(3):725-731. doi:10.2337/diacare.26.3.725";
+pub const REFERENCE: &str = "Tuomilehto J, Lindström J. Type 2 Diabetes Risk Assessment Form \
+(eight items). https://carpha.org/Portals/0/FINDRISC.pdf";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -47,11 +48,11 @@ pub enum Sex {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FamilyHistory {
-    /// No family history (0 points)
+    /// No type 1 or type 2 diabetes in the listed relatives (0 points)
     None,
-    /// Second-degree relative only (grandparent, aunt/uncle, cousin) (3 points)
+    /// Legacy key for grandparent, aunt, uncle or first cousin only (3 points)
     SecondDegree,
-    /// First-degree relative (parent, sibling, child) or both first and second degree (5 points)
+    /// Parent, sibling or child, regardless of other relatives (5 points)
     FirstDegree,
 }
 
@@ -64,11 +65,11 @@ pub struct FindriscInput {
     pub bmi: f64,
     /// Waist circumference in cm
     pub waist_cm: f64,
-    /// Physically active ≥30 minutes per day (moderate activity)
+    /// Usually active ≥30 minutes per day, including normal daily activity
     pub physically_active: bool,
     /// Eats vegetables, fruit, or berries every day
     pub daily_vegetables_fruit: bool,
-    /// Currently taking antihypertensive medication
+    /// Ever taken regular medication for high blood pressure
     pub antihypertensive_medication: bool,
     /// History of high blood glucose (incl. during pregnancy)
     pub high_blood_glucose_history: bool,
@@ -85,6 +86,7 @@ pub struct FindriscOutcome {
 }
 
 pub fn compute(input: &FindriscInput) -> Result<FindriscOutcome, CalcError> {
+    super::check_adult_age(input.age)?;
     if input.bmi <= 0.0 || !input.bmi.is_finite() {
         return Err(CalcError::InvalidInput("bmi must be positive".into()));
     }
@@ -162,17 +164,17 @@ pub fn compute(input: &FindriscInput) -> Result<FindriscOutcome, CalcError> {
     let score = component_points.iter().map(|(_, points)| points).sum();
 
     let (risk_band, ten_year_risk) = match score {
-        0..=7 => ("Low", "approximately 1 in 100"),
-        8..=11 => ("Slightly elevated", "approximately 1 in 25"),
+        0..=6 => ("Low", "approximately 1 in 100"),
+        7..=11 => ("Slightly elevated", "approximately 1 in 25"),
         12..=14 => ("Moderate", "approximately 1 in 6"),
         15..=20 => ("High", "approximately 1 in 3"),
         _ => ("Very high", "approximately 1 in 2"),
     };
 
     let interpretation = format!(
-        "FINDRISC score {score}/26 - {risk_band} risk of developing type 2 diabetes \
-within 10 years ({ten_year_risk}). Lifestyle interventions (weight loss, increased \
-physical activity, dietary change) can substantially reduce risk in moderate and above categories."
+        "FINDRISC score {score}/26 - {risk_band} risk of developing type 2 diabetes. \
+The eight-item form estimates {ten_year_risk} over 10 years for this group. \
+This screening estimate cannot diagnose or exclude diabetes."
     );
 
     Ok(FindriscOutcome {
@@ -261,11 +263,11 @@ impl Calculator for Findrisc {
                 "waist_cm": {
                     "type": "number",
                     "exclusiveMinimum": 0,
-                    "description": "Waist circumference in cm (sex-specific thresholds apply)"
+                    "description": "Waist circumference in cm below the ribs, usually at navel level (sex-specific thresholds apply)"
                 },
                 "physically_active": {
                     "type": "boolean",
-                    "description": "At least 30 minutes of moderate physical activity daily (true=0, false=2 points)"
+                    "description": "Usually active for at least 30 minutes a day, including normal daily activity (true=0, false=2 points)"
                 },
                 "daily_vegetables_fruit": {
                     "type": "boolean",
@@ -273,7 +275,7 @@ impl Calculator for Findrisc {
                 },
                 "antihypertensive_medication": {
                     "type": "boolean",
-                    "description": "Currently taking antihypertensive medication (false=0, true=2 points)"
+                    "description": "Ever taken regular medication for high blood pressure, including past treatment (false=0, true=2 points)"
                 },
                 "high_blood_glucose_history": {
                     "type": "boolean",
@@ -282,16 +284,14 @@ impl Calculator for Findrisc {
                 "family_history": {
                     "type": "string",
                     "enum": ["none", "second_degree", "first_degree"],
-                    "description": "Family history of diabetes: none=0, second_degree=3, first_degree=5 points"
+                    "description": "Type 1 or 2 diabetes: first_degree for parent, sibling or child (5); otherwise second_degree for grandparent, aunt, uncle or first cousin (3); otherwise none (0)"
                 }
             }
         })
     }
 
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: FindriscInput = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 
@@ -360,6 +360,23 @@ mod tests {
     }
 
     #[test]
+    fn seven_starts_the_second_band_on_the_eight_item_form() {
+        let mut i = base();
+        i.high_blood_glucose_history = true;
+        i.bmi = 25.0;
+        let six = build_response(&i).unwrap();
+        assert_eq!(six.result, 6);
+        assert_eq!(six.working["risk_band"], "Low");
+        i.bmi = 24.0;
+        i.antihypertensive_medication = true;
+        let seven = build_response(&i).unwrap();
+        assert_eq!(seven.result, 7);
+        assert_eq!(seven.working["risk_band"], "Slightly elevated");
+        assert_eq!(seven.working["ten_year_risk"], "approximately 1 in 25");
+        assert!(seven.interpretation.contains("1 in 25"));
+    }
+
+    #[test]
     fn low_risk_young_healthy() {
         let o = compute(&base()).unwrap();
         assert_eq!(o.score, 0);
@@ -395,6 +412,22 @@ mod tests {
         })
         .unwrap();
         assert_eq!(o.score, 3);
+    }
+
+    #[test]
+    fn first_cousin_uses_the_legacy_three_point_key() {
+        // The eight-item form names first cousins alongside grandparents, aunts and uncles.
+        let schema = Findrisc.input_schema();
+        let history = &schema["properties"]["family_history"];
+        assert!(
+            history["description"]
+                .as_str()
+                .unwrap()
+                .contains("grandparent, aunt, uncle or first cousin")
+        );
+        let mut input = serde_json::to_value(base()).unwrap();
+        input["family_history"] = json!("second_degree");
+        assert_eq!(Findrisc.calculate(&input).unwrap().result, 3);
     }
 
     #[test]

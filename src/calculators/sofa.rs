@@ -7,7 +7,7 @@
 //! cardiovascular, neurological, and renal - each scored 0 (normal) to 4 (most
 //! abnormal), for a total of 0-24. Higher totals track steeply rising ICU
 //! mortality. SOFA also underpins the Sepsis-3 definition of sepsis: a rise of
-//! >= 2 points from baseline in a patient with suspected infection.
+//! >= 2 points from baseline attributable to infection.
 //!
 //! Three clinical subtleties are encoded here:
 //! - The respiratory rows for sub-scores 3 and 4 (PaO2/FiO2 < 200 and < 100)
@@ -272,10 +272,9 @@ pub fn compute(input: &SofaInput) -> Result<SofaOutcome, CalcError> {
     let interpretation = format!(
         "Total SOFA {total}/24 (respiration {respiration_score}, coagulation {coagulation_score}, \
 liver {liver_score}, cardiovascular {cardiovascular_score}, CNS {cns_score}, renal {renal_score}). \
-A higher score reflects more organ dysfunction, and ICU mortality rises steeply with the total. \
-SOFA underpins the Sepsis-3 definition: in a patient with suspected infection, an acute rise of \
->= 2 points from baseline indicates sepsis. SOFA describes organ dysfunction; it is not a \
-diagnosis by itself and should be interpreted alongside the clinical picture and trend."
+Sepsis-3 uses an acute rise of at least 2 points from baseline attributable to infection. \
+This single score cannot diagnose or exclude sepsis. The renal component uses creatinine only \
+and may underestimate dysfunction when urine output is low."
     );
 
     Ok(SofaOutcome {
@@ -325,8 +324,7 @@ impl Calculator for Sofa {
     }
 
     fn description(&self) -> &'static str {
-        "Grades dysfunction across six organ systems (0-24); underpins the Sepsis-3 definition \
-(rise >= 2 from baseline)."
+        "Grades dysfunction across six organ systems (0-24). Uses creatinine only for renal function."
     }
 
     fn reference(&self) -> &'static str {
@@ -438,9 +436,7 @@ impl Calculator for Sofa {
     }
 
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: SofaInput = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 
@@ -478,6 +474,8 @@ mod tests {
     fn all_normal_scores_zero() {
         let o = compute(&normal()).unwrap();
         assert_eq!(o.total, 0);
+        assert!(o.interpretation.contains("attributable to infection"));
+        assert!(o.interpretation.contains("urine output"));
         assert_eq!(o.respiration_score, 0);
         assert_eq!(o.coagulation_score, 0);
         assert_eq!(o.liver_score, 0);

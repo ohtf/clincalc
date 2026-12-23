@@ -3,10 +3,7 @@
 
 //! FeverPAIN score for acute sore throat.
 //!
-//! Five-item validated score guiding antibiotic prescribing. Ported verbatim
-//! from the web calculator (`clincalc-web/calculators/feverpain.html`); the band
-//! thresholds, streptococcus isolation rates, and interpretation strings match
-//! it exactly so results are identical across surfaces.
+//! Five-item score. Isolation rates and prescribing options follow NICE NG84.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -25,27 +22,26 @@ pub const LICENSE: CalculatorLicense = CalculatorLicense::new(
     "https://www.ncbi.nlm.nih.gov/books/NBK261544/",
 );
 
-/// Primary citation (matches the payload dispatched by the web calculator).
-pub const REFERENCE: &str = "Little P, Stuart B, Hobbs FDR, et al. Lancet Infect Dis. 2014. \
-Little P, Hobbs FR, Moore M, et al. Health Technol Assess. 2014;18(6):1-102.";
+/// Score and prescribing guidance.
+pub const REFERENCE: &str = "Little P et al. PRISM. BMJ. 2013;347:f5806. doi:10.1136/bmj.f5806. NICE NG84, 1.1.2 and 1.1.6-1.1.13.";
 
 /// The five FeverPAIN criteria, each worth one point.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FeverPainInput {
-    /// **F** — Fever in the last 24 hours.
+    /// **F** - Fever in the last 24 hours.
     pub fever: bool,
-    /// **P** — Purulence (pus on the tonsils).
+    /// **P** - Purulence (pus on the tonsils).
     pub purulence: bool,
-    /// **A** — Attend rapidly: symptom onset within 3 days (≤ 3 days).
+    /// **A** - Attended within 3 days of symptom onset.
     pub attend_rapidly: bool,
-    /// **I** — Severely inflamed tonsils.
+    /// **I** - Severely inflamed tonsils.
     pub inflamed_tonsils: bool,
-    /// **N** — No cough or coryza.
+    /// **N** - Both cough and coryza are absent.
     pub absence_of_cough: bool,
 }
 
-/// Prescribing band implied by the score.
+/// Historical score band names. These are not prescribing instructions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Band {
     NoAntibiotic,
@@ -76,7 +72,7 @@ pub struct FeverPainOutcome {
     pub interpretation: String,
 }
 
-/// Pure scoring. Mirrors the web calculator's `computeScore` + `getInterpretation`.
+/// Pure scoring using the five criteria and isolation ranges in NICE NG84.
 pub fn compute(input: FeverPainInput) -> FeverPainOutcome {
     let criteria = [
         input.fever,
@@ -87,38 +83,26 @@ pub fn compute(input: FeverPainInput) -> FeverPainOutcome {
     ];
     let score = criteria.iter().filter(|met| **met).count() as u8;
 
-    let (band, streptococcus_rate, recommendation, interpretation) = match score {
-        0 | 1 => (
-            Band::NoAntibiotic,
-            "13–18%",
-            "No antibiotic prescribing",
-            format!(
-                "A score of {score} is associated with 13–18% isolation of streptococcus — \
-close to background carriage rates. A no-prescribing strategy is appropriate \
-after discussion with the patient."
-            ),
-        ),
+    let (band, streptococcus_rate, recommendation) = match score {
+        0 | 1 => (Band::NoAntibiotic, "13–18%", "Usually no antibiotic"),
         2 | 3 => (
             Band::DelayedAntibiotic,
             "34–40%",
-            "Delayed antibiotic prescribing",
-            format!(
-                "A score of {score} is associated with 34–40% isolation of streptococcus. \
-A delayed prescribing strategy is appropriate after discussion with the patient."
-            ),
+            "Consider no antibiotic or a back-up prescription",
         ),
         _ => (
             Band::ImmediateAntibiotic,
             "62–65%",
-            "Consider immediate antibiotic prescription",
-            format!(
-                "A score of {score} is associated with 62–65% isolation of streptococcus. \
-Consider an immediate prescribing strategy if symptoms are severe, \
-or a short delayed prescribing strategy (48 hours) may be appropriate."
-            ),
+            "Consider an immediate or back-up antibiotic prescription",
         ),
     };
 
+    let interpretation = format!(
+        "A score of {score} is associated with {streptococcus_rate} isolation of streptococcus. \
+For uncomplicated sore throat: {recommendation} (NICE NG84). Systemic illness, serious complications \
+or high risk of complications require separate assessment regardless of score. PRISM studied ages \
+3 and over. For fever in children under 5, see NICE NG143."
+    );
     FeverPainOutcome {
         score,
         band,
@@ -168,8 +152,7 @@ impl Calculator for FeverPain {
     }
 
     fn description(&self) -> &'static str {
-        "Five-item score guiding antibiotic prescribing in acute sore throat \
-(validated for adults and children aged 3+)."
+        "Five criteria for acute sore throat. PRISM studied adults and children aged 3 and over."
     }
 
     fn reference(&self) -> &'static str {
@@ -190,17 +173,15 @@ impl Calculator for FeverPain {
             "properties": {
                 "fever": { "type": "boolean", "description": "Fever in the last 24 hours" },
                 "purulence": { "type": "boolean", "description": "Purulence (pus on the tonsils)" },
-                "attend_rapidly": { "type": "boolean", "description": "Symptom onset within 3 days (≤ 3 days)" },
+                "attend_rapidly": { "type": "boolean", "description": "Attended within 3 days of symptom onset" },
                 "inflamed_tonsils": { "type": "boolean", "description": "Severely inflamed tonsils" },
-                "absence_of_cough": { "type": "boolean", "description": "No cough or coryza" }
+                "absence_of_cough": { "type": "boolean", "description": "Both cough and coryza are absent" }
             }
         })
     }
 
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: FeverPainInput = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        Ok(build_response(parsed))
+        Ok(build_response(super::parse_object(input)?))
     }
 }
 
@@ -234,7 +215,7 @@ mod tests {
     }
 
     #[test]
-    fn score_two_and_three_are_delayed() {
+    fn scores_two_and_three_retain_the_delayed_band_identifier() {
         assert_eq!(
             compute(input(true, true, false, false, false)).band,
             Band::DelayedAntibiotic
@@ -246,7 +227,7 @@ mod tests {
     }
 
     #[test]
-    fn score_four_and_five_are_immediate() {
+    fn scores_four_and_five_retain_the_immediate_band_identifier() {
         assert_eq!(
             compute(input(true, true, true, true, false)).band,
             Band::ImmediateAntibiotic
@@ -263,6 +244,14 @@ mod tests {
         assert_eq!(r.calculator, "feverpain");
         assert_eq!(r.result, json!(3));
         assert_eq!(r.working["level"], json!("delayed"));
+        assert!(r.interpretation.contains("no antibiotic or a back-up"));
+        for high in [false, true] {
+            let r = build_response(input(high, high, high, high, high));
+            assert!(r.interpretation.contains("regardless of score"));
+            assert!(r.interpretation.contains("under 5, see NICE NG143"));
+            assert!(!r.interpretation.contains("48 hours"));
+            assert_eq!(r.interpretation.contains("back-up"), high);
+        }
         assert_eq!(r.working["fever_criterion"], json!(true));
         assert_eq!(r.working["purulence_criterion"], json!(false));
         assert!(r.reference.contains("Little P"));

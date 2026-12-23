@@ -46,6 +46,7 @@ path = [
     "CHANGELOG.md",
     "CLAUDE.md",
     "README.md",
+    "SAFETY.md",
     "clinical-safety/**/*.md",
     "docs/**/*.md",
     "examples/**",

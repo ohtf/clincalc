@@ -12,7 +12,7 @@ import {
   asText,
   fmt,
   summaryText,
-  useCalculation,
+  useReviewedCalculation,
   type CalculatorModule,
 } from "../kit";
 
@@ -76,7 +76,7 @@ const BAND_COLOUR: Record<string, string> = {
 
 function AlvaradoCalculator() {
   const [criteria, setCriteria] = useState<Criteria>(noneTicked);
-  const calc = useCalculation("alvarado", criteria);
+  const calc = useReviewedCalculation("alvarado", criteria);
 
   return (
     <CalculatorPage

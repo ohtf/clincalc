@@ -30,7 +30,7 @@ pub struct QtcInput {
     pub qt_ms: f64,
     pub heart_rate_bpm: f64,
     /// Optional; enables sex-specific prolonged-QTc banding.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sex: Option<Sex>,
 }
 
@@ -157,9 +157,7 @@ impl Calculator for Qtc {
         })
     }
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        let parsed: QtcInput = serde_json::from_value(input.clone())
-            .map_err(|e| CalcError::InvalidInput(e.to_string()))?;
-        build_response(&parsed)
+        build_response(&super::parse_object(input)?)
     }
 }
 
