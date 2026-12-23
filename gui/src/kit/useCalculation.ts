@@ -36,7 +36,10 @@ export function useReviewedCalculation(
   input: Record<string, unknown> | null,
   label = "I have reviewed all criteria. Unticked findings are absent.",
 ): Calculation {
-  const key = input === null ? null : JSON.stringify(input);
+  // Invalid text in an optional number field and a blank both produce null.
+  // A previous confirmation of the blank must not survive the invalid edit.
+  const invalid = useContext(NumericErrors)?.invalid;
+  const key = input === null || invalid ? null : JSON.stringify(input);
   const [reviewed, setReviewed] = useState<string | null>(null);
   const checked = key !== null && reviewed === key;
   const calc = useCalculation(name, checked ? input : null);

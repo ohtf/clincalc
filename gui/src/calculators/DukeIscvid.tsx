@@ -16,7 +16,7 @@ import {
   asText,
   fmt,
   summaryText,
-  useCalculation,
+  useReviewedCalculation,
   type CalculatorModule,
   type Choice,
 } from "../kit";
@@ -521,7 +521,7 @@ function DukeIscvidCalculator() {
     temperatureOk &&
     problems.length === 0;
 
-  const calc = useCalculation(
+  const calc = useReviewedCalculation(
     "duke_iscvid",
     complete
       ? {
@@ -543,6 +543,9 @@ function DukeIscvidCalculator() {
           rejection_evidence: s.rejection,
         }
       : null,
+    s.temperature === null
+      ? "I have reviewed all criteria. No valid temperature is documented. No unticked finding applies."
+      : `I have reviewed all criteria. The maximum documented temperature is ${s.temperature} °C. No unticked finding applies.`,
   );
 
   const domains = (v: unknown, keys: Array<[string, string]>) => {
@@ -583,7 +586,7 @@ function DukeIscvidCalculator() {
       incomplete={
         problems.length > 0
           ? `Contradictory entries - resolve to classify: ${problems.join(" ")}`
-          : "Answer every section to classify. Lists left unticked mean none."
+          : "Answer every section and review the findings to classify."
       }
       maw={1100}
       form={
@@ -667,7 +670,7 @@ function DukeIscvidCalculator() {
           <Section title="Fever" />
           <NumberField
             label="Maximum documented temperature"
-            hint="Optional - leave empty if no valid measurement is documented. Fever needs above 38.0 °C; exactly 38.0 °C does not count."
+            hint="Leave blank only if no valid measurement is documented. You will confirm this below. Fever requires a temperature above 38.0 °C."
             unit="°C"
             value={s.temperature}
             onChange={set("temperature")}
@@ -709,10 +712,11 @@ function DukeIscvidCalculator() {
       }
       result={(r) => {
         const result = asText(r.result);
+        const basis = asText(r.working.classification_basis);
         return (
           <ScoreTile
             value={result ? result[0].toUpperCase() + result.slice(1) : ""}
-            badge={BASIS_LABEL[asText(r.working.classification_basis)] ?? asText(r.working.classification_basis)}
+            badge={result === "rejected" ? "IE not excluded" : BASIS_LABEL[basis] ?? basis}
           />
         );
       }}
@@ -737,8 +741,11 @@ function DukeIscvidCalculator() {
       summary={(r) => {
         const major = domains(r.working.major_domains, MAJOR_DOMAINS);
         const minor = domains(r.working.minor_domains, MINOR_DOMAINS);
+        const result = asText(r.result);
+        const classification = result === "rejected" ? "rejected by criteria; IE not excluded" : `${result} IE`;
+        const basis = asText(r.working.classification_basis);
         return summaryText({
-          heading: `Duke-ISCVID (corrected 2023): ${asText(r.result) === "rejected" ? "IE rejected" : `${asText(r.result)} IE`} (${BASIS_LABEL[asText(r.working.classification_basis)] ?? asText(r.working.classification_basis)})`,
+          heading: `Duke-ISCVID (corrected 2023): ${classification} (${BASIS_LABEL[basis] ?? basis})`,
           interpretation: r.interpretation,
           findingsTitle: "Evidence entered",
           findings: entered(),

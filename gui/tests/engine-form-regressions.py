@@ -557,6 +557,62 @@ def diabetes_status(page, base):
         expect(page.locator(".engine-io [role=alert]")).to_contain_text("Choose one diabetes status")
 
 
+def duke_iscvid_review(page, base):
+    # H004: two positive S. aureus sets plus documented fever give possible
+    # IE. Clearing the temperature must not silently change the classification.
+    page.goto(f"{base}/#duke_iscvid")
+    form = page.locator(".calc-layout-form")
+    state = form.locator("[data-result-state]")
+    summary = form.get_by_label("Paste-ready summary")
+    review = form.get_by_role("checkbox", name=re.compile("^I have reviewed"))
+    request = page.get_by_label("Request JSON")
+    for group, option in [
+        ("Pathologic evidence", "None"),
+        ("Organism in positive blood cultures", "Staphylococcus aureus"),
+        ("Other laboratory evidence (major)", "None"),
+        ("Other microbiology (minor)", "None"),
+        ("Echocardiography or cardiac CT", "None or non-qualifying"),
+        ("FDG PET/CT", "None or non-qualifying"),
+        ("Surgical inspection", "None or non-qualifying"),
+        ("Auscultation", "None or non-qualifying"),
+    ]:
+        form.get_by_role("radiogroup", name=group, exact=True).get_by_text(option, exact=True).click()
+    form.get_by_role("textbox", name="Positive blood-culture sets", exact=True).fill("2")
+    temperature = form.get_by_role("textbox", name="Maximum documented temperature", exact=True)
+
+    def unreviewed():
+        expect(state).to_have_attribute("data-result-state", "incomplete")
+        expect(summary).to_have_count(0)
+        expect(review).not_to_be_checked()
+        expect(page.get_by_text("Template", exact=True)).to_be_visible()
+
+    unreviewed()
+    temperature.fill("38.6")
+    unreviewed()
+    review.check()
+    expect(summary).to_have_value(re.compile(r"possible IE \(1 major and 1 minor criterion\)"))
+    assert json.loads(request.input_value())["maximum_documented_temperature_c"] == 38.6
+    temperature.fill("")
+    unreviewed()
+    expect(review).to_have_accessible_name(re.compile("No valid temperature"))
+    review.check()
+    expect(summary).to_have_value(re.compile("rejected by criteria; IE not excluded"))
+    expect(state).to_contain_text("IE not excluded")
+    expect(state).not_to_contain_text("below_possible_clinical_criteria")
+    expect(summary).to_have_value(re.compile("No valid temperature measurement documented"))
+    assert json.loads(request.input_value())["maximum_documented_temperature_c"] is None
+    temperature.fill(">38")
+    expect(review).to_have_count(0)
+    expect(summary).to_have_count(0)
+    temperature.fill("")
+    unreviewed()
+    review.check()
+    form.get_by_text("Previous infective endocarditis", exact=True).click()
+    unreviewed()
+    review.check()
+    expect(summary).to_have_value(re.compile("possible IE"))
+
+
 def interpretation_safety(page, base):
     form = page.locator(".calc-layout-form")
     state = form.locator("[data-result-state]")
@@ -817,6 +873,7 @@ def run(page, base):
     independent_json_and_summary(page, base)
     numeric_entry(page, base)
     diabetes_status(page, base)
+    duke_iscvid_review(page, base)
     interpretation_safety(page, base)
     form = page.locator(".calc-layout-form")
     state = form.locator("[data-result-state]")

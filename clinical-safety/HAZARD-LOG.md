@@ -272,7 +272,7 @@ controls:
   - id: C009
     description: "Governed definitions document selected predicates. A required boolean alone cannot distinguish an unreviewed default from a confirmed negative."
   - id: C010
-    description: "Required inputs are marked required in the schema and in the typed Input; a missing required input fails deserialization (CalcError::InvalidInput) rather than defaulting to a scored value."
+    description: "Reject a missing required observation even when its value can be null. Tests remove each top-level required field from the committed JSON examples. Other calculators and conditional requirements need separate checks."
   - id: C011
     description: "Every calculator has a unique, stable machine name(), a human title(), and a one-line description(); the central tag taxonomy (src/tags.rs) and `clincalc list --tag` support unambiguous selection."
   - id: C012
@@ -375,7 +375,7 @@ controls:
 | C007 | Calculator-specific limits and context checks, including PERC and NYHA; verify schema and runtime behaviour |
 | C008 | Enum and boolean constraints; numeric bounds vary and need runtime checks |
 | C009 | Definitions for selected predicates; booleans cannot establish that a finding was assessed |
-| C010 | Required schema fields; missing required input fails deserialization rather than defaulting |
+| C010 | [Omission tests](../tests/inputs.rs) check top-level required keys in example requests. [Duke-ISCVID](../src/calculators/duke_iscvid.rs) distinguishes omitted temperature from explicit null. |
 | C011 | Unique stable `name()`/`title()`/`description()`; central tag taxonomy (`tags.rs`); `clincalc list --tag` |
 | C012 | Docs catalogue (`docs/calculators.md`) + per-calculator reference disambiguate similar scores |
 | C013 | `CalculationResponse.interpretation` + `working` returned with every numeric `result` |

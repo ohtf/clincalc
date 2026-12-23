@@ -271,6 +271,8 @@ pub struct DukeIscvidInput {
     pub pet_ct_evidence: PetCtEvidence,
     pub surgical_inspection_evidence: SurgicalInspectionEvidence,
     pub predisposition: Vec<Predisposition>,
+    /// Required key. Explicit null means no valid measurement was documented.
+    #[serde(deserialize_with = "Option::deserialize")]
     pub maximum_documented_temperature_c: Option<f64>,
     pub vascular_phenomena: Vec<VascularPhenomenon>,
     pub immunologic_phenomena: Vec<ImmunologicPhenomenon>,
@@ -626,8 +628,9 @@ pub fn compute(input: &DukeIscvidInput) -> Result<DukeIscvidOutcome, CalcError> 
     } else {
         ""
     };
+    let basis = classification_basis.replace('_', " ");
     let interpretation = format!(
-        "Corrected 2023 Duke-ISCVID classification: {result} ({classification_basis}; {major_count} major and {minor_count} minor clinical criterion domains).{rejection_warning} {LIMITATIONS}"
+        "Corrected 2023 Duke-ISCVID classification: {result} ({basis}; {major_count} major and {minor_count} minor clinical criterion domains).{rejection_warning} {LIMITATIONS}"
     );
 
     Ok(DukeIscvidOutcome {
@@ -649,6 +652,12 @@ pub fn compute(input: &DukeIscvidInput) -> Result<DukeIscvidOutcome, CalcError> 
 pub fn build_response(input: &DukeIscvidInput) -> Result<CalculationResponse, CalcError> {
     let outcome = compute(input)?;
     let mut working = Map::new();
+    let label = if outcome.result == "rejected" {
+        "Duke-ISCVID research classification (IE not excluded)"
+    } else {
+        "Duke-ISCVID research classification"
+    };
+    working.insert("result_label".into(), json!(label));
     working.insert(
         "classification_basis".into(),
         json!(outcome.classification_basis),
@@ -863,7 +872,7 @@ fn input_schema() -> Value {
             ),
             "maximum_documented_temperature_c": {
                 "type": ["number", "null"], "unit": "Cel", "minimum": 10, "maximum": 50,
-                "description": "Maximum documented temperature in degrees Celsius, or null when no valid measurement is documented. Fever minor requires >38.0 C; exactly 38.0 C does not qualify.",
+                "description": "Required: maximum documented temperature in degrees Celsius. Supply null only after confirming no valid measurement is documented. Fever minor requires >38.0 C; exactly 38.0 C does not qualify.",
                 "definition": definition("Documented fever minor domain", "Enter the maximum documented temperature; the calculator derives fever only when it is strictly greater than 38.0 C.", "Do not infer fever from symptoms or round 38.0 C upward.", &source)
             },
             "vascular_phenomena": array_property(
@@ -2030,5 +2039,39 @@ mod tests {
         assert_eq!(response.result, json!("possible"));
         assert_eq!(response.working["major_count"], json!(1));
         assert_eq!(response.working["minor_count"], json!(1));
+    }
+
+    #[test]
+    fn no_documented_temperature_must_be_explicit() {
+        // Fowler 2023 Tables 1 and 2: two positive S. aureus sets give one
+        // major criterion. Documented fever above 38 °C supplies the minor.
+        let mut input: Value =
+            serde_json::from_str(include_str!("../../examples/duke-iscvid.json")).unwrap();
+        let key = "maximum_documented_temperature_c";
+        for (value, expected, fever) in [
+            (json!(38.6), "possible", true),
+            (json!(38.0), "rejected", false),
+            (Value::Null, "rejected", false),
+        ] {
+            input[key] = value;
+            let response = DukeIscvid.calculate(&input).unwrap();
+            assert_eq!(response.result, expected);
+            assert_eq!(response.working["minor_domains"]["fever"], fever);
+            assert_eq!(response.working[key], input[key]);
+            assert!(!response.interpretation.contains('_'));
+            if !fever {
+                assert!(response.result_heading(None).contains("IE not excluded"));
+                assert!(
+                    response
+                        .interpretation
+                        .contains("does not independently exclude")
+                );
+            }
+        }
+        input.as_object_mut().unwrap().remove(key);
+        assert!(matches!(
+            DukeIscvid.calculate(&input),
+            Err(CalcError::InvalidInput(message)) if message.contains(key)
+        ));
     }
 }
