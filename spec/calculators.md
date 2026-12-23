@@ -149,14 +149,20 @@ pub struct CalculationResponse {
 {
   "calculator": "feverpain",
   "result": 3,
-  "interpretation": "A score of 3 is associated with 34–40% isolation of streptococcus. For uncomplicated sore throat: Consider no antibiotic or a back-up prescription (NICE NG84). Systemic illness, serious complications or high risk of complications require separate assessment regardless of score.",
+  "interpretation": "A score of 3 is associated with 34–40% isolation of streptococcus. For uncomplicated sore throat: Consider no antibiotic or a back-up prescription (NICE NG84). Systemic illness, serious complications or high risk of complications require separate assessment regardless of score. PRISM studied ages 3 and over. For fever in children under 5, see NICE NG143.",
   "working": {
+    "attend_rapidly_criterion": true,
+    "content_locale": "en",
+    "fever_criterion": true,
+    "inflamed_criterion": false,
+    "no_cough_criterion": false,
+    "purulence_criterion": true,
     "score": 3,
     "level": "delayed",
     "prescribing_recommendation": "Consider no antibiotic or a back-up prescription",
     "streptococcus_rate": "34–40%"
   },
-  "reference": "Little P et al. PRISM. BMJ. 2013;347:f5806. doi:10.1136/bmj.f5806. NICE NG84, 1.1.6-1.1.13."
+  "reference": "Little P et al. PRISM. BMJ. 2013;347:f5806. doi:10.1136/bmj.f5806. NICE NG84, 1.1.2 and 1.1.6-1.1.13."
 }
 ```
 

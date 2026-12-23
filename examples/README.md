@@ -9,9 +9,10 @@ cat examples/auditc.json | clincalc calc auditc --input -  # or over a pipe
 
 | File | Calculator | What it shows |
 |---|---|---|
-| `feverpain.json` | `feverpain` | Five yes/no criteria (booleans) - a sore-throat case scoring 3 (delayed antibiotic). |
+| `feverpain.json` | `feverpain` | Five yes/no criteria. At 3 points, NICE NG84 allows no antibiotic or a back-up prescription for uncomplicated sore throat. |
+| `centor.json` | `centor` | Tonsillar swelling without exudate: Centor 2, McIsaac 3. Requires the updated input schema after v0.6.1. |
 | `gad7.json` | `gad7` | A questionnaire: seven 0-3 responses summing to 11 (moderate anxiety). |
 | `auditc.json` | `auditc` | An array plus an enum (`sex`) - an alcohol screen scoring 7 (positive). |
 | `news2.json` | `news2` | Mixed vitals with enums - an acutely unwell patient scoring 7 (high). |
 
-These are also the worked examples in the [Walkthrough](https://ohtf.github.io/clincalc/walkthrough/). Each calculator's full input contract is `clincalc calc <name> --schema`; a fillable template is `clincalc calc <name>`.
+The [Walkthrough](https://ohtf.github.io/clincalc/walkthrough/) covers FeverPAIN, GAD-7, AUDIT-C and NEWS2. Check the installed input contract with `clincalc calc <name> --schema` or print a fillable template with `clincalc calc <name>`.

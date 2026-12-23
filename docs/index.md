@@ -77,15 +77,15 @@ With `clincalc` installed, paste this - a five-criterion sore-throat score:
 clincalc calc feverpain --input '{"fever":true,"purulence":true,"attend_rapidly":true,"inflamed_tonsils":false,"absence_of_cough":false}'
 ```
 
-Example output:
+First lines of the development build's output:
 
 ``` { .text .no-copy }
 feverpain = 3
 
-A score of 3 is associated with 34–40% isolation of streptococcus. For uncomplicated sore throat: Consider no antibiotic or a back-up prescription (NICE NG84). Systemic illness, serious complications or high risk of complications require separate assessment regardless of score.
+A score of 3 is associated with 34–40% isolation of streptococcus. For uncomplicated sore throat: Consider no antibiotic or a back-up prescription (NICE NG84). Systemic illness, serious complications or high risk of complications require separate assessment regardless of score. PRISM studied ages 3 and over. For fever in children under 5, see NICE NG143.
 ```
 
-That clean, paste-able block - result, interpretation, working, and the citation - is the whole point. The [Walkthrough](walkthrough.md) builds it up step by step.
+The [Walkthrough](walkthrough.md) shows the full summary. This site and the playground follow `main`. Installed releases may differ. Check the [interpretation review and migration notes](https://github.com/ohtf/clincalc/blob/main/clinical-safety/interpretation-review.md#shared-checks-and-saved-results) before reusing saved results.
 
 ## Where to next
 

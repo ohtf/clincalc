@@ -18,27 +18,26 @@ import {
   type CalculatorModule,
 } from "../kit";
 
-/**
- * Centor criteria with the McIsaac age modifier (Centor 1981; McIsaac 1998).
- * The engine reports both; McIsaac is the headline because it is the one
- * the interpretation and strep probability are based on.
- */
-
 const CRITERIA = [
   {
     key: "tonsillar_exudate",
-    label: "Tonsillar exudate or swelling",
-    hint: "Visible exudate on, or swelling of, the tonsils.",
+    label: "Tonsillar exudate",
+    hint: "Visible exudate on the tonsils counts for both scores.",
+  },
+  {
+    key: "tonsillar_swelling",
+    label: "Tonsillar swelling",
+    hint: "McIsaac counts swelling or exudate once. Swelling alone does not count for Centor.",
   },
   {
     key: "tender_anterior_cervical_nodes",
     label: "Tender anterior cervical lymph nodes",
-    hint: "Tender or swollen anterior cervical nodes on palpation.",
+    hint: "The enlarged nodes must be tender on palpation.",
   },
   {
     key: "fever",
-    label: "Fever",
-    hint: "History of fever, or measured temperature above 38 °C.",
+    label: "Temperature above 38 °C",
+    hint: "Reported or measured. Exactly 38 °C does not count.",
   },
   {
     key: "absence_of_cough",
@@ -66,7 +65,7 @@ function CentorCalculator() {
       icon={IconThermometer}
       title="Centor / McIsaac"
       badge="Acute sore throat"
-      description="Likelihood of group A streptococcal pharyngitis from four clinical criteria, with McIsaac's age modifier (Centor 1981; McIsaac 1998). For ages 3 and over."
+      description="Assess the likelihood of group A streptococcal pharyngitis. Centor was derived in adults. McIsaac includes children aged 3 and over."
       onReset={() => {
         setCriteria(noneTicked());
         setAge(null);
@@ -98,18 +97,11 @@ function CentorCalculator() {
           />
         </>
       }
-      result={(r) => <ScoreTile value={fmt(r.result)} badge="McIsaac" />}
-      details={(r) => (
-        <Facts
-          items={[
-            ["Centor", `${fmt(r.working.centor_score)} / 4`],
-            ["McIsaac", fmt(r.working.mcisaac_score)],
-          ]}
-        />
-      )}
+      result={(r) => <ScoreTile value={fmt(r.result)} badge="McIsaac raw points" />}
+      details={(r) => <Facts items={[["Centor", `${fmt(r.working.centor_score)} / 4`]]} />}
       summary={(r) =>
         summaryText({
-          heading: `McIsaac score ${fmt(r.working.mcisaac_score)} (Centor ${fmt(r.working.centor_score)}/4)`,
+          heading: `McIsaac raw points ${fmt(r.result)} (Centor ${fmt(r.working.centor_score)}/4)`,
           interpretation: r.interpretation,
           findingsTitle: "Criteria present",
           findings: [

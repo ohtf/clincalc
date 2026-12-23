@@ -291,6 +291,7 @@ def feverpain_review(page, base):
     expect(none).not_to_be_checked()
     expect(none).to_be_disabled()
     expect(score).to_have_text("1")
+    expect(form.get_by_label("Paste-ready summary")).to_have_value(re.compile("under 5, see NICE NG143"))
     reset.click()
     expect(dialog.get_by_role("button", name="Cancel")).to_be_focused()
     page.keyboard.press("Escape")
@@ -636,6 +637,22 @@ def interpretation_safety(page, base):
         expect(summary).to_be_visible()
         if name == "cha2ds2vasc":
             expect(summary).to_have_value(re.compile("NICE recommends ORBIT"))
+        if name == "centor":
+            # NICE NG84: swelling without exudate must not change Centor 2 to 3.
+            fill({"Age": 25})
+            for label in ("Tonsillar swelling", "Temperature above 38 °C", "No cough"):
+                form.get_by_text(label, exact=True).click()
+            unreviewed()
+            review.check()
+            expect(summary).to_have_value(re.compile(r"^McIsaac raw points 3 \(Centor 2/4\)"))
+            expect(summary).to_have_value(re.compile("Tonsillar swelling"))
+            expect(state).to_contain_text("Centor: 2 / 4")
+            request = json.loads(page.get_by_label("Request JSON").input_value())
+            assert request["tonsillar_swelling"] is True and request["tonsillar_exudate"] is False
+            form.get_by_text("Tonsillar exudate", exact=True).click()
+            unreviewed()
+            review.check()
+            expect(summary).to_have_value(re.compile(r"^McIsaac raw points 3 \(Centor 3/4\)"))
         if name == "cha2ds2_va":
             form.get_by_text("Congestive heart failure (+1)", exact=True).click()
             unreviewed()

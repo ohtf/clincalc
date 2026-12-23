@@ -23,22 +23,21 @@ pub const LICENSE: CalculatorLicense = CalculatorLicense::new(
 );
 
 /// Score and prescribing guidance.
-pub const REFERENCE: &str =
-    "Little P et al. PRISM. BMJ. 2013;347:f5806. doi:10.1136/bmj.f5806. NICE NG84, 1.1.6-1.1.13.";
+pub const REFERENCE: &str = "Little P et al. PRISM. BMJ. 2013;347:f5806. doi:10.1136/bmj.f5806. NICE NG84, 1.1.2 and 1.1.6-1.1.13.";
 
 /// The five FeverPAIN criteria, each worth one point.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FeverPainInput {
-    /// **F** — Fever in the last 24 hours.
+    /// **F** - Fever in the last 24 hours.
     pub fever: bool,
-    /// **P** — Purulence (pus on the tonsils).
+    /// **P** - Purulence (pus on the tonsils).
     pub purulence: bool,
-    /// **A** — Attend rapidly: symptom onset within 3 days (≤ 3 days).
+    /// **A** - Attended within 3 days of symptom onset.
     pub attend_rapidly: bool,
-    /// **I** — Severely inflamed tonsils.
+    /// **I** - Severely inflamed tonsils.
     pub inflamed_tonsils: bool,
-    /// **N** — No cough or coryza.
+    /// **N** - Both cough and coryza are absent.
     pub absence_of_cough: bool,
 }
 
@@ -73,7 +72,7 @@ pub struct FeverPainOutcome {
     pub interpretation: String,
 }
 
-/// Pure scoring. Mirrors the web calculator's `computeScore` + `getInterpretation`.
+/// Pure scoring using the five criteria and isolation ranges in NICE NG84.
 pub fn compute(input: FeverPainInput) -> FeverPainOutcome {
     let criteria = [
         input.fever,
@@ -101,7 +100,8 @@ pub fn compute(input: FeverPainInput) -> FeverPainOutcome {
     let interpretation = format!(
         "A score of {score} is associated with {streptococcus_rate} isolation of streptococcus. \
 For uncomplicated sore throat: {recommendation} (NICE NG84). Systemic illness, serious complications \
-or high risk of complications require separate assessment regardless of score."
+or high risk of complications require separate assessment regardless of score. PRISM studied ages \
+3 and over. For fever in children under 5, see NICE NG143."
     );
     FeverPainOutcome {
         score,
@@ -152,8 +152,7 @@ impl Calculator for FeverPain {
     }
 
     fn description(&self) -> &'static str {
-        "Five-item score guiding antibiotic prescribing in acute sore throat \
-(validated for adults and children aged 3+)."
+        "Five criteria for acute sore throat. PRISM studied adults and children aged 3 and over."
     }
 
     fn reference(&self) -> &'static str {
@@ -174,9 +173,9 @@ impl Calculator for FeverPain {
             "properties": {
                 "fever": { "type": "boolean", "description": "Fever in the last 24 hours" },
                 "purulence": { "type": "boolean", "description": "Purulence (pus on the tonsils)" },
-                "attend_rapidly": { "type": "boolean", "description": "Symptom onset within 3 days (≤ 3 days)" },
+                "attend_rapidly": { "type": "boolean", "description": "Attended within 3 days of symptom onset" },
                 "inflamed_tonsils": { "type": "boolean", "description": "Severely inflamed tonsils" },
-                "absence_of_cough": { "type": "boolean", "description": "No cough or coryza" }
+                "absence_of_cough": { "type": "boolean", "description": "Both cough and coryza are absent" }
             }
         })
     }
@@ -218,7 +217,7 @@ mod tests {
     }
 
     #[test]
-    fn score_two_and_three_are_delayed() {
+    fn scores_two_and_three_retain_the_delayed_band_identifier() {
         assert_eq!(
             compute(input(true, true, false, false, false)).band,
             Band::DelayedAntibiotic
@@ -230,7 +229,7 @@ mod tests {
     }
 
     #[test]
-    fn score_four_and_five_are_immediate() {
+    fn scores_four_and_five_retain_the_immediate_band_identifier() {
         assert_eq!(
             compute(input(true, true, true, true, false)).band,
             Band::ImmediateAntibiotic
@@ -251,6 +250,7 @@ mod tests {
         for high in [false, true] {
             let r = build_response(input(high, high, high, high, high));
             assert!(r.interpretation.contains("regardless of score"));
+            assert!(r.interpretation.contains("under 5, see NICE NG143"));
             assert!(!r.interpretation.contains("48 hours"));
             assert_eq!(r.interpretation.contains("back-up"), high);
         }

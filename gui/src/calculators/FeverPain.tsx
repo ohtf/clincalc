@@ -32,7 +32,7 @@ const CRITERIA = [
   {
     key: "attend_rapidly",
     label: "Attended within 3 days of symptom onset",
-    hint: "Rapid attendance suggests more severe disease.",
+    hint: "Include attendance exactly 3 days after symptoms began.",
   },
   {
     key: "inflamed_tonsils",
@@ -42,7 +42,7 @@ const CRITERIA = [
   {
     key: "absence_of_cough",
     label: "No cough or coryza",
-    hint: "Absence of cough/coryza tilts toward bacterial cause.",
+    hint: "Tick only if both symptoms are absent.",
   },
 ] as const;
 
