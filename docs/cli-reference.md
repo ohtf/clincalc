@@ -2,6 +2,8 @@
 
 Every command and flag the `clincalc` binary supports, in one place. There are no per-calculator flags - the same registry-backed surface drives every active calculator and proprietary/unavailable stub.
 
+This page follows `main`. The v0.6.1 release lacks some input checks and uses different clinical wording. Check the [migration notes](https://github.com/ohtf/clincalc/blob/main/clinical-safety/interpretation-review.md#shared-checks-and-saved-results) before replaying requests or reusing results.
+
 ```text
 clincalc [COMMAND]
 ```
@@ -43,7 +45,12 @@ Supply a JSON object with named fields, even for a single measurement. Use array
 
 Send `null` only when the field's `type` explicitly includes `"null"`. An optional field can be omitted, subject to any conditions in the schema. For example, omit both endoscopy fields for pre-endoscopy Rockall and supply both findings for the full score. A pair of nulls is invalid. Check the original observations before changing a saved request.
 
-Source of the input JSON. The argument is resolved in this order:
+Two changes after v0.6.1 require particular care:
+
+- `centor` requires both `tonsillar_swelling` and `tonsillar_exudate`. The old `tonsillar_exudate` could mean either. Check each finding separately.
+- `duke_iscvid` requires `maximum_documented_temperature_c`. Use `null` only when you have confirmed that no valid measurement was documented.
+
+The CLI resolves the input argument in this order:
 
 1. `-` reads the whole of standard input.
 2. An existing file path is read from disk.

@@ -100,7 +100,7 @@ results = clincalc.batch(
 
 Use a non-empty DataFrame with unique column names. A mapping selects the input columns. Each mapped column must exist. Without a mapping, every column is an input. `batch()` raises `ValueError` on a missing cell (`None`, `NaN`, `NA` or `NaT`) in a selected column, including an optional one. Row numbers start at zero and count from the first row regardless of the DataFrame index.
 
-Earlier versions silently dropped missing cells. In a heparin adjustment batch, losing both the aPTT ratio and the current rate could return an initial bolus. Recheck earlier results against the source data. Separate rows that need different fields into different batches. If a calculator requires an explicit null, use `calculate()` with `None` after verifying what the null means.
+These checks apply to `main`. The v0.6.1 release silently dropped missing cells and absent mapped columns. In a heparin adjustment batch, losing both the aPTT ratio and the current rate could return an initial bolus. Check the [migration notes](https://github.com/ohtf/clincalc/blob/main/clinical-safety/interpretation-review.md#shared-checks-and-saved-results) and reassess earlier results against the source data. Separate rows that need different fields into different batches. If a calculator requires an explicit null, use `calculate()` with `None` after verifying what the null means.
 
 ## Locale
 

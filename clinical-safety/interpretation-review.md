@@ -29,6 +29,17 @@ The [synthetic Centor case](../examples/centor.json) is an adult aged 25 with a 
 
 The CLI headed the Centor example `centor = 3` above an interpretation giving Centor 2. A heparin example showed `heparin_nomogram = 1200.0` before mentioning a hold. The Rust summary, CLI text and Markdown now put the name of the score or treatment phase and any reported units beside the primary value. Tests include a glucose infusion of 10% w/v at 7.5 mL/h for 2.5 kg: 100 mg/mL × 7.5 mL/h ÷ 60 ÷ 2.5 kg gives 5 mg/kg/min. The CLI previously omitted the unit from the heading. These checks cover reporting only. The prescribing workflow remains unreviewed.
 
+### Verification on 23 December
+
+The [tested revision](https://github.com/ohtf/clincalc/tree/7406640b50773bbf4099e26e27285c308639a5f3) includes the [calculator corrections](https://github.com/ohtf/clincalc/commit/b3a9d3ae6936dfbcd6249c49de92680f9a134907) and the [catalogue-wide browser test](https://github.com/ohtf/clincalc/blob/7406640b50773bbf4099e26e27285c308639a5f3/gui/tests/engine-form-regressions.py). It still reports 0.6.1. Record the revision when reproducing these checks.
+
+- Formatting and Clippy passed. Rust tests passed with default features (1,714), no default features (1,654), `cli` alone (1,680), `mcp` alone (1,692), `audit-references` alone (1,687) and all features (1,733). Builds with the CLI skipped one documentation example. All six WASM binding tests passed.
+- Removing each required top-level key from the 16 committed examples gave 94 rejected requests. The installed wheel passed 64 tests on each of Python 3.11 with pandas 2.3.3 and Python 3.13 with pandas 3.0.5.
+- The desktop frontend and web builds and the Playwright suite passed. The new test failed on the untouched Alvarado form in v0.6.1. The corrected build opened all 160 active routes without a result or copyable summary at 390, 820 and 1,400 CSS pixels. Separate clipboard checks included Centor, the heparin hold and A/G ratio at these widths and 700 pixels. These checks used Chromium and synthetic inputs.
+- The inventory accounts for all 160 active names once. The structured and rendered registers agree on hazard ratings, status and control links. All 14 hazards remain open. The clean documentation build and REUSE check passed.
+
+The overnight mutation sweep covers the released v0.6.1 source separately. It cannot establish whether these corrections are clinically valid.
+
 ## Findings and evidence
 
 These are checks of individual claims. They do not establish that every criterion, percentage, citation or treatment exception in these modules is correct.
