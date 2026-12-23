@@ -16,13 +16,14 @@ use serde_json::{Map, Value};
 pub struct CalculationResponse {
     /// Machine name of the calculator, e.g. `"feverpain"`.
     pub calculator: String,
-    /// The primary computed value — a number or short string.
+    /// The primary computed value. See `working` for its label and units.
     pub result: Value,
     /// Human-readable clinical interpretation.
     pub interpretation: String,
-    /// Step-by-step breakdown of how the result was reached. Locale-aware
-    /// calculations also reserve `content_locale` for the canonical BCP 47
-    /// bundle tag actually used to render the response.
+    /// Step-by-step breakdown. `result_label` identifies the primary value
+    /// when the calculator name alone is ambiguous. `result_unit` (formerly
+    /// `unit`) applies to that value. `content_locale` identifies the BCP 47
+    /// bundle used to render a locale-aware response.
     #[serde(default, skip_serializing_if = "Map::is_empty")]
     pub working: Map<String, Value>,
     /// Primary citation / guideline reference.
@@ -30,15 +31,40 @@ pub struct CalculationResponse {
 }
 
 impl CalculationResponse {
+    /// Keep the meaning and unit beside the value in every Rust text format.
+    /// CLI headings fall back to the calculator name; summaries already name it.
+    pub(crate) fn result_heading(&self, fallback_label: Option<&str>) -> String {
+        let label = self
+            .working
+            .get("result_label")
+            .and_then(Value::as_str)
+            .or(fallback_label);
+        let unit = self
+            .working
+            .get("result_unit")
+            .or_else(|| self.working.get("unit"))
+            .and_then(Value::as_str);
+        let mut value = value_to_string(&self.result);
+        // Avoid trailing decimal zeros on whole medication doses and rates.
+        if self.result.is_f64() && value.ends_with(".0") {
+            value.truncate(value.len() - 2);
+        }
+        if let Some(unit) = unit {
+            value.push(' ');
+            value.push_str(unit);
+        }
+        match label {
+            Some(label) => format!("{label} = {value}"),
+            None => value,
+        }
+    }
+
     /// A plain-text summary suitable for a clipboard / journal entry.
     ///
-    /// `input` is the JSON object that was passed to
-    /// [`Calculator::calculate`](crate::calculator::Calculator::calculate) to
-    /// produce this response, so the pasted text alone is enough to
-    /// reconstruct the calculation: which version of `clincalc` ran it, which
-    /// calculator, what was entered, and what came out. Intentionally free of
-    /// any timestamp — the recording host adds that, so this output stays
-    /// deterministic for a given response and input.
+    /// Pass the same object used for [`Calculator::calculate`](crate::calculator::Calculator::calculate).
+    /// The version identifies the library formatting this summary. For saved
+    /// responses, keep the original engine version separately. The recording
+    /// host supplies the timestamp and any unreleased build revision.
     pub fn to_summary_text(&self, input: &Value) -> String {
         let mut out = format!(
             "clincalc {}\nCalculator: {}\nInputs:",
@@ -48,7 +74,7 @@ impl CalculationResponse {
         push_key_value_lines(&mut out, input.as_object());
         out.push_str(&format!(
             "\nResult: {}\nInterpretation: {}",
-            value_to_string(&self.result),
+            self.result_heading(None),
             self.interpretation
         ));
         if !self.working.is_empty() {

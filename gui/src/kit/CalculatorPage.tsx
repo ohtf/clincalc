@@ -25,7 +25,7 @@ import {
 import { notifications } from "@mantine/notifications";
 import { IconAlertCircle, IconCheck, IconCopy, IconRefresh } from "@tabler/icons-react";
 
-import { engineVersion, type CalculationResponse } from "../api/calc";
+import { engineVersion, runtime, webBuild, type CalculationResponse } from "../api/calc";
 import { NumericErrors, type Calculation } from "./useCalculation";
 import { useBookmarkControls } from "./settings";
 
@@ -101,8 +101,9 @@ export function CalculatorPage({
   const [draft, setDraft] = useState<{ source: CalculationResponse; text: string } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const outdated = draft !== null && draft.source !== response;
+  const build = runtime === "web" ? `\nWeb build: ${webBuild}` : "";
   const generated = response
-    ? `${summary(response)}\n\nReference: ${response.reference}\nclincalc ${version} (${response.calculator})`
+    ? `${summary(response)}\n\nReference: ${response.reference}\nclincalc ${version} (${response.calculator})${build}`
     : "";
   const clipboardText = draft && !outdated ? draft.text : generated;
   const edited = draft !== null;

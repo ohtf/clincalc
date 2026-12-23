@@ -59,6 +59,7 @@ pub fn compute(input: &NexusInput) -> NexusOutcome {
 pub fn build_response(input: &NexusInput) -> Result<CalculationResponse, CalcError> {
     let o = compute(input);
     let mut working = Map::new();
+    working.insert("result_label".into(), json!("NEXUS low-risk criteria met"));
     working.insert(
         "midline_cervical_tenderness".into(),
         json!(input.midline_cervical_tenderness),
@@ -154,6 +155,7 @@ mod tests {
     fn all_absent_is_low_probability() {
         assert!(compute(&none()).low_probability_of_injury);
         let r = build_response(&none()).unwrap();
+        assert_eq!(r.result_heading(None), "NEXUS low-risk criteria met = true");
         assert!(r.interpretation.contains("missed"));
         assert!(!r.working.contains_key("imaging_required"));
         assert!(!r.interpretation.contains("99.6%"));
@@ -167,10 +169,14 @@ mod tests {
     }
 
     #[test]
-    fn any_single_criterion_requires_imaging() {
+    fn a_single_finding_prevents_low_risk_classification() {
         let mut i = none();
         i.midline_cervical_tenderness = true;
         assert!(!compute(&i).low_probability_of_injury);
+        assert_eq!(
+            build_response(&i).unwrap().result_heading(None),
+            "NEXUS low-risk criteria met = false"
+        );
 
         let mut i = none();
         i.painful_distracting_injury = true;

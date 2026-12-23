@@ -402,6 +402,11 @@ def independent_json_and_summary(page, base):
     original = summary.input_value()
     assert original.startswith("FENa 1.78%") and "Reference: Espinel" in original
     assert re.search(r"clincalc \d+\.\d+\.\d+ \(fena\)", original)
+    # H006: the playground can be ahead of a release with the same engine version.
+    report = page.get_by_role("link", name="Report a problem").get_attribute("href")
+    body = parse_qs(urlsplit(report).query)["body"][0]
+    build = re.search(r"\(WASM\), build: (local|[0-9a-f]{40})\n", body)
+    assert build and original.endswith(f"\nWeb build: {build.group(1)}")
     edited = original + "\nSynthetic review"
     summary.fill(edited)
     page.locator('nav a[href="#qrisk3"]').click()
@@ -695,6 +700,19 @@ def interpretation_safety(page, base):
     expect(state.locator(".score-value")).to_have_text("1.29")
     fill({"Platelets": 200})
     expect(summary).to_have_value(re.compile(r"1\.3 \(indeterminate"))
+    # H006/H008: the A/G result is dimensionless. Rounding the value or
+    # globulin again in the form can contradict the engine's grouping.
+    for unit, total, albumin, globulin, ratio in [
+        ("g/L", 70, 34.99, "35.01", "0.999"),
+        ("g/dL", 7, 5.001, "1.999", "2.502"),
+    ]:
+        page.goto(f"{base}/#ag_ratio?unit={unit}")
+        fill({"Total protein": total, "Albumin": albumin})
+        expect(state.locator(".score-value")).to_have_text(ratio)
+        expect(state).to_contain_text(f"Globulin: {globulin} {unit}")
+        expect(summary).to_have_value(re.compile(rf"^A/G ratio {re.escape(ratio)}\n"))
+        assert f"Globulin {globulin} {unit}" in summary.input_value()
+        assert "laboratory" in summary.input_value()
     page.goto(f"{base}/#gleason")
     for group in ("Primary pattern", "Secondary pattern"):
         choose(group, "3")

@@ -383,6 +383,8 @@ pub fn build_response(input: &LundBrowderInput) -> Result<CalculationResponse, C
     let o = compute(input)?;
     let total = round1(o.total_tbsa_percent);
     let mut working = Map::new();
+    working.insert("result_label".into(), json!("Lund-Browder burn area"));
+    working.insert("result_unit".into(), json!("% TBSA"));
     working.insert("age_band".into(), json!(o.age_band.slug()));
     working.insert("total_tbsa_percent".into(), json!(total));
     for (name, value) in o.contributions {
@@ -636,6 +638,10 @@ mod tests {
         assert_eq!(dynamic, build_response(&typed).unwrap());
         // 5-9 years: anterior_trunk 13.0 + half of right_thigh 8.0 = 17.0
         assert_eq!(dynamic.result, json!(17.0));
+        assert_eq!(
+            dynamic.result_heading(None),
+            "Lund-Browder burn area = 17 % TBSA"
+        );
         assert_eq!(dynamic.working["age_band"], json!("5_to_9_years"));
         assert!(dynamic.interpretation.contains("5-9 years"));
         assert!(dynamic.interpretation.contains("paediatric burns protocol"));

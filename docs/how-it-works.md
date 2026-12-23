@@ -81,6 +81,8 @@ MCP dependencies live behind the `mcp` feature. They do not affect the `default-
 
 The [web playground](https://ohtf.github.io/clincalc/try/) uses the desktop GUI's frontend and the same Rust engine compiled to WebAssembly (`clincalc-wasm`, built with `default-features = false`). Scoring runs locally in your browser.
 
+The playground can include changes since the latest release. The unedited form summary includes the web build revision so you can identify the source even if the version number is unchanged. Keep the revision when reporting a problem with a synthetic case.
+
 It is an evaluation tool for exploring `clincalc`, not for clinical decisions about real patients, and says so on every page.
 
 Some forms ask you to confirm that you have reviewed each criterion. Leave the form incomplete if a required finding is unknown. Changing the findings clears confirmation. When sending JSON directly, check each value yourself. A `false` value can change the result.

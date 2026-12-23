@@ -33,6 +33,7 @@ import {
   engineVersion,
   inputTemplate,
   runtime,
+  webBuild,
   type CalcSummary,
   type CalculationResponse,
 } from "./api/calc";
@@ -416,7 +417,7 @@ function ReportProblem({ calc, version, original }: {
     "<!-- NEVER INCLUDE PATIENT INFORMATION -->",
     "",
     original ? `Case: ${DOCS}/try/${caseHash(original.example)}` : `Calculator: ${DOCS}/try/#${calc.name}`,
-    `Engine: ${version || "unknown"} (WASM), build: ${import.meta.env.VITE_BUILD_SHA || "local"}`,
+    `Engine: ${version || "unknown"} (WASM), build: ${webBuild}`,
     original ? `Result: ${result}` : "Describe how to reproduce this with invented inputs and what you saw:",
     "",
     "### What looks wrong?",

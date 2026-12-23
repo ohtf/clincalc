@@ -91,6 +91,10 @@ pub fn build_response(input: &ParklandInput) -> Result<CalculationResponse, Calc
         "next_16h_ml_per_hour".into(),
         json!(round1(o.next_16h_ml_per_hour)),
     );
+    working.insert(
+        "result_label".into(),
+        json!("Historical Parkland estimate for 24 hours from injury"),
+    );
     working.insert("unit".into(), json!("mL"));
     Ok(CalculationResponse {
         calculator: NAME.to_string(),

@@ -1234,13 +1234,7 @@ fn render_text(
     input: &serde_json::Value,
     locale: SupportedLocale,
 ) -> String {
-    let mut out = String::new();
-    out.push_str(&format!(
-        "{} = {}{}\n\n",
-        result_label(r),
-        value_to_string(&r.result),
-        result_unit(r)
-    ));
+    let mut out = format!("{}\n\n", r.result_heading(Some(&r.calculator)));
     out.push_str(&r.interpretation);
     let inputs_label = match locale {
         SupportedLocale::En => "Inputs",
@@ -1278,13 +1272,8 @@ fn render_markdown(
     input: &serde_json::Value,
     locale: SupportedLocale,
 ) -> String {
-    let mut out = String::new();
-    out.push_str(&format!(
-        "## {} = {}{}\n\n",
-        escape_markdown_inline(result_label(r)),
-        escape_markdown_inline(&value_to_string(&r.result)),
-        escape_markdown_inline(&result_unit(r))
-    ));
+    let heading = r.result_heading(Some(&r.calculator));
+    let mut out = format!("## {}\n\n", escape_markdown_inline(&heading));
     out.push_str(&escape_markdown_inline(&r.interpretation));
     out.push('\n');
     let inputs_heading = match locale {
@@ -1431,21 +1420,6 @@ fn escape_markdown_inline(value: &str) -> String {
         }
     }
     escaped
-}
-
-fn result_label(r: &CalculationResponse) -> &str {
-    r.working
-        .get("result_label")
-        .and_then(serde_json::Value::as_str)
-        .unwrap_or(&r.calculator)
-}
-
-fn result_unit(r: &CalculationResponse) -> String {
-    r.working
-        .get("unit")
-        .and_then(serde_json::Value::as_str)
-        .map(|unit| format!(" {unit}"))
-        .unwrap_or_default()
 }
 
 fn value_to_string(v: &serde_json::Value) -> String {
@@ -1595,6 +1569,81 @@ mod tests {
         assert!(out.contains("Inputs:\n  age: 68\n  confusion: false"));
         assert!(out.contains("Reference: Lim WS, et al. Thorax. 2003;58(5):377-382."));
         assert!(out.ends_with(&format!("clincalc {} - curb65", env!("CARGO_PKG_VERSION"))));
+    }
+
+    #[test]
+    fn result_headings_keep_the_score_phase_and_units_with_the_value() {
+        // H006, H014: a reader may see the first line before the interpretation.
+        let adjustment = |ratio: f64| json!({"weight_kg":80, "aptt_ratio":ratio, "current_infusion_rate_units_kg_hr":18});
+        for (name, input, heading) in [
+            (
+                "centor",
+                serde_json::from_str(include_str!("../examples/centor.json")).unwrap(),
+                "McIsaac raw points = 3",
+            ),
+            (
+                "heparin_nomogram",
+                json!({"weight_kg":80}),
+                "Historical heparin nomogram: Initial rate with bolus = 1440 units/hr",
+            ),
+            (
+                "heparin_nomogram",
+                adjustment(3.5),
+                "Historical heparin nomogram: Rate after 60-minute hold = 1200 units/hr",
+            ),
+            (
+                "heparin_nomogram",
+                adjustment(1.1),
+                "Historical heparin nomogram: Rate with rebolus = 1760 units/hr",
+            ),
+            (
+                "heparin_nomogram",
+                adjustment(2.0),
+                "Historical heparin nomogram: Unchanged rate = 1440 units/hr",
+            ),
+            (
+                "heparin_nomogram",
+                adjustment(2.6),
+                "Historical heparin nomogram: Reduced rate = 1280 units/hr",
+            ),
+            (
+                "parkland",
+                json!({"age_years":35,"weight_kg":70,"burn_tbsa_percent":40}),
+                "Historical Parkland estimate for 24 hours from injury = 11200 mL",
+            ),
+            (
+                "ag_ratio",
+                json!({"total_protein":72,"albumin":42,"unit":"g/L"}),
+                "A/G ratio = 1.4",
+            ),
+        ] {
+            let r = crate::get(name).unwrap().calculate(&input).unwrap();
+            let text = render_text(&r, &input, SupportedLocale::En);
+            let md = render_markdown(&r, &input, SupportedLocale::En);
+            assert_eq!(text.lines().next().unwrap(), heading);
+            assert_eq!(md.lines().next().unwrap(), format!("## {heading}"));
+            assert!(
+                r.to_summary_text(&input)
+                    .contains(&format!("\nResult: {heading}\n"))
+            );
+        }
+    }
+
+    #[test]
+    fn result_unit_survives_in_text_markdown_and_summary_without_a_custom_label() {
+        let input = json!({"glucose_percent_wv":10,"rate_ml_per_hour":7.5,"weight_kg":2.5});
+        let r = crate::get("glucose_infusion_rate")
+            .unwrap()
+            .calculate(&input)
+            .unwrap();
+        let text = render_text(&r, &input, SupportedLocale::En);
+        let md = render_markdown(&r, &input, SupportedLocale::En);
+        assert!(text.starts_with("glucose_infusion_rate = 5 mg/kg/min\n"));
+        assert!(md.starts_with("## glucose\\_infusion\\_rate = 5 mg/kg/min\n"));
+        assert!(
+            r.to_summary_text(&input)
+                .contains("\nResult: 5 mg/kg/min\n")
+        );
     }
 
     #[test]

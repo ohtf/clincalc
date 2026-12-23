@@ -18,6 +18,7 @@ import { getLocale } from "../locale";
 export type Runtime = "desktop" | "web";
 
 export const runtime: Runtime = isTauri() ? "desktop" : "web";
+export const webBuild = import.meta.env.VITE_BUILD_SHA || "local";
 
 /** One catalogue entry (mirrors `CalcSummary` in lib.rs). */
 export interface CalcSummary {

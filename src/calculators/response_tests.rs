@@ -213,8 +213,8 @@ fn protein_ratio_uses_derived_globulin() {
     for (albumin, ratio, band) in [
         (35.0, 1.0, "within"),
         (50.0, 2.5, "within"),
-        (51.0, 2.68, "high"),
-        (10.0, 0.17, "low"),
+        (51.0, 2.68, "above"),
+        (10.0, 0.17, "below"),
     ] {
         let r = run("ag_ratio", panel(albumin));
         assert_eq!(r.result, ratio);
@@ -222,6 +222,42 @@ fn protein_ratio_uses_derived_globulin() {
         assert!(r.working["band"].as_str().unwrap().starts_with(band));
     }
     rejects("ag_ratio", panel(1.0));
+}
+
+#[test]
+fn protein_ratio_keeps_units_on_globulin_and_preserves_the_display_band() {
+    // H006/H008. Park et al. (2020): albumin / (total protein - albumin).
+    // A/G is dimensionless in both systems. The historical grouping is
+    // descriptive only; local laboratory intervals vary (Sharma et al., 2024).
+    for (total, albumin, unit, globulin, ratio, band) in [
+        (70.0, 34.99, "g/L", 35.01, 0.999, "below"),
+        (70.0, 50.01, "g/L", 19.99, 2.502, "above"),
+        (7.0, 3.499, "g/dL", 3.501, 0.999, "below"),
+        (7.0, 5.001, "g/dL", 1.999, 2.502, "above"),
+        (6.3, 4.5, "g/dL", 1.8, 2.5, "within"),
+        (63.0, 45.0, "g/L", 18.0, 2.5, "within"),
+        (5.81, 4.15, "g/dL", 1.66, 2.5, "within"),
+        (58.1, 41.5, "g/L", 16.6, 2.5, "within"),
+    ] {
+        let input = json!({"total_protein":total,"albumin":albumin,"unit":unit});
+        let r = run("ag_ratio", input.clone());
+        assert_eq!(r.result, ratio, "{input}");
+        assert_eq!(r.working["globulin"], globulin);
+        assert_eq!(r.working["globulin_unit"], unit);
+        assert!(!r.working.contains_key("unit"));
+        assert!(r.working["band"].as_str().unwrap().starts_with(band));
+        assert!(r.interpretation.contains(&format!("A/G ratio {ratio}.")));
+        assert!(r.interpretation.contains("laboratory"));
+        assert!(
+            r.to_summary_text(&input)
+                .contains(&format!("\nResult: A/G ratio = {ratio}\n"))
+        );
+    }
+    let r = run(
+        "ag_ratio",
+        json!({"total_protein":70,"albumin":69.999,"unit":"g/L"}),
+    );
+    assert_eq!(r.working["globulin"], 0.001);
 }
 
 #[test]

@@ -674,6 +674,11 @@ pub fn build_response(input: &QfractureInput) -> Result<CalculationResponse, Cal
 
     let mut working = Map::new();
     working.insert(
+        "result_label".into(),
+        json!("QFracture 10-year major osteoporotic fracture risk"),
+    );
+    working.insert("result_unit".into(), json!("%"));
+    working.insert(
         "osteoporotic_fracture_percent".into(),
         json!(o.osteoporotic_percent),
     );
@@ -1060,6 +1065,10 @@ mod tests {
         i.history_of_falls = true;
         let r = build_response(&i).unwrap();
         assert_eq!(r.result, 9.97);
+        assert_eq!(
+            r.result_heading(None),
+            "QFracture 10-year major osteoporotic fracture risk = 9.97 %"
+        );
         assert_eq!(r.working["hip_fracture_percent"], 9.97);
         assert!(r.interpretation.contains("hip fracture 9.97%"));
         assert!(!r.interpretation.contains("inconsistent"));

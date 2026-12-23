@@ -222,9 +222,10 @@ Every computed result, regardless of calculator, has the same JSON shape:
 ```
 
 - `calculator` - the machine name (matches the CLI subcommand and the MCP tool name).
-- `result` - the primary computed value. A number for most scores, a short string for categorical results.
+- `result` - the primary computed value. Usually a number, sometimes a string, boolean or object. In `centor`, `result` holds raw McIsaac points. Read `working.centor_score` for the unmodified Centor score.
 - `interpretation` - the clinician-facing summary line(s).
-- `working` - every intermediate value the score depends on, so the result is auditable without re-running.
+- `working` - calculator-specific details. Keep these with the interpretation. For example, a heparin rate can refer to the period after a hold.
+- `working.result_label` and `working.result_unit` - optional label and unit for the primary value. The text and Markdown headings use them where supplied. Some calculators use `working.unit` for the result unit. The A/G ratio is unitless. Its `working.globulin_unit` applies only to globulin.
 - `working.content_locale` - present on locale-aware calculations; the canonical BCP 47 bundle used for human-readable content.
 - `reference` - the primary citation.
 

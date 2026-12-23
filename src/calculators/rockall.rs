@@ -253,6 +253,13 @@ pub fn build_response(input: &RockallInput) -> Result<CalculationResponse, CalcE
     }
     working.insert("pre_endoscopy_score".into(), json!(o.pre_endoscopy_score));
     working.insert("score_kind".into(), json!(o.score_kind));
+    working.insert(
+        "result_label".into(),
+        json!(match o.score_kind {
+            ScoreKind::PreEndoscopy => "Rockall pre-endoscopy score",
+            ScoreKind::Full => "Rockall full score",
+        }),
+    );
 
     Ok(CalculationResponse {
         calculator: NAME.to_string(),
@@ -361,6 +368,7 @@ mod tests {
         for (sbp, pulse, points) in [(100.0, 99.0, 0), (100.0, 100.0, 1), (99.0, 100.0, 2)] {
             let r = build_response(&base(40, sbp, pulse)).unwrap();
             assert_eq!(r.result, points);
+            assert_eq!(r.working["result_label"], "Rockall pre-endoscopy score");
             assert_eq!(r.working["shock_points"], points);
             assert!(r.interpretation.contains("cannot establish safe discharge"));
             assert!(r.interpretation.contains("Glasgow-Blatchford"));
@@ -370,6 +378,10 @@ mod tests {
         i.major_stigmata_of_recent_haemorrhage = Some(false);
         let o = compute(&i).unwrap();
         assert_eq!((o.pre_endoscopy_score, o.total_score), (2, 3));
+        assert_eq!(
+            build_response(&i).unwrap().result_heading(None),
+            "Rockall full score = 3"
+        );
         assert!(compute(&base(40, f64::NAN, 100.0)).is_err());
         assert!(compute(&base(40, 100.0, f64::NAN)).is_err());
     }

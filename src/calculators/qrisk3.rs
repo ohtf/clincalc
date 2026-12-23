@@ -522,6 +522,11 @@ pub fn build_response(input: &Qrisk3Input) -> Result<CalculationResponse, CalcEr
     let o = compute(input)?;
 
     let mut working = Map::new();
+    working.insert(
+        "result_label".into(),
+        json!("QRISK3 10-year cardiovascular risk"),
+    );
+    working.insert("result_unit".into(), json!("%"));
     working.insert("risk_percent".into(), json!(o.risk_percent));
     working.insert(
         "known_ng238_exclusion".into(),
@@ -855,6 +860,11 @@ mod tests {
                 input.type1_diabetes = diabetes;
                 input.ckd_stage_3_5 = !diabetes;
                 let r = build_response(&input).unwrap();
+                assert_eq!(
+                    r.working["result_label"],
+                    "QRISK3 10-year cardiovascular risk"
+                );
+                assert_eq!(r.working["result_unit"], "%");
                 assert_eq!(r.working["known_ng238_exclusion"], true);
                 assert!(r.interpretation.contains("advises against risk scoring"));
                 assert!(!r.interpretation.contains("atorvastatin"));

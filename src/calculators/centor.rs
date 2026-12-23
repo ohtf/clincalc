@@ -113,6 +113,7 @@ pub fn build_response(input: &CentorInput) -> Result<CalculationResponse, CalcEr
     let o = compute(input)?;
 
     let mut working = Map::new();
+    working.insert("result_label".into(), json!("McIsaac raw points"));
     working.insert("centor_score".into(), json!(o.centor_score));
     working.insert("mcisaac_score".into(), json!(o.mcisaac_score));
 

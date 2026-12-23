@@ -189,6 +189,21 @@ pub fn build_response(input: &HeparinNomogramInput) -> Result<CalculationRespons
     let adjusted = o.adjusted_infusion_rate_units_hr.map(round0);
     let result = adjusted.unwrap_or(initial);
     let mut working = Map::new();
+    let phase = match o.adjustment {
+        None => "Initial rate with bolus".to_string(),
+        Some(AdjustmentAction::ReboluAndIncrease { .. }) => "Rate with rebolus".to_string(),
+        Some(AdjustmentAction::IncreaseOnly { .. }) => "Increased rate".to_string(),
+        Some(AdjustmentAction::NoChange) => "Unchanged rate".to_string(),
+        Some(AdjustmentAction::DecreaseOnly { .. }) => "Reduced rate".to_string(),
+        Some(AdjustmentAction::HoldThenDecrease { hold_minutes, .. }) => {
+            format!("Rate after {hold_minutes}-minute hold")
+        }
+    };
+    working.insert(
+        "result_label".into(),
+        json!(format!("Historical heparin nomogram: {phase}")),
+    );
+    working.insert("result_unit".into(), json!("units/hr"));
     if o.adjustment.is_none() {
         working.insert(
             "initial_bolus_units".into(),

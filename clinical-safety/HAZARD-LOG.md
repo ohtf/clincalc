@@ -92,7 +92,7 @@ hazards:
     date-closed:
   - id: H006
     description: "Naked result - a score is copied via the copy-paste / clipboard feature without its interpretation, provenance, or the inputs that produced it"
-    cause: "The clipboard summary (to_summary_text) or CLI text/Markdown output is pasted into a free-text field; clincalc now carries the entered inputs and a version stamp alongside interpretation and reference (see C014), but a host or user can still truncate, edit, or discard part of the pasted text before it reaches a permanent record"
+    cause: "A heading can omit units, misidentify the score or hide a treatment phase. A user or host can edit or truncate the summary. Unreleased revisions can share a version number. Reformatting saved results can attach the version of a different build."
     effect: "A result is trusted out of context - the reader cannot see which inputs produced it, whether it is current, or that it is a decision aid rather than a decision"
     severity: 3
     likelihood: 3
@@ -278,7 +278,7 @@ controls:
   - id: C013
     description: "CalculationResponse carries an interpretation and calculator-specific working. Hosts can still discard these or display the result in isolation."
   - id: C014
-    description: "reference (the primary citation), the entered inputs, and a clincalc version stamp are all carried in the clipboard summary (to_summary_text) and the CLI's text/Markdown output, so a pasted result names the guideline, engine version, and inputs it came from, not just the reference (ENG-006.6)."
+    description: "The Rust summary and CLI text/Markdown carry the reference, entered inputs, engine version and any supplied result label and unit. Editable GUI summaries include the reference and version. Web summaries also carry the build revision or local if unknown. A version alone cannot distinguish unreleased changes."
   - id: C015
     description: "The README limits use to development, research, education and evaluation and warns against sole reliance for individual care."
   - id: C016
@@ -318,9 +318,9 @@ controls:
 | **Project** | clincalc - open library of clinical calculators |
 | **Classification** | PUBLIC (open-source project) |
 | **Status** | DRAFT |
-| **Version** | 0.1.7 |
+| **Version** | 0.1.8 |
 | **Created Date** | 2026-07-03 |
-| **Last Modified** | 2026-12-22 (engineering) |
+| **Last Modified** | 2026-12-23 (engineering) |
 | **Review Cycle** | Monthly (hazard logs are *living* documents) |
 | **Next Review Date** | 2026-09-30 (overdue) |
 | **Owner** | Marcus Baw, maintainer (engineering follow-up for all hazards); clinical ownership pending |
@@ -377,7 +377,7 @@ controls:
 | C011 | Unique stable `name()`/`title()`/`description()`; central tag taxonomy (`tags.rs`); `clincalc list --tag` |
 | C012 | Docs catalogue (`docs/calculators.md`) + per-calculator reference disambiguate similar scores |
 | C013 | `CalculationResponse.interpretation` + `working` returned with every numeric `result` |
-| C014 | `reference`, entered inputs, and a version stamp all carried in the clipboard summary (`to_summary_text`) and CLI text/Markdown output |
+| C014 | Rust summary and CLI: reference, inputs, version and any supplied label and unit. Editable GUI summary: reference and version. Web summary: build revision or `local` if unknown. |
 | C015 | README limits use to development, research, education and evaluation |
 | C016 | Check algorithm references independently of licence evidence |
 | C017 | Version history; periodic CSO-led guideline review pending |

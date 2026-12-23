@@ -168,6 +168,8 @@ pub struct CalculationResponse {
 
 The shape is timestamp-free and id-free; a recording host adds those when it journals the result, so the same response can be deterministically tested and snapshotted.
 
+Use `working.result_label` when a machine name could misidentify the primary value, for example the raw McIsaac points returned by `centor`. Supply `working.result_unit` for a measured or derived quantity with units. The CLI and `to_summary_text` also recognise `working.unit` on older calculators. Name units for intermediate quantities separately, such as `globulin_unit` for the denominator of the unitless A/G ratio. Preserve the engine's reported precision when displaying a result near a threshold.
+
 ---
 
 ## The `Calculator` trait

@@ -11,6 +11,7 @@ import {
   inRange,
   NumberField,
   ScoreTile,
+  asText,
   fmt,
   summaryText,
   useCalculation,
@@ -38,13 +39,6 @@ const MODES: Choice<Mode>[] = [
 const WEIGHT = { min: 20, max: 300 };
 const APTT_RATIO = { min: 0.3, max: 10 };
 const RATE = { min: 0.01, max: 50 };
-
-function rateLabel(adjustment: unknown): string {
-  if (!adjustment || typeof adjustment !== "object") return "Initial rate with bolus";
-  if ("hold_minutes" in adjustment) return `Rate after ${fmt(adjustment.hold_minutes)}-minute hold`;
-  if ("bolus_units" in adjustment) return "Rate with rebolus";
-  return "Adjusted rate";
-}
 
 function HeparinNomogramCalculator() {
   const [mode, setMode] = useState<Mode | null>(null);
@@ -129,13 +123,13 @@ function HeparinNomogramCalculator() {
       result={(r) => (
         <ScoreTile
           value={fmt(r.result, 0)}
-          unit="units/hr"
-          badge={rateLabel(r.working.adjustment)}
+          unit={asText(r.working.result_unit)}
+          badge={asText(r.working.result_label)}
         />
       )}
       summary={(r) =>
         summaryText({
-          heading: `Historical heparin nomogram: ${rateLabel(r.working.adjustment)}`,
+          heading: asText(r.working.result_label),
           interpretation: r.interpretation,
           findingsTitle: "Inputs",
           findings: [

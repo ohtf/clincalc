@@ -20,18 +20,19 @@ fn check_adult_age(age: u8) -> Result<(), crate::calculator::CalcError> {
 }
 
 /// Keep a displayed number on the same side of a cut-off as the value
-/// used for classification. Try hundredths before exposing full precision.
+/// used for classification. Prefer a few more decimals to full precision.
 fn within_band<T: PartialEq>(value: f64, rounded: f64, classify: impl Fn(f64) -> T) -> f64 {
     let band = classify(value);
     if rounded.is_finite() && classify(rounded) == band {
         return rounded;
     }
-    let hundredths = (value * 100.0).round() / 100.0;
-    if hundredths.is_finite() && classify(hundredths) == band {
-        hundredths
-    } else {
-        value
+    for scale in [100.0, 1000.0, 10_000.0] {
+        let candidate = (value * scale).round() / scale;
+        if candidate.is_finite() && classify(candidate) == band {
+            return candidate;
+        }
     }
+    value
 }
 
 #[test]

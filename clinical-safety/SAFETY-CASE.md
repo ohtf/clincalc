@@ -11,9 +11,9 @@
 | **Project** | clincalc - open library of clinical calculators |
 | **Classification** | PUBLIC (open-source project) |
 | **Status** | DRAFT |
-| **Version** | 0.1.8 |
+| **Version** | 0.1.9 |
 | **Created Date** | 2026-07-03 |
-| **Last Modified** | 2026-12-22 (engineering) |
+| **Last Modified** | 2026-12-23 (engineering) |
 | **Review Cycle** | Quarterly (recommended); on every material product change |
 | **Next Review Date** | 2026-10-03 (overdue) |
 | **Owner** | Marcus Baw, maintainer; clinical owner pending |
@@ -34,6 +34,7 @@
 | 0.1.6 | 2026-09-12 | Marcus Baw | Record controls preventing an exploratory protein-intake breakpoint and confidence interval from being presented as a validated target range, individual requirement, or safety ceiling | PENDING | PENDING |
 | 0.1.7 | 2026-09-13 | Marcus Baw | Extend regression-estimate controls to Jackson-Pollock sex-specific measurements, model-error wording, technique limitations, and the 120 mm sum boundary | PENDING | PENDING |
 | 0.1.8 | 2026-12-22 | Engineering draft | Reconcile evaluation scope, document H004, H013 and H014, distinguish tested controls from pending assurance | PENDING | PENDING |
+| 0.1.9 | 2026-12-23 | Engineering draft | Record evidence for units, score and treatment labels and web build provenance | PENDING | PENDING |
 
 ---
 
@@ -133,22 +134,23 @@ Evidence:
 Evidence:
 
 - `clincalc calc <name> --schema` exposes input types, descriptions and constraints. A numeric field alone cannot detect incorrect units (**C004**, **H002**).
+- The [A/G tests](../src/calculators/response_tests.rs) check paired g/L and g/dL inputs against the [published calculation](https://doi.org/10.1371/journal.pone.0238421). The ratio is dimensionless. The [browser checks](../gui/tests/engine-form-regressions.py) verify concentration units on globulin in both the result and the copyable summary. Other unit conversions and host displays need independent review (**C006**, **H002, H006**).
 - Typed deserialisation rejects unknown fields. A closed schema does not enforce numerical bounds in `compute()`. The [JSON regression tests](../src/calculators/response_tests.rs) exercise age limits that v0.6.1 allowed callers to exceed. Some calculators require additional context such as low pretest probability for PERC or a cardiac condition for NYHA. Coverage varies (**C005, C007, C008**, **H003**).
 - Required JSON keys cannot prevent a host supplying false for unreviewed findings. Fourteen blank forms produced results on opening in v0.6.1. Confirmation covers those forms and nine more in the [interpretation review](interpretation-review.md). Other partial-input states need further work (**C009, C010, C025**, **H004**).
 - The [form-build engine review](engine-findings-review.md) records corrected scoring, input validation and interpretation defects with sources and residual limitations. The changes do not close H001, H002 or H008 or change the deployment status.
 
-### G1.4 - Results are never presented as a naked number by the engine
+### G1.4 - Results carry interpretation and context
 
 Evidence:
 
-- `CalculationResponse` returns a human-readable `interpretation` and a `working` breakdown alongside every numeric `result`; the `reference` (primary citation), the entered inputs, and a `clincalc` version stamp all travel with the result in the clipboard summary (`to_summary_text`) and the CLI's text/Markdown output (**C013, C014**, addressing **H006**).
+- `CalculationResponse` carries an `interpretation` and calculator-specific `working`. The Rust summary (`to_summary_text`) and CLI text and Markdown include the reference, supplied inputs and engine version. The result line includes the primary label and unit when provided. [Regression tests](../src/cli.rs) distinguish McIsaac from Centor and check initial, post-hold and other heparin rates. Hosts can still drop this context (**C013, C014**, **H006**).
 - The README limits use to development, research, education and evaluation (**C015**, **H006**).
 - A rate can be unsafe even if the arithmetic is correct. The heparin calculator now rejects incomplete adjustment pairs. Its form distinguishes post-hold rates. Parkland reports a historical estimate from injury. Neither tool checks treatment history, local protocols or an actual prescription (**C026**, **H014**).
 - Regression-derived estimates with poor individual agreement are explicitly labelled as estimates rather than measurements and retain later validation evidence in every interpretation. BAI requires a legacy-estimate context, accepts only the TARA external-validation cohort's age and measurement envelope, omits diagnostic cut-points, and warns that systematic review evidence found wide individual error and did not recommend it for adult body-fat determination. Jackson-Pollock accepts exactly the sex-specific sites and source age range, rejects three-site sums above the later-validated 120 mm boundary, distinguishes model standard error from individual accuracy, and states the technique and source-population limitations (**C020**, addressing **H009**).
 - FFMI reports the Kouri male-athlete subgroup's observed maximum only as preliminary study context, emits no threshold classification or natural-limit flag, and explicitly states that the value is not diagnostic, a biological limit, or proof of steroid use, and does not establish interpretation in other populations (**C021**, addressing **H010**).
 - SMI requires whole-body DXA-derived appendicular lean mass and contemporaneous measured height and weight in adults aged 65 or older, reports EWGSOP2 and FNIH classifications separately because they can disagree, avoids a "normal" or overall diagnostic label, and states that muscle quantity alone cannot diagnose or exclude sarcopenia (**C022**, addressing **H011**).
 - Resistance-training protein intake requires an adult healthy, non-energy-restricted source-context attestation; reports the authors' prudent 2.2 g/kg/day amount separately from the exploratory breakpoint and its confidence interval; retains the weak model statistics and studied intake range; and states that the interval is not a target range and 2.2 g/kg/day is not a safety ceiling (**C023**, addressing **H012**).
-- GUI summaries are separately authored and editable. Tests of selected summaries do not establish that all inputs and limitations survive editing or pasting (**H006**).
+- GUI summaries are separately authored and editable. The web summary records the deployed revision as well as the engine version. A local build may report only `local`. A version number alone cannot distinguish unreleased changes. Tests of selected summaries do not establish that all inputs and limitations survive editing or pasting (**H006**).
 
 ### G1.5 - The correct calculator is unambiguously identifiable
 
