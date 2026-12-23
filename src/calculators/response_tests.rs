@@ -86,6 +86,43 @@ fn null_under_an_enum_name_is_not_an_observation() {
     );
 }
 
+#[test]
+fn explicit_nulls_cannot_select_a_different_calculation() {
+    // H002/H004: null pairs previously selected the pre-endoscopy score
+    // or silently treated the measurements as having matching units.
+    let mut rockall = json!({"age":41,"systolic_bp_mm_hg":130,"heart_rate_bpm":80,
+        "comorbidity":"nil_major"});
+    let initial = run("rockall", rockall.clone());
+    assert_eq!(initial.result, 0);
+    assert_eq!(initial.working["score_kind"], "PreEndoscopy");
+    rockall["diagnosis"] = Value::Null;
+    rejects("rockall", rockall.clone());
+    rockall["major_stigmata_of_recent_haemorrhage"] = Value::Null;
+    rejects("rockall", rockall.clone());
+    rockall["diagnosis"] = json!("upper_gi_malignancy");
+    rockall["major_stigmata_of_recent_haemorrhage"] = json!(true);
+    let full = run("rockall", rockall);
+    assert_eq!(full.result, 4);
+    assert_eq!(full.working["score_kind"], "Full");
+
+    let mut sodium = json!({"urine_sodium":10,"plasma_sodium":140,
+        "urine_creatinine":15,"plasma_creatinine":100,
+        "urine_creatinine_unit":null,"plasma_creatinine_unit":null});
+    rejects("fena", sodium.clone());
+    sodium["urine_creatinine_unit"] = json!("mmol_l");
+    sodium["plasma_creatinine_unit"] = json!("umol_l");
+    assert_eq!(run("fena", sodium).result, "0.05");
+
+    let mut urea = json!({"urine_urea":240,"plasma_urea":28,
+        "urine_creatinine":10,"plasma_creatinine":250,
+        "urine_creatinine_unit":"mmol_l","plasma_creatinine_unit":"umol_l",
+        "urine_urea_unit":null,"plasma_urea_unit":null});
+    rejects("feurea", urea.clone());
+    urea["urine_urea_unit"] = json!("mmol_l");
+    urea["plasma_urea_unit"] = json!("urea_nitrogen_mg_dl");
+    assert_eq!(run("feurea", urea).result, "60.0");
+}
+
 // Build a complete request for scores with a checklist of binary findings.
 // A misspelled or removed field must fail rather than create a new JSON key.
 fn checklist(name: &str, present: &[&str]) -> Value {

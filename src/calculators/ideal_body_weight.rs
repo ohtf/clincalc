@@ -35,7 +35,7 @@ pub struct IdealBodyWeightInput {
     /// Actual body weight; if supplied, adjusted body weight is also
     /// reported for patients whose actual weight exceeds 130% of IBW, using
     /// the commonly cited AdjBW = IBW + 0.4 x (ABW - IBW).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub actual_weight_kg: Option<f64>,
 }
 

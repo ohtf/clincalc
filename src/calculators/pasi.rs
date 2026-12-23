@@ -317,9 +317,10 @@ impl Calculator for Pasi {
     }
 
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        build_response(&super::parse_with_nested_objects(
+        build_response(&super::parse_with_fields(
             input,
             &["head_and_neck", "upper_limbs", "trunk", "lower_limbs"],
+            &[],
         )?)
     }
 }

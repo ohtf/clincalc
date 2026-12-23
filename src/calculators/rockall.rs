@@ -301,6 +301,10 @@ impl Calculator for Rockall {
             "type": "object",
             "additionalProperties": false,
             "required": ["age", "systolic_bp_mm_hg", "heart_rate_bpm", "comorbidity"],
+            "dependentRequired": {
+                "diagnosis": ["major_stigmata_of_recent_haemorrhage"],
+                "major_stigmata_of_recent_haemorrhage": ["diagnosis"]
+            },
             "properties": {
                 "age": { "type": "integer", "minimum": 16, "maximum": 130, "description": "Age in years (NICE CG141 covers ages 16 and over)" },
                 "systolic_bp_mm_hg": { "type": "number", "exclusiveMinimum": 0, "description": "Systolic blood pressure, mmHg, at presentation" },
@@ -555,5 +559,9 @@ mod tests {
         for field in ["age", "systolic_bp_mm_hg", "heart_rate_bpm", "comorbidity"] {
             assert!(required.iter().any(|v| v == field));
         }
+        let paired = &schema["dependentRequired"];
+        let stigmata = "major_stigmata_of_recent_haemorrhage";
+        assert_eq!(paired["diagnosis"], json!([stigmata]));
+        assert_eq!(paired[stigmata], json!(["diagnosis"]));
     }
 }

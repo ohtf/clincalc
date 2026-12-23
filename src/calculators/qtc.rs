@@ -30,7 +30,7 @@ pub struct QtcInput {
     pub qt_ms: f64,
     pub heart_rate_bpm: f64,
     /// Optional; enables sex-specific prolonged-QTc banding.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sex: Option<Sex>,
 }
 

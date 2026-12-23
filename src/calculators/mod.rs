@@ -16,14 +16,17 @@ use crate::CalcError;
 /// Serde can read structs from positional arrays and unit variants from
 /// objects like `{"normal":null}`. Neither is a valid clinical observation.
 pub(crate) fn parse_object<T: DeserializeOwned>(input: &Value) -> Result<T, CalcError> {
-    parse_with_nested_objects(input, &[])
+    parse_with_fields(input, &[], &[])
 }
 
 /// Current schemas allow scalars, lists of scalars and named objects of
-/// scalars. The typed input determines whether omission or null is allowed.
-fn parse_with_nested_objects<T: DeserializeOwned>(
+/// scalars. An optional key need not accept null. Check the two exceptions
+/// to the default shape here, before Serde can turn null into omission.
+/// Registry tests compare both field lists with the published schemas.
+fn parse_with_fields<T: DeserializeOwned>(
     input: &Value,
     object_fields: &[&str],
+    nullable_fields: &[&str],
 ) -> Result<T, CalcError> {
     let fields = input.as_object().ok_or_else(|| {
         CalcError::InvalidInput("expected a JSON object with named inputs".into())
@@ -31,7 +34,10 @@ fn parse_with_nested_objects<T: DeserializeOwned>(
     for (field, value) in fields {
         let expects_object = object_fields.contains(&field.as_str());
         let unexpected_object = match value {
-            Value::Null => continue,
+            Value::Null if nullable_fields.contains(&field.as_str()) => continue,
+            Value::Null => {
+                return Err(CalcError::InvalidInput(format!("{field} cannot be null")));
+            }
             Value::Object(entries) => !expects_object || entries.values().any(Value::is_object),
             _ if expects_object => {
                 return Err(CalcError::InvalidInput(format!(

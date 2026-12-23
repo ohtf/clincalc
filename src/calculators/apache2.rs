@@ -51,9 +51,9 @@ pub struct Apache2Input {
     pub heart_rate: f64,
     pub respiratory_rate: f64,
     pub fio2: f64,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pao2_mm_hg: Option<f64>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aa_gradient_mm_hg: Option<f64>,
     pub arterial_ph: f64,
     pub sodium_mmol_l: f64,

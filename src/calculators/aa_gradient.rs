@@ -34,7 +34,7 @@ pub struct AaGradientInput {
     pub pao2_mm_hg: f64,
     /// Optional age, for the commonly cited age-adjusted expected room-air
     /// gradient (age/4 + 4). Only meaningful when fio2 is 0.21 (room air).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub age_years: Option<f64>,
 }
 

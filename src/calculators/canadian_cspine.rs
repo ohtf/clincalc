@@ -51,7 +51,7 @@ pub struct CanadianCspineInput {
     pub absence_of_midline_cspine_tenderness: bool,
     // Step 3, only assessed when no high-risk factor is present and at
     // least one low-risk factor is present.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub able_to_actively_rotate_neck_45_degrees: Option<bool>,
 }
 

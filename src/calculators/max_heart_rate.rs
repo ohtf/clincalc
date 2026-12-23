@@ -225,7 +225,7 @@ impl Calculator for MaxHeartRate {
     }
 
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        build_response(&super::parse_object(input)?)
+        build_response(&super::parse_with_fields(input, &[], &["resting_hr"])?)
     }
 }
 

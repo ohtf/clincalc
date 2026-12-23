@@ -958,9 +958,11 @@ impl Calculator for Nihss {
     }
 
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        build_response(&super::parse_with_nested_objects(
+        let explanations = &["unscored_explanations"];
+        build_response(&super::parse_with_fields(
             input,
-            &["unscored_explanations"],
+            explanations,
+            explanations,
         )?)
     }
 }

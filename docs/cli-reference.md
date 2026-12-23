@@ -41,6 +41,8 @@ Locale negotiation is implemented for catalogue and calculator commands, and for
 
 Supply a JSON object with named fields, even for a single measurement. Use arrays only for fields that take lists, such as `{"responses":[0,0,0,0,0,0,0]}` for `gad7`. Use strings for named choices. Check `clincalc calc <name> --schema` for units and required fields.
 
+Send `null` only when the field's `type` explicitly includes `"null"`. An optional field can be omitted, subject to any conditions in the schema. For example, omit both endoscopy fields for pre-endoscopy Rockall and supply both findings for the full score. A pair of nulls is invalid. Check the original observations before changing a saved request.
+
 Source of the input JSON. The argument is resolved in this order:
 
 1. `-` reads the whole of standard input.

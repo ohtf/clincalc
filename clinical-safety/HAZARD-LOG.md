@@ -57,7 +57,7 @@ hazards:
     date-closed:
   - id: H004
     description: "An unassessed finding is treated as absent or zero"
-    cause: "An untouched form or a deserialisation default supplies false for an unknown finding. An array can assign observations by position. An object with a null value can be read as a named choice."
+    cause: "An untouched form or a deserialisation default supplies false for an unknown finding. An array can assign observations by position. A null can silently select a default or an object with a null value can be read as a named choice."
     effect: "A plausible result or recommendation prompts inappropriate reassurance, imaging or treatment"
     severity: 2
     likelihood: 3
@@ -262,7 +262,7 @@ controls:
   - id: C004
     description: "The CLI and hosts expose JSON Schema types, descriptions and constraints. Units may be encoded in names or prose."
   - id: C005
-    description: "JSON dispatch requires named objects and rejects object encodings of string choices. Registry tests check top-level and nested object positions and unknown keys on closed schemas. Direct Serde deserialisation bypasses the shape checks. Other schema constraints require separate verification."
+    description: "JSON dispatch requires named objects and rejects object encodings of string choices. Registry tests check top-level nullability, object positions and unknown keys on closed schemas. Direct Serde deserialisation bypasses the shape checks. Other schema constraints require separate verification."
   - id: C006
     description: "Review input and result units against sources. Tests cover selected conversions and displays, including concentration units for globulin and a dimensionless A/G ratio. Complete coverage has yet to be checked."
   - id: C007
@@ -370,7 +370,7 @@ controls:
 | C002 | Published, independently derived and synthetic cases; coverage by published examples unverified |
 | C003 | `license()` mandatory with http(s) evidence URL; registry test rejects calculators lacking it |
 | C004 | JSON Schema types, descriptions and constraints; units may be in names or prose |
-| C005 | [JSON dispatch](../src/calculators/mod.rs) checks named objects and choice representations. [Registry tests](../src/lib.rs) check object positions and unknown keys. Direct Serde calls bypass the shape checks. |
+| C005 | [JSON dispatch](../src/calculators/mod.rs) checks named objects and choice representations. [Registry tests](../src/lib.rs) check top-level nullability, object positions and unknown keys. Direct Serde calls bypass the shape checks. |
 | C006 | Verify units against sources. [A/G cases](../src/calculators/response_tests.rs) cover g/L, g/dL and the dimensionless ratio. Other conversions and displays need review. |
 | C007 | Calculator-specific limits and context checks, including PERC and NYHA; verify schema and runtime behaviour |
 | C008 | Enum and boolean constraints; numeric bounds vary and need runtime checks |

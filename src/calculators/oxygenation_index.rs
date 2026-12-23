@@ -142,7 +142,7 @@ impl Calculator for OxygenationIndex {
         })
     }
     fn calculate(&self, input: &Value) -> Result<CalculationResponse, CalcError> {
-        build_response(&super::parse_with_nested_objects(input, &["pao2"])?)
+        build_response(&super::parse_with_fields(input, &["pao2"], &[])?)
     }
 }
 

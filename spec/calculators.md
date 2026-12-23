@@ -192,7 +192,9 @@ pub trait Calculator {
 
 `input_schema()` is the key LLM affordance: it powers `clincalc calc <name> --schema`, the fillable `clincalc calc <name>` template (derived from it via `input_template()`), MCP tool definitions, and any agent that wants to discover the required inputs without parsing prose. Each calculator additionally exposes a typed `compute()` for ergonomic, compile-time-checked use from Rust.
 
-`calculate` and any `calculate_for` override must require a JSON object with named fields. Use `super::parse_object(input)` in the calculator module. For a nested object such as `pao2`, use `super::parse_with_nested_objects(input, &["pao2"])`. Current lists and nested objects contain scalar values. Extend the shared check and its tests before introducing deeper structures. Serde alone accepts positional arrays for structs and objects such as `{"normal":null}` for string choices. `#[serde(deny_unknown_fields)]` still matters for spelling errors. Check ranges, clinical eligibility and missing observations separately.
+`calculate` and any `calculate_for` override must require a JSON object with named fields. Use `super::parse_object(input)` in the calculator module. For nested objects or nullable fields, use `super::parse_with_fields(input, object_fields, nullable_fields)`, listing the top-level keys in each group. Current lists and nested objects contain scalar values. Extend the shared check and its tests before introducing deeper structures. Serde alone accepts positional arrays for structs and objects such as `{"normal":null}` for string choices. `#[serde(deny_unknown_fields)]` still matters for spelling errors. Check ranges, clinical eligibility and missing observations separately.
+
+An optional key may be absent. A nullable key may have a `null` value. For optional, non-nullable fields, use `#[serde(default, skip_serializing_if = "Option::is_none")]` so typed callers can serialise valid requests. For required nullable fields, use `#[serde(deserialize_with = "Option::deserialize")]` to reject omission. See the [Duke-ISCVID example](../examples/duke-iscvid.json) and [input tests](../tests/inputs.rs).
 
 ---
 

@@ -422,7 +422,7 @@ mod registry_tests {
     #[test]
     fn every_closed_schema_rejects_unknown_fields() {
         const SENTINEL: &str = "__unexpected_clincalc_field";
-        let input = serde_json::json!({ (SENTINEL): null });
+        let input = serde_json::json!({ (SENTINEL): 0 });
 
         for calc in all() {
             if calc.input_schema()["additionalProperties"] != false {
@@ -486,6 +486,38 @@ mod registry_tests {
                     "{}: expected an object error for {field}, got {error}",
                     calc.name()
                 );
+            }
+        }
+    }
+
+    /// H002/H004: omission and explicit null have different meanings.
+    /// A missing *other* input must not mask acceptance of a null field.
+    #[test]
+    fn only_declared_nullable_fields_pass_the_input_shape_check() {
+        for calc in all() {
+            let schema = calc.input_schema();
+            for (field, property) in schema["properties"].as_object().unwrap() {
+                let nullable = property["type"]
+                    .as_array()
+                    .is_some_and(|types| types.iter().any(|t| t == "null"));
+                let input = serde_json::json!({ (field): null });
+                // Blood gas unit conversion can reject a non-number before
+                // the shared parser. Either error must name this field.
+                let prefix = format!("{field} ");
+                let check = |result: Result<CalculationResponse, CalcError>| {
+                    let rejected_field = matches!(&result,
+                        Err(CalcError::InvalidInput(reason)) if reason.starts_with(&prefix));
+                    assert_eq!(
+                        rejected_field,
+                        !nullable,
+                        "{}: {field} nullable={nullable}, got {result:?}",
+                        calc.name()
+                    );
+                };
+                check(calc.calculate(&input));
+                for &locale in calc.supported_locales() {
+                    check(calc.calculate_for(&input, locale));
+                }
             }
         }
     }
