@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Marcus Baw and Baw Medical Ltd
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! CHA₂DS₂-VA score - 2024 ESC sex-free update of CHA₂DS₂-VASc.
+//! CHA₂DS₂-VA score for stroke risk in clinical atrial fibrillation.
 //!
-//! The 2024 ESC AF Guidelines removed female sex as a risk modifier.
-//! The score now ranges 0-8 and is applied equally to all patients.
+//! ESC 2024 section 6 describes female sex as an age-dependent stroke risk
+//! modifier. Sex contributes no points to CHA₂DS₂-VA (Table 10).
 //!
-//! C  Congestive heart failure (1 point)
+//! C  Chronic heart failure (1 point)
 //! H  Hypertension (1 point)
 //! A₂ Age ≥ 75 years (2 points)
 //! D  Diabetes mellitus (1 point)
@@ -38,11 +38,11 @@ fibrillation. Eur Heart J. 2024;45(36):3314-3414. doi:10.1093/eurheartj/ehae176"
 pub struct Cha2ds2VaInput {
     /// Patient age in years
     pub age: u8,
-    /// Clinical heart failure or LVEF <= 40%
+    /// Symptoms and signs of heart failure at any LVEF, or asymptomatic LVEF <=40%
     pub congestive_heart_failure: bool,
-    /// Hypertension (treated or untreated, resting BP > 140/90 on two occasions)
+    /// Current antihypertensive treatment or resting BP >140/90 mmHg on at least two occasions
     pub hypertension: bool,
-    /// Diabetes mellitus
+    /// Type 1 or type 2 diabetes, or glucose-lowering therapy (verify the indication)
     pub diabetes: bool,
     /// Prior stroke, TIA, or arterial thromboembolism
     pub stroke_tia_thromboembolism: bool,
@@ -126,7 +126,7 @@ impl Calculator for Cha2ds2Va {
     }
 
     fn description(&self) -> &'static str {
-        "Stroke risk in atrial fibrillation using the 2024 ESC sex-free update (CHA\u{2082}DS\u{2082}-VA, score 0-8)."
+        "Stroke risk in clinical atrial fibrillation (ESC 2024). Sex adds no points to this score (0-8)."
     }
 
     fn reference(&self) -> &'static str {
@@ -154,15 +154,15 @@ impl Calculator for Cha2ds2Va {
                 },
                 "congestive_heart_failure": {
                     "type": "boolean",
-                    "description": "Clinical heart failure at any LVEF, or asymptomatic LVEF <=40% (1 point)"
+                    "description": "Symptoms and signs of heart failure at any LVEF, or asymptomatic LVEF <=40% (1 point)"
                 },
                 "hypertension": {
                     "type": "boolean",
-                    "description": "Hypertension (treated or resting BP > 140/90 on two occasions) (1 point)"
+                    "description": "Current antihypertensive treatment or resting BP >140/90 mmHg on at least two occasions (1 point)"
                 },
                 "diabetes": {
                     "type": "boolean",
-                    "description": "Diabetes mellitus (1 point)"
+                    "description": "Type 1 or type 2 diabetes, or glucose-lowering therapy (1 point). Verify the treatment indication."
                 },
                 "stroke_tia_thromboembolism": {
                     "type": "boolean",
@@ -170,7 +170,7 @@ impl Calculator for Cha2ds2Va {
                 },
                 "vascular_disease": {
                     "type": "boolean",
-                    "description": "Coronary or peripheral vascular disease per ESC 2024 Table 10, including prior coronary revascularisation or complex aortic plaque (1 point)"
+                    "description": "Coronary or peripheral vascular disease per ESC 2024 Table 10 (1 point). Includes angina, prior coronary revascularisation, significant coronary disease on imaging and complex aortic plaque."
                 }
             }
         })
@@ -207,6 +207,36 @@ mod tests {
         assert!(o.interpretation.contains("cardiac amyloidosis"));
         assert!(!o.interpretation.contains("not recommended"));
         assert!(compute(&inp(17, false, false, false, false, false)).is_err());
+    }
+
+    #[test]
+    fn esc_table_10_hypertension_and_diabetes_each_add_one_without_a_sex_input() {
+        // H004, H013: at age 64 either criterion changes the guidance.
+        let schema = Cha2ds2Va.input_schema();
+        let properties = &schema["properties"];
+        assert!(properties.get("sex").is_none());
+        assert!(
+            properties["congestive_heart_failure"]["description"]
+                .as_str()
+                .unwrap()
+                .contains("asymptomatic LVEF <=40%")
+        );
+        let hypertension = properties["hypertension"]["description"].as_str().unwrap();
+        assert!(hypertension.contains("Current antihypertensive treatment"));
+        assert!(hypertension.contains(">140/90 mmHg on at least two occasions"));
+        let diabetes = properties["diabetes"]["description"].as_str().unwrap();
+        assert!(diabetes.contains("Type 1 or type 2"));
+        assert!(diabetes.contains("glucose-lowering"));
+
+        for (htn, dm, score, guidance) in [
+            (true, false, 1, "should be considered"),
+            (false, true, 1, "should be considered"),
+            (true, true, 2, "is recommended"),
+        ] {
+            let r = build_response(&inp(64, false, htn, dm, false, false)).unwrap();
+            assert_eq!(r.result, score);
+            assert!(r.interpretation.contains(guidance));
+        }
     }
 
     #[test]

@@ -22,20 +22,21 @@ import {
 const CRITERIA = [
   {
     key: "congestive_heart_failure",
-    label: "Congestive heart failure (+1)",
-    summary: "Clinical heart failure or LVEF of 40% or less",
-    hint: "Clinical heart failure at any LVEF, or asymptomatic LVEF of 40% or less.",
+    label: "Chronic heart failure (+1)",
+    summary: "Heart failure symptoms and signs or LVEF of 40% or less",
+    hint: "Symptoms and signs of heart failure at any LVEF, or asymptomatic LVEF of 40% or less.",
   },
   {
     key: "hypertension",
     label: "Hypertension (+1)",
-    summary: "Hypertension",
-    hint: "Treated, or resting BP above 140/90 mmHg on two occasions.",
+    summary: "Hypertension criterion met",
+    hint: "Current antihypertensive treatment or resting BP above 140/90 mmHg on at least two occasions.",
   },
   {
     key: "diabetes",
     label: "Diabetes mellitus (+1)",
-    summary: "Diabetes mellitus",
+    summary: "Diabetes or glucose-lowering therapy",
+    hint: "Type 1 or type 2 diabetes, or glucose-lowering therapy. Verify the treatment indication.",
   },
   {
     key: "stroke_tia_thromboembolism",
@@ -47,7 +48,7 @@ const CRITERIA = [
     key: "vascular_disease",
     label: "Vascular disease (+1)",
     summary: "Vascular disease",
-    hint: "Coronary or peripheral vascular disease per ESC 2024 Table 10, including prior coronary revascularisation or complex aortic plaque.",
+    hint: "Coronary or peripheral vascular disease (ESC 2024 Table 10). Includes angina, prior coronary revascularisation, significant coronary disease on imaging and complex aortic plaque.",
   },
 ] as const;
 
@@ -70,7 +71,7 @@ function Cha2ds2VaCalculator() {
       icon={IconBrain}
       title="CHA₂DS₂-VA"
       badge="Atrial fibrillation"
-      description="Stroke risk in atrial fibrillation using the 2024 ESC sex-free update of CHA₂DS₂-VASc (score 0-8). Female sex is no longer a risk modifier."
+      description="Stroke risk in clinical atrial fibrillation (ESC 2024). Sex adds no points. Female sex remains an age-dependent stroke risk modifier."
       onReset={() => {
         setCriteria(noneTicked());
         setAge(null);
@@ -84,7 +85,7 @@ function Cha2ds2VaCalculator() {
             <YesNoField
               key={c.key}
               label={c.label}
-              hint={"hint" in c ? c.hint : undefined}
+              hint={c.hint}
               checked={criteria[c.key]}
               onChange={(checked) => setCriteria((prev) => ({ ...prev, [c.key]: checked }))}
             />

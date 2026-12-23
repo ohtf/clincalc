@@ -654,10 +654,18 @@ def interpretation_safety(page, base):
             review.check()
             expect(summary).to_have_value(re.compile(r"^McIsaac raw points 3 \(Centor 3/4\)"))
         if name == "cha2ds2_va":
-            form.get_by_text("Congestive heart failure (+1)", exact=True).click()
+            # ESC 2024 section 6 and Table 10: sex modifies risk but adds no points.
+            expect(form).to_contain_text("age-dependent stroke risk modifier")
+            expect(form).to_contain_text("Current antihypertensive treatment")
+            expect(form).to_contain_text("at least two occasions")
+            expect(form).to_contain_text("glucose-lowering")
+            expect(summary).to_have_value(re.compile(r"^CHA₂DS₂-VA score 1 / 8.*should be considered", re.S))
+            assert "sex" not in json.loads(page.get_by_label("Request JSON").input_value())
+            form.get_by_text("Chronic heart failure (+1)", exact=True).click()
             unreviewed()
             review.check()
             expect(summary).to_have_value(re.compile("LVEF of 40% or less"))
+            expect(summary).to_have_value(re.compile(r"^CHA₂DS₂-VA score 2 / 8.*is recommended", re.S))
         if name == "timi":
             fill({"Age": 60})
             unreviewed()
@@ -771,6 +779,9 @@ def interpretation_safety(page, base):
             fill({"Age": 40, "BMI": 24, "Waist circumference": 90})
             expect(summary).to_have_value(re.compile(r"^FINDRISC 7 / 26 \(Slightly elevated risk; approximately 1 in 25"))
             expect(summary).to_have_value(re.compile("Current or past regular medication"))
+            form.get_by_text("Grandparent, aunt, uncle or first cousin only (3)", exact=True).click()
+            expect(summary).to_have_value(re.compile(r"^FINDRISC 10 / 26.*first cousin", re.S))
+            assert json.loads(page.get_by_label("Request JSON").input_value())["family_history"] == "second_degree"
         elif name == "braden":
             expect(summary).to_have_value(re.compile("individualise prevention"))
             expect(summary).not_to_have_value(re.compile("q1-2h"))

@@ -14,9 +14,10 @@
 //!     Women: <80 cm=0, 80-88=3, >88=4
 //!  4. Physical activity ≥30 min/day: yes=0, no=2
 //!  5. Daily fruit/vegetables/berries: yes=0, no=1
-//!  6. Antihypertensive medication: no=0, yes=2
+//!  6. Ever taken regular medication for high blood pressure: no=0, yes=2
 //!  7. History of high blood glucose: no=0, yes=5
-//!  8. Family history of diabetes: none=0, 2nd-degree only=3, 1st-degree or both=5
+//!  8. Type 1 or type 2 diabetes in a parent, sibling or child=5;
+//!     otherwise grandparent, aunt, uncle or first cousin=3; otherwise 0
 //!
 //! Score 0-26, five risk bands.
 
@@ -47,11 +48,11 @@ pub enum Sex {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FamilyHistory {
-    /// No family history (0 points)
+    /// No type 1 or type 2 diabetes in the listed relatives (0 points)
     None,
     /// Legacy key for grandparent, aunt, uncle or first cousin only (3 points)
     SecondDegree,
-    /// First-degree relative (parent, sibling, child) or both first and second degree (5 points)
+    /// Parent, sibling or child, regardless of other relatives (5 points)
     FirstDegree,
 }
 
@@ -413,6 +414,22 @@ mod tests {
         })
         .unwrap();
         assert_eq!(o.score, 3);
+    }
+
+    #[test]
+    fn first_cousin_uses_the_legacy_three_point_key() {
+        // The eight-item form names first cousins alongside grandparents, aunts and uncles.
+        let schema = Findrisc.input_schema();
+        let history = &schema["properties"]["family_history"];
+        assert!(
+            history["description"]
+                .as_str()
+                .unwrap()
+                .contains("grandparent, aunt, uncle or first cousin")
+        );
+        let mut input = serde_json::to_value(base()).unwrap();
+        input["family_history"] = json!("second_degree");
+        assert_eq!(Findrisc.calculate(&input).unwrap().result, 3);
     }
 
     #[test]
