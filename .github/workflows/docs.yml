@@ -82,9 +82,9 @@ jobs:
         run: |
           version=$(s/web-wasm --print-version)
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      # Must match the exact `wasm-bindgen` pin in clincalc-wasm/Cargo.toml;
-      # s/web-wasm fails loudly if they drift.
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+
+      # The pinned action must include the CLI release in its checksum manifest.
+      - uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
         with:
           tool: wasm-bindgen@${{ steps.bindgen.outputs.version }}
           fallback: none
@@ -123,7 +123,7 @@ jobs:
           irm https://github.com/ohtf/clincalc/releases/latest/download/clincalc-installer.ps1 | iex
           EOF
 
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: site
 

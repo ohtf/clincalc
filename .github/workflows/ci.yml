@@ -148,9 +148,8 @@ jobs:
           version=$(s/web-wasm --print-version)
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      # Must match the exact `wasm-bindgen` pin in clincalc-wasm/Cargo.toml;
-      # s/web-wasm fails loudly if they drift.
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+      # The pinned action must include the CLI release in its checksum manifest.
+      - uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
         with:
           tool: wasm-bindgen@${{ steps.bindgen.outputs.version }}
           fallback: none
@@ -196,7 +195,7 @@ jobs:
 
       # Prebuilt binary (seconds) rather than a from-source `cargo install`.
       - name: Install cargo-audit
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
         with:
           tool: cargo-audit
           fallback: none
@@ -219,7 +218,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+      - uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
         with:
           tool: zizmor@1.27.0
           fallback: none
