@@ -7,12 +7,24 @@
 #
 # Prerequisites (once):
 #   rustup target add wasm32-unknown-unknown
-#   cargo install wasm-bindgen-cli --version <the exact wasm-bindgen pin in clincalc-wasm/Cargo.toml> --locked
+#   cargo install wasm-bindgen-cli --version "$(s/web-wasm --print-version)" --locked
 
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)/clincalc-wasm"
 
-pinned=$(sed -nE 's/^wasm-bindgen = "=([0-9.]+)"/\1/p' Cargo.toml)
+pinned=$(sed -nE 's/^wasm-bindgen[[:space:]]*=[[:space:]]*"=([0-9.]+)".*/\1/p' Cargo.toml)
+if [[ ! "$pinned" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "Expected one exact wasm-bindgen version in clincalc-wasm/Cargo.toml." >&2
+  exit 1
+fi
+
+if [[ $# == 1 && $1 == --print-version ]]; then
+  echo "$pinned"
+  exit 0
+elif (( $# )); then
+  echo "Usage: s/web-wasm [--print-version]" >&2
+  exit 2
+fi
 
 if ! command -v wasm-bindgen >/dev/null 2>&1; then
   echo "wasm-bindgen is not installed. Install the pinned version:" >&2

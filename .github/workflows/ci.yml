@@ -142,11 +142,17 @@ jobs:
         with:
           workspaces: clincalc-wasm
 
+      - name: Read the wasm-bindgen version from the bindings crate
+        id: bindgen
+        run: |
+          version=$(s/web-wasm --print-version)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
       # Must match the exact `wasm-bindgen` pin in clincalc-wasm/Cargo.toml;
       # s/web-wasm fails loudly if they drift.
       - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
-          tool: wasm-bindgen@0.2.130
+          tool: wasm-bindgen@${{ steps.bindgen.outputs.version }}
           fallback: none
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
