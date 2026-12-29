@@ -128,7 +128,7 @@ Except as contained in this notice, the name of a copyright holder shall not be 
 
 `option-ext` is distributed under MPL-2.0. Its exact corresponding source is available from <https://crates.io/api/v1/crates/option-ext/0.2.0/download> (Cargo.lock checksum `04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d`), and the full licence accompanies that source.
 
-### glib 0.18.5 and the gtk-rs project
+### glib 0.22.11 and the gtk-rs project
 
 The gtk-rs Project is licensed under the MIT licence. Copyrights are retained by the gtk-rs contributors; no copyright assignment is required to contribute. For full authorship information, see the version-control history. The project provides interoperability with GNOME libraries but does not distribute any parts of them. Distributing compiled libraries and executables that link to those libraries may be subject to the GNU LGPL or other licences; check each GNOME library's licence.
 
