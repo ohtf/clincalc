@@ -132,11 +132,11 @@ That runs the Tauri CLI, which boots Vite (port 5173) and the Rust backend toget
 
 This frontend is also the browser playground at <https://ohtf.github.io/clincalc/try/>. `src/api/calc.ts` picks the transport at runtime: Tauri `invoke` on the desktop, `clincalc-wasm` (the engine compiled to WebAssembly, in `../clincalc-wasm/`) in a browser. See [`spec/gui.md`](../spec/gui.md#one-frontend-two-runtimes).
 
-One-off setup, in addition to `npm install`:
+From the repository root, after installing the frontend dependencies, run this on first use and whenever the `wasm-bindgen` pin changes:
 
 ```bash
 rustup target add wasm32-unknown-unknown
-cargo install wasm-bindgen-cli --version 0.2.130 --locked   # must match clincalc-wasm/Cargo.toml
+cargo install wasm-bindgen-cli --version "$(s/web-wasm --print-version)" --locked
 ```
 
 Then:

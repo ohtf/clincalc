@@ -72,7 +72,7 @@ Both run `s/web-wasm` first, which compiles `clincalc-wasm/` for `wasm32-unknown
 
 ```bash
 rustup target add wasm32-unknown-unknown
-cargo install wasm-bindgen-cli --version 0.2.130 --locked   # must match clincalc-wasm/Cargo.toml
+cargo install wasm-bindgen-cli --version "$(s/web-wasm --print-version)" --locked
 cd gui && npm install
 ```
 
